@@ -6,9 +6,10 @@
 #
 #   1. loom_resolve_config — tier precedence (local > project > legacy >
 #      private defaults), soft-fail on missing/malformed tiers, disjoint-key
-#      union, nested-object merge, and behavior preservation when only the
+#      union, nested-object merge, behavior preservation when only the
 #      legacy tier is present (byte-for-byte identical to that file's
-#      content).
+#      content), and a tier larger than MAX_ARG_STRLEN (131072 B) still
+#      merging.
 #   2. loom_config_get — dotted-path lookup, default fallback on a missing
 #      path, and soft-fail (not a crash) when the path indexes through a
 #      scalar.
@@ -215,6 +216,34 @@ g commit -q --allow-empty -m diverge
 git -C "$repo" checkout -q -- .loom/config.json
 assert_eq "$(loom_resolve_config "$repo")" '{"a":1}' "diverged HEAD reads the working copy"
 rm -rf "$repo"
+
+# --- Test 13: a tier past MAX_ARG_STRLEN (131072 B) still merges ---
+# Each --argjson value is one execve argument and Linux caps a single argument
+# at 128 KiB, so an argv-fed merge failed with E2BIG (rc 126) once the private
+# defaults tier outgrew it. The tiers now reach jq on stdin.
+echo "Test 13: a tier larger than MAX_ARG_STRLEN (131072 B) merges instead of failing with E2BIG"
+repo=$(new_repo)
+mkdir -p "$repo/.loom"
+big_file=$(mktemp)
+jq -n '{"big": ("x" * 200000), "fromDefaults": true, "shared": "default"}' > "$big_file"
+big_bytes=$(wc -c < "$big_file")
+if (( big_bytes <= 131072 )); then
+    fail "oversized-tier fixture is only ${big_bytes} B; it must exceed MAX_ARG_STRLEN (131072) to exercise the regression"
+fi
+echo '{"shared": "legacy"}' > "$repo/.loom/config.json"
+
+# `|| actual=...` turns a regression (rc 126, empty stdout) into a failed
+# assertion instead of an errexit abort with no diagnosis.
+actual=$(LOOM_CONFIG_DEFAULTS_FILE="$big_file" loom_resolve_config "$repo" 2>/dev/null) \
+    || actual="RESOLVE_FAILED_RC=$?"
+assert_eq "$(echo "$actual" | jq -r '.shared' 2>/dev/null)" "legacy" "oversized defaults tier merges; legacy still overrides it"
+assert_eq "$(echo "$actual" | jq -r '.fromDefaults' 2>/dev/null)" "true" "oversized defaults tier contributes its keys (not soft-failed to {})"
+assert_eq "$(echo "$actual" | jq -r '.big | length' 2>/dev/null)" "200000" "oversized value survives the merge intact"
+expected=$(jq -c -n --slurpfile d "$big_file" --slurpfile l "$repo/.loom/config.json" '$d[0] * $l[0]')
+if printf '%s' "$expected" | cmp -s - <(printf '%s' "$actual"); then oracle=identical; else oracle=DIFFERS; fi
+assert_eq "$oracle" "identical" "oversized-tier merge is byte-identical to a --slurpfile oracle over the same files"
+assert_eq "$(LOOM_CONFIG_DEFAULTS_FILE="$big_file" loom_config_get "$repo" "fromDefaults")" "true" "loom_config_get resolves a key out of an oversized tier"
+rm -rf "$repo" "$big_file"
 
 # --- Summary ---
 echo ""

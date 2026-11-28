@@ -132,12 +132,13 @@ loom_resolve_config() {
     tier_project=$(_loom_config_tracked_read "$repo_root" "$LOOM_CONFIG_PROJECT_REL")
     tier_local=$(_loom_config_soft_read "$repo_root/$LOOM_CONFIG_LOCAL_REL")
 
-    jq -c -n \
-        --argjson a "$tier_defaults" \
-        --argjson b "$tier_legacy" \
-        --argjson c "$tier_project" \
-        --argjson d "$(_loom_config_soft_read "$repo_root/.loom-local/fleet-repo.json")" --argjson e "$tier_local" \
-        '$a * $b * $c * $d * $e'
+    printf '%s\n' \
+        "$tier_defaults" \
+        "$tier_legacy" \
+        "$tier_project" \
+        "$(_loom_config_soft_read "$repo_root/.loom-local/fleet-repo.json")" \
+        "$tier_local" |
+        jq -c -s '.[0] * .[1] * .[2] * .[3] * .[4]'
 }
 
 # loom_config_get <repo_root> <dotted.path> [default]
