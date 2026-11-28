@@ -3,6 +3,13 @@
 Chronological record of merged PRs and closed issues, maintained by the Guide
 triage role. Newest first.
 
+### 2026-11-28
+
+- **PR #235**: refactor(sim): share the PER sweep with the fine O-QPSK receiver
+- **PR #231**: refactor(fv): dedupe envelope checks and host configs, guard malformed reports
+- **Issue #234** (closed): Dedupe oqpsk_sensitivity_budget.run_point_fine through per_sweep.run_point and drop dead seed computation
+- **Issue #229** (closed): Dedupe verification/fv report shape/host-path checks and host config table
+
 ### 2026-11-26
 
 - **PR #226**: test: share one default quick BER run across three sweep tests
