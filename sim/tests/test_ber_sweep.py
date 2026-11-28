@@ -3,6 +3,8 @@
 The statistics, seeding and shared scaffolding these exercise through the driver
 are tested directly in test_sweep_common.py."""
 
+import contextlib
+import io
 import json
 import os
 import pathlib
@@ -301,14 +303,14 @@ def tiny(tmp_path_factory):
     """One non-sharded tiny full run and one tiny shard per row, SHA made clean."""
     root = tmp_path_factory.mktemp("tiny")
     whole = root / "whole.json"
-    subprocess.run([sys.executable, SWEEP, "--out", str(whole), *TINY],
-                   check=True, capture_output=True, text=True)
     shards = root / "shards"
-    for row in _rows():
-        subprocess.run([sys.executable, SWEEP, "--only", row, "--out", str(shards / f"{row}.json"), *TINY],
-                       check=True, capture_output=True, text=True)
-    for f in [whole, *shards.iterdir()]:
-        _rewrite(f, sim_git_sha=CLEAN_SHA)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(sweep_common, "git_sha", lambda: CLEAN_SHA)
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert ber_sweep.main(["--out", str(whole), *TINY]) == 0
+            for row in _rows():
+                out = shards / f"{row}.json"
+                assert ber_sweep.main(["--only", row, "--out", str(out), *TINY]) == 0
     return whole, shards
 
 
@@ -338,6 +340,7 @@ def test_single_row_shard_defaults_to_named_file(tmp_path, monkeypatch):
     assert files[0].parent.parent.name.endswith(f"-{CLEAN_SHA}")
     rep = json.loads(files[0].read_text())
     assert rep["mode"] == "full" and rep["base_seed"] == 1 and rep["sim_git_sha"] == CLEAN_SHA
+    assert rep["sim_git_sha_source"] == ber_sweep.SHA_DERIVED
     assert rep["stop_rule"]["packet_cap"] == 2
     assert {p["row_id"] for p in rep["points"]} == {"le1m_uniform"}
     assert all(p["run_index"] == 0 and p["packets"] <= 2 for p in rep["points"])
@@ -351,9 +354,11 @@ def test_negative_control_is_a_valid_shard(tiny):
 
 def test_merge_equals_single_run(tiny, tmp_path):
     whole, shards = tiny
+    rep = json.loads(whole.read_text())
+    assert rep["sim_git_sha_source"] == ber_sweep.SHA_DERIVED
     out = tmp_path / "ber.json"
     assert ber_sweep.main(["--merge", str(shards), "--out", str(out)]) == 0
-    assert json.loads(out.read_text()) == json.loads(whole.read_text())
+    assert json.loads(out.read_text()) == rep
     assert out.read_bytes() == whole.read_bytes()
 
 
@@ -404,14 +409,6 @@ def test_asserted_sha_is_recorded_as_asserted(tmp_path, monkeypatch):
     rep = json.loads(files[0].read_text())
     assert rep["sim_git_sha"] == CLEAN_SHA
     assert rep["sim_git_sha_source"] == ber_sweep.SHA_ASSERTED
-
-
-def test_derived_sha_is_recorded_as_derived(tmp_path, monkeypatch):
-    monkeypatch.setattr(sweep_common, "SIM", str(tmp_path))
-    monkeypatch.setattr(sweep_common, "git_sha", lambda: CLEAN_SHA)
-    assert ber_sweep.main(["--only", "le1m_uniform", *TINY]) == 0
-    rep = json.loads(next(tmp_path.glob("results/*/shards/*.json")).read_text())
-    assert rep["sim_git_sha_source"] == ber_sweep.SHA_DERIVED
 
 
 @pytest.mark.parametrize("bad", ["", "0123456789AB", "0123", "0123456789ab-dirty",
