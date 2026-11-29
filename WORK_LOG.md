@@ -5,6 +5,8 @@ triage role. Newest first.
 
 ### 2026-11-29
 
+- **PR #233**: fix(fv): reject a non-string error_message as a shape problem, not a traceback
+- **Issue #232** (closed): check_reports.py: non-string error_message on a negative control still aborts with a traceback
 - **PR #237**: refactor: share one yosys runner and filelist read list in profile.sh
 - **PR #239**: test: run the tiny BER-sweep fixture in-process, drop a duplicate run
 - **PR #244**: fix(loom): feed config tiers to jq on stdin to avoid MAX_ARG_STRLEN
