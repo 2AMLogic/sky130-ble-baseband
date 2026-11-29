@@ -245,6 +245,55 @@ assert_eq "$oracle" "identical" "oversized-tier merge is byte-identical to a --s
 assert_eq "$(LOOM_CONFIG_DEFAULTS_FILE="$big_file" loom_config_get "$repo" "fromDefaults")" "true" "loom_config_get resolves a key out of an oversized tier"
 rm -rf "$repo" "$big_file"
 
+# --- Test 14: empty / multi-document tiers still yield one object per tier ---
+# A physically empty (or whitespace-only) tier file emits zero jq documents and
+# a two-object file emits two; either shifted the slurped array indexes. Each
+# reader must return exactly one object ({} for empty/malformed/multi-doc).
+echo "Test 14: empty and multi-document tier files contribute {} without shifting tiers"
+for tier in legacy project fleet; do
+    for content in "" "   
+"; do
+        repo=$(new_repo)
+        mkdir -p "$repo/.loom" "$repo/.loom-project" "$repo/.loom-local"
+        echo '{"mode":"local","localOnly":true}' > "$repo/.loom-local/local.json"
+        case "$tier" in
+            legacy) printf '%s' "$content" > "$repo/.loom/config.json" ;;
+            project) printf '%s' "$content" > "$repo/.loom-project/project.json" ;;
+            fleet) printf '%s' "$content" > "$repo/.loom-local/fleet-repo.json" ;;
+        esac
+        actual=$(loom_resolve_config "$repo" 2>/dev/null) || actual="RESOLVE_FAILED_RC=$?"
+        assert_eq "$actual" '{"mode":"local","localOnly":true}' "empty/whitespace $tier tier contributes {}; local tier survives"
+        rm -rf "$repo"
+    done
+done
+# Empty defaults tier
+repo=$(new_repo); mkdir -p "$repo/.loom-local"
+echo '{"mode":"local","localOnly":true}' > "$repo/.loom-local/local.json"
+empty_defaults=$(mktemp)
+actual=$(LOOM_CONFIG_DEFAULTS_FILE="$empty_defaults" loom_resolve_config "$repo" 2>/dev/null) || actual="RESOLVE_FAILED_RC=$?"
+assert_eq "$actual" '{"mode":"local","localOnly":true}' "empty defaults tier contributes {}; local tier survives"
+# Empty local tier
+: > "$repo/.loom-local/local.json"
+echo '{"a":1}' > "$empty_defaults"
+actual=$(LOOM_CONFIG_DEFAULTS_FILE="$empty_defaults" loom_resolve_config "$repo" 2>/dev/null) || actual="RESOLVE_FAILED_RC=$?"
+assert_eq "$actual" '{"a":1}' "empty local tier contributes {}"
+rm -rf "$repo" "$empty_defaults"
+# Two objects in one tier file: that tier is {}, the local override and its disjoint key survive
+for tier in legacy project fleet; do
+    repo=$(new_repo)
+    mkdir -p "$repo/.loom" "$repo/.loom-project" "$repo/.loom-local"
+    echo '{"mode":"local","localOnly":true}' > "$repo/.loom-local/local.json"
+    case "$tier" in
+        legacy) f="$repo/.loom/config.json" ;;
+        project) f="$repo/.loom-project/project.json" ;;
+        fleet) f="$repo/.loom-local/fleet-repo.json" ;;
+    esac
+    printf '{"mode":"first"}\n{"mode":"second"}\n' > "$f"
+    actual=$(loom_resolve_config "$repo" 2>/dev/null) || actual="RESOLVE_FAILED_RC=$?"
+    assert_eq "$actual" '{"mode":"local","localOnly":true}' "two-object $tier tier contributes {}; local override and local-only key survive"
+    rm -rf "$repo"
+done
+
 # --- Summary ---
 echo ""
 echo "────────────────────────────────"
