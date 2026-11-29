@@ -72,7 +72,7 @@ _loom_config_soft_read() {
         return 0
     fi
     local parsed
-    if ! parsed=$(jq -c 'if type == "object" then . else {} end' "$path" 2>/dev/null); then
+    if ! parsed=$(jq -c -s 'if length == 1 and (.[0] | type) == "object" then .[0] else {} end' "$path" 2>/dev/null); then
         echo '{}'
         return 0
     fi
@@ -101,7 +101,7 @@ _loom_config_tracked_read() {
         && git -C "$root" diff --quiet HEAD -- "$rel" 2>/dev/null \
         && { [[ ! -e "$root/$rel" ]] || git -C "$root" cat-file -e "HEAD:$rel" 2>/dev/null; }; then
         text=$(git -C "$root" show "origin/HEAD:$rel" 2>/dev/null || true)
-        if [[ -n "$text" ]] && parsed=$(printf '%s' "$text" | jq -c 'if type == "object" then . else {} end' 2>/dev/null); then
+        if [[ -n "$text" ]] && parsed=$(printf '%s' "$text" | jq -c -s 'if length == 1 and (.[0] | type) == "object" then .[0] else {} end' 2>/dev/null); then
             echo "$parsed"
         else
             echo '{}'
@@ -132,12 +132,13 @@ loom_resolve_config() {
     tier_project=$(_loom_config_tracked_read "$repo_root" "$LOOM_CONFIG_PROJECT_REL")
     tier_local=$(_loom_config_soft_read "$repo_root/$LOOM_CONFIG_LOCAL_REL")
 
-    jq -c -n \
-        --argjson a "$tier_defaults" \
-        --argjson b "$tier_legacy" \
-        --argjson c "$tier_project" \
-        --argjson d "$(_loom_config_soft_read "$repo_root/.loom-local/fleet-repo.json")" --argjson e "$tier_local" \
-        '$a * $b * $c * $d * $e'
+    printf '%s\n' \
+        "$tier_defaults" \
+        "$tier_legacy" \
+        "$tier_project" \
+        "$(_loom_config_soft_read "$repo_root/.loom-local/fleet-repo.json")" \
+        "$tier_local" |
+        jq -c -s '.[0] * .[1] * .[2] * .[3] * .[4]'
 }
 
 # loom_config_get <repo_root> <dotted.path> [default]

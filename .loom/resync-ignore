@@ -1,0 +1,13 @@
+# .loom/resync-ignore — paths Loom must not overwrite or delete.
+#
+# scripts/lib/config-resolver.sh
+# scripts/tests/test-config-resolver.sh
+#   Pinned at rjwalters/loom e7af83e (byte-identical fork point, recorded in
+#   .loom/resync-pin-base) for the MAX_ARG_STRLEN fix (#243): the config tier
+#   merge hands the tiers to jq on stdin instead of --argjson argv strings, and
+#   the resolver test gains an oversized-tier regression. This is a generic
+#   bug fix, not a repo-specific override -- the same change belongs upstream
+#   in rjwalters/loom defaults/. Lift both pins once that upstream PR lands
+#   and `loom-daemon resync-pin status` reports no remaining drift.
+scripts/lib/config-resolver.sh
+scripts/tests/test-config-resolver.sh
