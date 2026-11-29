@@ -3,6 +3,15 @@
 Chronological record of merged PRs and closed issues, maintained by the Guide
 triage role. Newest first.
 
+### 2026-11-29
+
+- **PR #237**: refactor: share one yosys runner and filelist read list in profile.sh
+- **PR #239**: test: run the tiny BER-sweep fixture in-process, drop a duplicate run
+- **PR #244**: fix(loom): feed config tiers to jq on stdin to avoid MAX_ARG_STRLEN
+- **Issue #236** (closed): Dedupe bounded Yosys runner and filelist loops in flow/synth/profile.sh
+- **Issue #238** (closed): Drop 6 redundant subprocess spawns in test_ber_sweep.tiny and fold duplicate derived-SHA shard run
+- **Issue #243** (closed): config-resolver.sh jq --argjson merge exceeds MAX_ARG_STRLEN: create-issue.sh exits 126 on this host
+
 ### 2026-11-28
 
 - **PR #235**: refactor(sim): share the PER sweep with the fine O-QPSK receiver
