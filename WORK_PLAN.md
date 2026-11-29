@@ -6,12 +6,13 @@ Direction lives in the hand-written roadmap: [ROADMAP.md](ROADMAP.md).
 The body below is a snapshot of GitHub label state as of the last merged docs-maintenance PR — it may lag live labels until the next one merges. The `_Generated:` stamp at the top of the generated region dates the snapshot.
 
 <!-- guide:plan-body:start -->
+_Generated: 2026-11-29T22:46:09Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
-Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — only a human merge decision is missing.
+Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#228**: chore: resync installed Loom surfaces
-- **#246**: chore(loom): resync installed Loom to v0.20.59
+- **#228**: chore: resync installed Loom surfaces *(held: champion merge-risk hold)*
+- **#246**: chore(loom): resync installed Loom to v0.20.59 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -23,12 +24,18 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-- **#52**: T1 item 1f: baseband top, real synthesis script, committed sky130_fd_sc_hd netlist, item-1 attestation
-- **#72**: baseband_top flat synthesis does not complete in 45 min (blocks item 1 netlist)
+- **#52**: T1 item 1f: baseband top, real synthesis script, committed sky130_fd_sc_hd netlist, item-1 attestation *(held)*
+- **#72**: baseband_top flat synthesis does not complete in 45 min (blocks item 1 netlist) *(held)*
 
 ## Ready
 
-Human-approved issues ready for implementation (`loom:issue`).
+Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
+
+_None._
+
+## Issues with Open PRs (Not Dispatchable)
+
+`loom:issue` issues an open linked PR already holds — native admission would refuse them (`OPEN_PR`); listed with the PR and its stage, not counted above.
 
 _None._
 
@@ -46,19 +53,19 @@ _None._
 
 ## Approved (Awaiting Merge)
 
-PRs that passed review and are queued for Champion auto-merge (`loom:pr`).
+PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#228**: chore: resync installed Loom surfaces
-- **#246**: chore(loom): resync installed Loom to v0.20.59
+- **#228**: chore: resync installed Loom surfaces *(held: champion merge-risk hold)*
+- **#246**: chore(loom): resync installed Loom to v0.20.59 *(held: champion merge-risk hold)*
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
 - **#5**: Track the gap to T1 (klayout-tools design-evidence-tiers.md) *(curated)*
-- **#52**: T1 item 1f: baseband top, real synthesis script, committed sky130_fd_sc_hd netlist, item-1 attestation *(curated)*
-- **#72**: baseband_top flat synthesis does not complete in 45 min (blocks item 1 netlist) *(curated)*
-- **#242**: Guide docs-maintenance tick hand-rendered the WORK_PLAN plan-body region instead of calling render_plan_body *(curated)*
+- **#52**: T1 item 1f: baseband top, real synthesis script, committed sky130_fd_sc_hd netlist, item-1 attestation *(curated)* *(held)*
+- **#72**: baseband_top flat synthesis does not complete in 45 min (blocks item 1 netlist) *(curated)* *(held)*
+- **#242**: Guide docs-maintenance tick hand-rendered the WORK_PLAN plan-body region instead of calling render_plan_body *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -75,8 +82,9 @@ _None._
 | Operator merge-risk holds | 2 |
 | Very important | 0 |
 | Important | 2 |
-| Ready (`loom:issue`) | 0 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 0 |
+| Held, no other bucket | 12 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 2 |
 | Curated | 4 |
