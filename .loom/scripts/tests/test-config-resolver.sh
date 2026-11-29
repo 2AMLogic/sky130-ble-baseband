@@ -6,9 +6,10 @@
 #
 #   1. loom_resolve_config — tier precedence (local > project > legacy >
 #      private defaults), soft-fail on missing/malformed tiers, disjoint-key
-#      union, nested-object merge, and behavior preservation when only the
+#      union, nested-object merge, behavior preservation when only the
 #      legacy tier is present (byte-for-byte identical to that file's
-#      content).
+#      content), and a tier larger than MAX_ARG_STRLEN (131072 B) still
+#      merging.
 #   2. loom_config_get — dotted-path lookup, default fallback on a missing
 #      path, and soft-fail (not a crash) when the path indexes through a
 #      scalar.
@@ -215,6 +216,83 @@ g commit -q --allow-empty -m diverge
 git -C "$repo" checkout -q -- .loom/config.json
 assert_eq "$(loom_resolve_config "$repo")" '{"a":1}' "diverged HEAD reads the working copy"
 rm -rf "$repo"
+
+# --- Test 13: a tier past MAX_ARG_STRLEN (131072 B) still merges ---
+# Each --argjson value is one execve argument and Linux caps a single argument
+# at 128 KiB, so an argv-fed merge failed with E2BIG (rc 126) once the private
+# defaults tier outgrew it. The tiers now reach jq on stdin.
+echo "Test 13: a tier larger than MAX_ARG_STRLEN (131072 B) merges instead of failing with E2BIG"
+repo=$(new_repo)
+mkdir -p "$repo/.loom"
+big_file=$(mktemp)
+jq -n '{"big": ("x" * 200000), "fromDefaults": true, "shared": "default"}' > "$big_file"
+big_bytes=$(wc -c < "$big_file")
+if (( big_bytes <= 131072 )); then
+    fail "oversized-tier fixture is only ${big_bytes} B; it must exceed MAX_ARG_STRLEN (131072) to exercise the regression"
+fi
+echo '{"shared": "legacy"}' > "$repo/.loom/config.json"
+
+# `|| actual=...` turns a regression (rc 126, empty stdout) into a failed
+# assertion instead of an errexit abort with no diagnosis.
+actual=$(LOOM_CONFIG_DEFAULTS_FILE="$big_file" loom_resolve_config "$repo" 2>/dev/null) \
+    || actual="RESOLVE_FAILED_RC=$?"
+assert_eq "$(echo "$actual" | jq -r '.shared' 2>/dev/null)" "legacy" "oversized defaults tier merges; legacy still overrides it"
+assert_eq "$(echo "$actual" | jq -r '.fromDefaults' 2>/dev/null)" "true" "oversized defaults tier contributes its keys (not soft-failed to {})"
+assert_eq "$(echo "$actual" | jq -r '.big | length' 2>/dev/null)" "200000" "oversized value survives the merge intact"
+expected=$(jq -c -n --slurpfile d "$big_file" --slurpfile l "$repo/.loom/config.json" '$d[0] * $l[0]')
+if printf '%s' "$expected" | cmp -s - <(printf '%s' "$actual"); then oracle=identical; else oracle=DIFFERS; fi
+assert_eq "$oracle" "identical" "oversized-tier merge is byte-identical to a --slurpfile oracle over the same files"
+assert_eq "$(LOOM_CONFIG_DEFAULTS_FILE="$big_file" loom_config_get "$repo" "fromDefaults")" "true" "loom_config_get resolves a key out of an oversized tier"
+rm -rf "$repo" "$big_file"
+
+# --- Test 14: empty / multi-document tiers still yield one object per tier ---
+# A physically empty (or whitespace-only) tier file emits zero jq documents and
+# a two-object file emits two; either shifted the slurped array indexes. Each
+# reader must return exactly one object ({} for empty/malformed/multi-doc).
+echo "Test 14: empty and multi-document tier files contribute {} without shifting tiers"
+for tier in legacy project fleet; do
+    for content in "" "   
+"; do
+        repo=$(new_repo)
+        mkdir -p "$repo/.loom" "$repo/.loom-project" "$repo/.loom-local"
+        echo '{"mode":"local","localOnly":true}' > "$repo/.loom-local/local.json"
+        case "$tier" in
+            legacy) printf '%s' "$content" > "$repo/.loom/config.json" ;;
+            project) printf '%s' "$content" > "$repo/.loom-project/project.json" ;;
+            fleet) printf '%s' "$content" > "$repo/.loom-local/fleet-repo.json" ;;
+        esac
+        actual=$(loom_resolve_config "$repo" 2>/dev/null) || actual="RESOLVE_FAILED_RC=$?"
+        assert_eq "$actual" '{"mode":"local","localOnly":true}' "empty/whitespace $tier tier contributes {}; local tier survives"
+        rm -rf "$repo"
+    done
+done
+# Empty defaults tier
+repo=$(new_repo); mkdir -p "$repo/.loom-local"
+echo '{"mode":"local","localOnly":true}' > "$repo/.loom-local/local.json"
+empty_defaults=$(mktemp)
+actual=$(LOOM_CONFIG_DEFAULTS_FILE="$empty_defaults" loom_resolve_config "$repo" 2>/dev/null) || actual="RESOLVE_FAILED_RC=$?"
+assert_eq "$actual" '{"mode":"local","localOnly":true}' "empty defaults tier contributes {}; local tier survives"
+# Empty local tier
+: > "$repo/.loom-local/local.json"
+echo '{"a":1}' > "$empty_defaults"
+actual=$(LOOM_CONFIG_DEFAULTS_FILE="$empty_defaults" loom_resolve_config "$repo" 2>/dev/null) || actual="RESOLVE_FAILED_RC=$?"
+assert_eq "$actual" '{"a":1}' "empty local tier contributes {}"
+rm -rf "$repo" "$empty_defaults"
+# Two objects in one tier file: that tier is {}, the local override and its disjoint key survive
+for tier in legacy project fleet; do
+    repo=$(new_repo)
+    mkdir -p "$repo/.loom" "$repo/.loom-project" "$repo/.loom-local"
+    echo '{"mode":"local","localOnly":true}' > "$repo/.loom-local/local.json"
+    case "$tier" in
+        legacy) f="$repo/.loom/config.json" ;;
+        project) f="$repo/.loom-project/project.json" ;;
+        fleet) f="$repo/.loom-local/fleet-repo.json" ;;
+    esac
+    printf '{"mode":"first"}\n{"mode":"second"}\n' > "$f"
+    actual=$(loom_resolve_config "$repo" 2>/dev/null) || actual="RESOLVE_FAILED_RC=$?"
+    assert_eq "$actual" '{"mode":"local","localOnly":true}' "two-object $tier tier contributes {}; local override and local-only key survive"
+    rm -rf "$repo"
+done
 
 # --- Summary ---
 echo ""
