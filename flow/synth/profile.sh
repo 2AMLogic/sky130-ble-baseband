@@ -107,9 +107,9 @@ if [ "$NOABC" -eq 1 ] && [ "$ROUTE" != plain ] && [ "$ROUTE" != noabc ]; then
 fi
 if [ "$NOABC" -eq 1 ]; then ROUTE=noabc; fi
 
-# route -> yosys command after the file reads and `hierarchy -check -top <m>; `
-# (<LIB> substituted at call time)
-PRE_READ="read_verilog -sv <files>; hierarchy -check -top <m>; "
+# route -> yosys command after the file reads (<m>, <LIB> substituted at call
+# time; the file reads themselves are READS, built once below)
+PRE_READ="hierarchy -check -top <m>; "
 case "$ROUTE" in
   plain)        MAP_CMD='synth -top <m>' ;;
   noabc)        MAP_CMD='synth -top <m> -noabc' ;;
@@ -119,7 +119,7 @@ case "$ROUTE" in
   noabc_minmap) MAP_CMD='synth -top <m> -noabc; dfflibmap -liberty <LIB>; abc -liberty <LIB> -script +strash;,map' ;;
 esac
 if [ "$ROUTE" = noabc_abc9 ]; then
-  PRE_READ="read_verilog -sv <files>; read_liberty -lib <LIB>; hierarchy -check -top <m>; "
+  PRE_READ="read_liberty -lib <LIB>; hierarchy -check -top <m>; "
 fi
 
 # Liberty: resolve like the Makefile (flow/versions.mk, CIEL_HOME/PDK_ROOT
@@ -157,6 +157,10 @@ TIMEV=/usr/bin/time
 [ -x "$TIMEV" ] || TIMEV=
 
 files=$(grep -v '^[[:space:]]*\(#\|$\)' "$LIST")
+# the `read_verilog -sv <f>; ` list every -p string opens with: constant for the
+# whole run, so built once (leading blank kept: each read follows the last `;`)
+READS=""
+for f in $files; do READS="$READS read_verilog -sv $f; "; done
 # module name = file basename (verified by `hierarchy` in each run)
 if [ $# -gt 0 ]; then
   mods="$*"
@@ -168,30 +172,41 @@ fi
 
 read_cmd() { # <module> -> full yosys -p string for the selected route
   local m=$1 pre=$PRE_READ map=$MAP_CMD
-  local reads=""
-  for f in $files; do reads="$reads read_verilog -sv $f; "; done
-  pre=${pre/read_verilog -sv <files>; /$reads}
   pre=${pre//<m>/$m}; pre=${pre//<LIB>/$LIB}; map=${map//<m>/$m}; map=${map//<LIB>/$LIB}
-  printf '%s %s' "${pre%"${pre##*[! ]}"}" "$map"
+  printf '%s%s %s' "$READS" "${pre%"${pre##*[! ]}"}" "$map"
 }
 
-run_yosys() { # log tl rc-holding var name -> runs one bounded yosys invocation
-  local log=$1 tl=$2
-  if [ -n "$TIMEV" ]; then
-    "$TIMEV" -v -o "$tl" timeout -k 5 "$TMO" yosys -q -t -d -l "$log" -p "$CMDBUF" >/dev/null 2>&1
-  else
-    timeout -k 5 "$TMO" yosys -q -t -d -l "$log" -p "$CMDBUF" >/dev/null 2>&1
-  fi
+run_yosys() { # log tl [wrapper argv ...] -> one bounded yosys run of $CMDBUF
+  # The optional wrapper argv (e.g. `env VAR=.. stdbuf -oL -eL`) is the outer
+  # prefix; the `/usr/bin/time -v` wrapper sits directly around `timeout`.
+  # Sets rc, wall (s), rss (peak kB, null without time) and status
+  # (ok | timeout | error) for the caller.
+  local log=$1 tl=$2 start; shift 2
+  local cmd=("$@")
+  if [ -n "$TIMEV" ]; then cmd+=("$TIMEV" -v -o "$tl"); fi
+  cmd+=(timeout -k 5 "$TMO" yosys -q -t -d -l "$log" -p "$CMDBUF")
+  start=$(date +%s.%N)
+  "${cmd[@]}" >/dev/null 2>&1
+  rc=$?
+  wall=$(awk -v a="$start" -v b="$(date +%s.%N)" 'BEGIN{printf "%.1f", b-a}')
+  rss=$(awk -F: '/Maximum resident set size/{gsub(/ /,"",$2); print $2}' "$tl" 2>/dev/null); rss=${rss:-null}
+  if [ $rc -eq 124 ] || [ $rc -eq 137 ]; then status=timeout
+  elif [ $rc -eq 0 ]; then status=ok; else status=error; fi
 }
 
 parse_stat() { # stat file -> "cells flops" (generic $_DFF or liberty flops)
   local st=$1
   sed 's/^\[[0-9][0-9]*\.[0-9][0-9]*\] //' "$st" | awk -v pfx="$LIBPFX" '
-    /=== design hierarchy ===/ {c=""; f=0; inh=1}
+    /=== design hierarchy ===/ {c=""; f=0}
     /^ +[0-9]+ +cells$/ {c=$1}
     $1 ~ /^[0-9]+$/ && $2 ~ /^\$_.*(DFF|DLATCH)/ {f+=$1}
     pfx != "" && $1 ~ /^[0-9]+$/ && $2 ~ "^" pfx "__(e|s)?(df|dl)" {f+=$1}
     END {print (c==""?"null":c), f+0}'
+}
+
+emit_json_rows() { # row strings -> one line each, every row but the last with a trailing comma
+  local n=$# i=0 r
+  for r in "$@"; do i=$((i+1)); if [ $i -lt $n ]; then echo "$r,"; else echo "$r"; fi; done
 }
 
 if [ "$DIAG" -eq 1 ]; then
@@ -199,40 +214,18 @@ if [ "$DIAG" -eq 1 ]; then
   diag_rows=()
   for m in $mods; do
     d="$OUT/diag/$m"; mkdir -p "$d"
-    reads=""
-    for f in $files; do reads="$reads read_verilog -sv $f; "; done
     # case A: plain synth, handshake-probe env (klayout-tools#5877); runs
     # from the repo root (RTL paths are relative), TMPDIR=/tmp per the probe
     log="$d/caseA.log"; tl="$d/caseA.time"
-    CMDBUF="${reads}hierarchy -check -top $m; synth -top $m"
-    start=$(date +%s.%N)
-    if [ -n "$TIMEV" ]; then
-      COLUMNS=1000 TMPDIR=/tmp stdbuf -oL -eL "$TIMEV" -v -o "$tl" timeout -k 5 "$TMO" yosys -q -t -d -l "$log" -p "$CMDBUF" >/dev/null 2>&1
-    else
-      COLUMNS=1000 TMPDIR=/tmp stdbuf -oL -eL timeout -k 5 "$TMO" yosys -q -t -d -l "$log" -p "$CMDBUF" >/dev/null 2>&1
-    fi
-    rc=$?
-    wall=$(awk -v a="$start" -v b="$(date +%s.%N)" 'BEGIN{printf "%.1f", b-a}')
-    rss=$(awk -F: '/Maximum resident set size/{gsub(/ /,"",$2); print $2}' "$tl" 2>/dev/null); rss=${rss:-null}
-    if [ $rc -eq 124 ] || [ $rc -eq 137 ]; then status=timeout
-    elif [ $rc -eq 0 ]; then status=ok; else status=error; fi
+    CMDBUF="${READS}hierarchy -check -top $m; synth -top $m"
+    run_yosys "$log" "$tl" env COLUMNS=1000 TMPDIR=/tmp stdbuf -oL -eL
     diag_rows+=("    {\"module\": \"$m\", \"case\": \"A-env\", \"status\": \"$status\", \"wall_s\": $wall, \"peak_rss_kb\": $rss, \"env\": \"COLUMNS=1000 TMPDIR=/tmp stdbuf\"}")
 
     # case B: noabc synth, then an explicit abc keeping its temp dir; TMPDIR
     # points at diag/<m> so _tmp_yosys-abc-* lands inside the record
     log="$d/caseB.log"; tl="$d/caseB.time"
-    CMDBUF="${reads}hierarchy -check -top $m; synth -top $m -noabc; abc -nocleanup -showtmp"
-    start=$(date +%s.%N)
-    if [ -n "$TIMEV" ]; then
-      TMPDIR="$d" stdbuf -oL -eL "$TIMEV" -v -o "$tl" timeout -k 5 "$TMO" yosys -q -t -d -l "$log" -p "$CMDBUF" >/dev/null 2>&1
-    else
-      TMPDIR="$d" stdbuf -oL -eL timeout -k 5 "$TMO" yosys -q -t -d -l "$log" -p "$CMDBUF" >/dev/null 2>&1
-    fi
-    rc=$?
-    wall=$(awk -v a="$start" -v b="$(date +%s.%N)" 'BEGIN{printf "%.1f", b-a}')
-    rss=$(awk -F: '/Maximum resident set size/{gsub(/ /,"",$2); print $2}' "$tl" 2>/dev/null); rss=${rss:-null}
-    if [ $rc -eq 124 ] || [ $rc -eq 137 ]; then status=timeout
-    elif [ $rc -eq 0 ]; then status=ok; else status=error; fi
+    CMDBUF="${READS}hierarchy -check -top $m; synth -top $m -noabc; abc -nocleanup -showtmp"
+    run_yosys "$log" "$tl" env TMPDIR="$d" stdbuf -oL -eL
     tmpdir=$(sed -n 's/.*to `\(.*\)\/input\.blif.*/\1/p' "$log" | tail -1)
     # the abc pass writes <tmpdir>/input.blif relative to yosys' cwd (the repo
     # root), not TMPDIR; TMPDIR only hosts the liberty/genlib staging dir
@@ -335,11 +328,8 @@ if [ "$DIAG" -eq 1 ]; then
         elif [ "$crc" -ne 0 ] || [ "$has_err" -eq 1 ] || [ "$has_done" -eq 0 ] || [ "$has_out" -eq 0 ] || [ "${#crows[@]}" -ne "${#abc_cmds[@]}" ]; then
           cstatus=error
         fi
-        if [ "${#crows[@]}" -gt 0 ]; then
-          cjson=$(printf '%s,\n' "${crows[@]}" | sed '$ s/,$//' | tr -d '\n')
-        else
-          cjson=""
-        fi
+        cjson=""
+        [ "${#crows[@]}" -gt 0 ] && cjson=$(emit_json_rows "${crows[@]}" | tr -d '\n')
         crow="    {\"module\": \"$m\", \"case\": \"C-abc-standalone\", \"status\": \"$cstatus\", \"wall_s\": $cwall, \"commands\": [$cjson]}"
         rm -f "$cscript" "$cout"
       fi
@@ -356,8 +346,7 @@ if [ "$DIAG" -eq 1 ]; then
     echo "  \"timeout_s\": $TMO,"
     echo "  \"note\": \"issue-201 stall diagnostics: A handshake env probe (COLUMNS/TMPDIR, stdbuf), B explicit abc -nocleanup -showtmp after synth -noabc (input.blif existence/size checked after exit/timeout), C yosys-abc standalone in one session with stdcells.genlib and verified completion\"",
     echo "  \"cases\": ["
-    n=${#diag_rows[@]}; i=0
-    for r in "${diag_rows[@]}"; do i=$((i+1)); [ $i -lt $n ] && echo "$r," || echo "$r"; done
+    emit_json_rows "${diag_rows[@]}"
     echo "  ]"
     echo "}"
   } > "$OUT/diag.json"
@@ -370,14 +359,7 @@ rows=()
 for m in $mods; do
   log="$OUT/logs/$m.log"; tl="$OUT/logs/$m.time"
   CMDBUF="$(read_cmd "$m"); tee -o $OUT/logs/$m.stat stat"
-  start=$(date +%s.%N)
   run_yosys "$log" "$tl"
-  rc=$?
-  wall=$(awk -v a="$start" -v b="$(date +%s.%N)" 'BEGIN{printf "%.1f", b-a}')
-  rss=$(awk -F: '/Maximum resident set size/{gsub(/ /,"",$2); print $2}' "$tl" 2>/dev/null)
-  rss=${rss:-null}
-  if [ $rc -eq 124 ] || [ $rc -eq 137 ]; then status=timeout
-  elif [ $rc -eq 0 ]; then status=ok; else status=error; fi
   cells=null; flops=null
   if [ $status = ok ] && [ -f "$OUT/logs/$m.stat" ]; then
     read -r cells flops < <(parse_stat "$OUT/logs/$m.stat")
@@ -399,8 +381,7 @@ done
   echo "  \"liberty\": \"${LIB:-null}\","
   echo "  \"note\": \"cells/flops are totals over the module and everything it instantiates; parent rows include their children\","
   echo "  \"rows\": ["
-  n=${#rows[@]}; i=0
-  for r in "${rows[@]}"; do i=$((i+1)); [ $i -lt $n ] && echo "$r," || echo "$r"; done
+  emit_json_rows "${rows[@]}"
   echo "  ]"
   echo "}"
 } > "$OUT/profile.json"
