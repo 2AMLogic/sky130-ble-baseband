@@ -238,12 +238,12 @@ sim-quick:
 
 # LE 1M TX RTL: cocotb replay of the model's traces (golden + generated packets),
 # bit-exact per decision 0007. The negative control corrupts one expected txdev
-# record, so the replay must FAIL with the 'tx trace mismatch' message.
+# record, so the replay must FAIL with a `first mismatch ... expected=` report.
 test-le1m-tx: check-tools
 	$(PYTHON) verification/le1m_tx/run_le1m_tx.py $(CURDIR)/$(LE1M_TX_BUILD)/sim
 
 test-le1m-tx-negative: check-tools
-	@$(call negative_control,$(LE1M_TX_BUILD),LE1M_TX_NEGATIVE=1,$(PYTHON) verification/le1m_tx/run_le1m_tx.py $(CURDIR)/$(LE1M_TX_BUILD)/sim_neg,$(LE1M_TX_BUILD)/negative.log,tx trace mismatch: .*field txdev,LE 1M TX,the replay does not detect a wrong expected word,le1m_tx,corrupted txdev record was rejected)
+	@$(call negative_control,$(LE1M_TX_BUILD),LE1M_TX_NEGATIVE=1,$(PYTHON) verification/le1m_tx/run_le1m_tx.py $(CURDIR)/$(LE1M_TX_BUILD)/sim_neg,$(LE1M_TX_BUILD)/negative.log,first mismatch.*field txdev.*expected=,LE 1M TX,the replay does not detect a wrong expected word,le1m_tx,corrupted txdev record was rejected)
 
 # rtl/mac/: lower-MAC timers, trigger, auto-ACK, address filters (issue #51).
 # Cycle-count benches at the 32 MHz target counts and the 16 MHz fallback counts.
