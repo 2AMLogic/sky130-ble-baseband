@@ -22,23 +22,50 @@ after any change of fe_rx_en / fe_tx_en / fe_chan_we and rises again only
 while a mode is requested. `reset()` clears the per-packet records between
 packets (they otherwise accumulate across `drive()` calls, which
 top_oqpsk_filter_reject_dropped relies on).
+
+The benches also share the control flow around the pins: `load_tx` and
+`drain_rx` move octets through the FIFOs, `start_rx`, `abort` and
+`wait_state` drive CMD and poll STATE, and `check_words` compares the
+captured `tx_dev` words with the model's. Each helper spends exactly the APB
+accesses and waits the bench it came from always spent, and each bench keeps
+its own poll `step`, so every command and every sample lands on the clock
+edge it did before: bb_tx_path's 2-bit `tk` divider free-runs and
+baseband_top ends a capture 64 clk after the last sample, so the cycle a
+command or a sample lands on is part of the measurement. Every wait raises
+on timeout.
 """
 
 import random
+import sys
+from pathlib import Path
+
+import numpy as np
 
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, FallingEdge, RisingEdge
 
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "sim" / "channel"), str(ROOT / "sim" / "model")]
+import cm_a  # noqa: E402
+import le1m_tx  # noqa: E402
+import packet  # noqa: E402
+
 CTRL, CMD, STATE = 0x000, 0x004, 0x008
-INT_RAW, INT_ENABLE, INT_STATUS = 0x040, 0x044, 0x048
+INT_RAW, INT_ENABLE = 0x040, 0x044
 TIMING_CTRL = 0x080
 ACCESS_ADDR, CRC_INIT, WHITEN_CH = 0x0C0, 0x0C4, 0x0C8
+PAN_ID, SHORT_ADDR = 0x0D4, 0x0D8
 TX_DATA, TX_LENGTH, TX_LEVEL, RX_DATA, RX_LEVEL = 0x100, 0x104, 0x108, 0x10C, 0x110
 DESC_COUNT, DESC_INFO, DESC_POP = 0x114, 0x118, 0x12C
 RX_SYNC, RX_OK, RX_BAD, RX_OVF, TX_DONE, TX_ERR = 1, 2, 4, 8, 16, 32
+ACK_SENT, RESP_SENT = 0x40, 0x100
 CMD_TX, CMD_RX, CMD_ABORT = 1, 2, 4
 AA, CRC = 0x8E89BED6, 0x555555
+
+GOLDEN_LE_PDU = bytes.fromhex("4209010203040506020106")     # sim/model/README.md golden PDU
+GOLDEN_OQ_PAYLOAD = bytes(range(1, 19))                     # the golden 18-octet payload
+RESPONSE_PDU = bytes.fromhex("4206") + bytes(range(0xA0, 0xA6))
 
 
 class Env:
@@ -133,10 +160,51 @@ class Env:
             await ClockCycles(self.dut.clk, 40)
         raise AssertionError(f"timeout waiting for INT_RAW & {mask:#x}")
 
-    async def drive(self, iq, flags, seed=1, tail=0):
+    async def wait_state(self, want, limit=200, step=5):
+        """Poll STATE every `step` clk until it reads `want`; fail after `limit` polls."""
+        for _ in range(limit):
+            if await self.rd(STATE) == want:
+                return
+            await ClockCycles(self.dut.clk, step)
+        raise AssertionError(f"timeout waiting for STATE == {want}")
+
+    async def start_rx(self, *, clear_int=0, limit=100, step=5):
+        """Arm RX (CMD_RX only lands from idle) and wait for STATE == 1."""
+        if clear_int:
+            await self.wr(INT_RAW, clear_int)               # clear the latched events
+        await self.wr(CMD, CMD_RX)
+        await self.wait_state(1, limit, step)
+        assert int(self.dut.fe_rx_en.value) and not int(self.dut.fe_tx_en.value)
+
+    async def abort(self, limit=100, step=40):
+        """CMD_ABORT (cancels the MAC windows too), 20 clk, then wait for idle."""
+        await self.wr(CMD, CMD_ABORT)
+        await ClockCycles(self.dut.clk, 20)
+        await self.wait_state(0, limit, step)
+
+    async def load_tx(self, pdu):
+        """Write `pdu` to the TX FIFO: TX_LENGTH, then one TX_DATA write per octet."""
+        await self.wr(TX_LENGTH, len(pdu))
+        for b in pdu:
+            await self.wr(TX_DATA, b)
+
+    async def drain_rx(self, n_octets, name=None, *, check_empty=True, pop_desc=False):
+        """Read `n_octets` from RX_DATA, then optionally check the FIFO is empty and
+        pop the descriptor. Returns the octets; the caller compares them."""
+        got = bytes([await self.rd(RX_DATA) for _ in range(n_octets)])
+        p = f"{name}: " if name else ""
+        if check_empty:
+            expect(f"{p}RX_LEVEL after drain", await self.rd(RX_LEVEL), 0)
+        if pop_desc:
+            await self.wr(DESC_POP, 1)
+            expect(f"{p}descriptors after pop", await self.rd(DESC_COUNT), 0)
+        return got
+
+    async def drive(self, iq, flags=None, seed=1):
         """One rx_valid per sample on a 4-clk grid, +/-1 clk jitter (frontend-interface 2.1)."""
         d = self.dut
         rng = random.Random(seed)
+        sat = None if flags is None else [int(f) & 1 for f in flags]
         await FallingEdge(d.clk)
         clk = 0
         for n in range(len(iq)):
@@ -149,7 +217,7 @@ class Env:
             self.sample_cycle.append(self.cycle + 1)
             d.rx_i.value = int(iq[n][0])
             d.rx_q.value = int(iq[n][1])
-            d.rx_sat.value = int(flags[n]) & 1
+            d.rx_sat.value = 0 if sat is None else sat[n]
             await FallingEdge(d.clk)
             clk += 1
         d.rx_valid.value = 0
@@ -159,14 +227,39 @@ def expect(name, got, exp):
     assert got == exp, f"{name}: got={got!r} expected={exp!r}"
 
 
-async def configure(env, phy, chan, whiten=0):
+def check_words(label, got, expected_words, *, negative=False, flip_at=100):
+    """The captured tx_dev words equal the model's, in order; `negative` perturbs
+    word `flip_at` of the expectation (the negative control)."""
+    exp = list(expected_words)
+    if negative:
+        exp[flip_at] += 1
+    expect(f"{label} word count", len(got), len(exp))
+    for i, (g, e) in enumerate(zip(got, exp)):
+        assert g == e, f"{label} word {i}: got={g} expected={e}"
+
+
+async def configure(env, phy, chan, whiten=0, pan=None, short_addr=None):
     await env.wr(ACCESS_ADDR, AA)
     await env.wr(CRC_INIT, CRC)
     await env.wr(WHITEN_CH, whiten)
     await env.wr(CTRL, 1 | (phy << 1) | (chan << 8))
+    if pan is not None:
+        await env.wr(PAN_ID, pan)
+    if short_addr is not None:
+        await env.wr(SHORT_ADDR, short_addr)
 
 
 def frame_154(seq, dst_pan, dst, src, payload):
     """Data frame, ACK requested, PAN compression, short addresses (MPDU without FCS)."""
     return (bytes([0x61, 0x88, seq]) + dst_pan.to_bytes(2, "little") + dst.to_bytes(2, "little")
             + src.to_bytes(2, "little") + payload)
+
+
+def le1m_air_packet(seed, payload_len, header0=0x42, ch=37):
+    """A whitened LE 1M packet through the CM-A channel model: returns the model
+    output and the PDU it carries (the 2 header octets plus the payload)."""
+    rng = np.random.Generator(np.random.PCG64(seed))
+    payload = bytes(rng.integers(0, 256, payload_len, dtype=np.uint8).tolist())
+    bits, _ = packet.build_frame_bits(payload, header0=header0)
+    bits = bits[:40] + le1m_tx.whiten(bits[40:], ch)     # whitened on air from the PDU on
+    return cm_a.generate_packet(bits, cm_a.CmAParams(), rng), bytes([header0, payload_len]) + payload
