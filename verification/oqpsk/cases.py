@@ -49,7 +49,7 @@ def tx_model_trace(payload):
 
 
 # ---------------------------------------------------------------- RX cases
-modulate = oqpsk_tx.modulate     # shared ideal modulator; also used by verification/top
+modulate = oqpsk_tx.modulate     # shared ideal modulator
 
 
 def _stim(iq):
