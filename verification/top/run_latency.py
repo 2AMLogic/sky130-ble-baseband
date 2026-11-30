@@ -16,21 +16,12 @@ import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cocotb_run import run_cocotb, verdict  # noqa: E402
-from rtl_sources import rtl_sources  # noqa: E402
-
-HERE = Path(__file__).resolve().parent
-
-# The file list is read from the one place lint, synthesis and every other
-# bench also use, through the one parser (verification/rtl_sources.py).
-RTL = rtl_sources()
+from run_top import run_bench
 
 
 def main(build_dir: str, names) -> int:
     os.environ["LATENCY_JSON"] = str(Path(build_dir) / "latency.json")
-    return verdict(*run_cocotb("baseband_top", "test_latency", HERE, build_dir,
-                               RTL, testcase=names or None))
+    return run_bench("test_latency", build_dir, names)
 
 
 if __name__ == "__main__":

@@ -5,6 +5,9 @@ Usage: python verification/top/run_top.py <build_dir> [test_name ...]
 TOP_NEGATIVE=1 perturbs one expected value of each test, so the run must fail
 with an `expected=` message (the Makefile `test-top-negative` target inverts
 the exit status). Exits non-zero if any cocotb test fails.
+
+`run_bench` is the one build-and-run of this directory's benches;
+run_latency.py calls it for test_latency.py.
 """
 
 import sys
@@ -21,9 +24,14 @@ HERE = Path(__file__).resolve().parent
 RTL = rtl_sources()
 
 
-def main(build_dir: str, names) -> int:
-    return verdict(*run_cocotb("baseband_top", "test_top", HERE, build_dir,
+def run_bench(module, build_dir, names) -> int:
+    """Build baseband_top and run the cocotb bench `module` of this directory."""
+    return verdict(*run_cocotb("baseband_top", module, HERE, build_dir,
                                RTL, testcase=names or None))
+
+
+def main(build_dir: str, names) -> int:
+    return run_bench("test_top", build_dir, names)
 
 
 if __name__ == "__main__":

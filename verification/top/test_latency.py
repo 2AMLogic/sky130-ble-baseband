@@ -77,20 +77,13 @@ from pathlib import Path
 import numpy as np
 
 import cocotb
-from cocotb.triggers import ClockCycles
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "sim" / "channel"), str(ROOT / "sim" / "model"),
-                str(ROOT / "verification" / "oqpsk")]
-import cm_a  # noqa: E402
-import le1m_tx  # noqa: E402
+sys.path[:0] = [str(ROOT / "sim" / "model")]
 import oqpsk_tx  # noqa: E402
-import packet  # noqa: E402
-import cases as oq_cases  # noqa: E402
-from top_env import (CMD, CMD_ABORT, CMD_RX, CMD_TX, DESC_COUNT,  # noqa: E402
-                    DESC_POP, INT_ENABLE, INT_RAW, RX_DATA, RX_LEVEL, STATE,
-                    TIMING_CTRL, TX_DATA, TX_DONE, TX_LENGTH, Env, configure,
-                    expect, frame_154)
+from top_env import (ACK_SENT, CMD, CMD_TX, GOLDEN_LE_PDU, GOLDEN_OQ_PAYLOAD,  # noqa: E402
+                    INT_ENABLE, RESP_SENT, RESPONSE_PDU, TIMING_CTRL, TX_DONE, Env,
+                    configure, expect, frame_154, le1m_air_packet)
 
 NEGATIVE = os.environ.get("LATENCY_NEGATIVE") == "1"
 JSON_PATH = os.environ.get("LATENCY_JSON", "latency.json")
@@ -129,7 +122,6 @@ OQ_MATRIX = [
     (116, 37, 1),
 ]
 
-RESPONSE_PDU = bytes.fromhex("4206") + bytes(range(0xA0, 0xA6))   # as test_top
 RESULTS = {"le1m": None, "oqpsk": None}
 
 
@@ -149,35 +141,6 @@ def write_json():
                    "oqpsk": RESULTS["oqpsk"]}, f, indent=1)
 
 
-async def wait_state(env, want, limit):
-    for _ in range(limit):
-        if await env.rd(STATE) == want:
-            return
-        await ClockCycles(env.dut.clk, 40)
-    raise AssertionError(f"timeout waiting for STATE == {want}")
-
-
-async def start_rx(env):
-    await env.wr(INT_RAW, 0x3FF)                     # clear the latched events
-    await env.wr(CMD, CMD_RX)                        # only lands from idle
-    await wait_state(env, 1, 100)
-    assert int(env.dut.fe_rx_en.value) and not int(env.dut.fe_tx_en.value)
-
-
-async def stop_rx(env):
-    await env.wr(CMD, CMD_ABORT)                     # cancels the MAC windows too
-    await ClockCycles(env.dut.clk, 20)
-    await wait_state(env, 0, 100)
-
-
-async def drain(env, n_octets, name):
-    got = bytes([await env.rd(RX_DATA) for _ in range(n_octets)])
-    expect(f"{name}: RX_LEVEL after drain", await env.rd(RX_LEVEL), 0)
-    await env.wr(DESC_POP, 1)
-    expect(f"{name}: descriptors after pop", await env.rd(DESC_COUNT), 0)
-    return got
-
-
 async def host_tx(env, pdu):
     """Host-commanded TX: returns L_tx of the cmd_tx_start path (no L_rx).
 
@@ -185,16 +148,12 @@ async def host_tx(env, pdu):
     re-arms RX after the TX (rtl/top/README.md item 5), so the flow ends
     with CMD_ABORT to return to idle, exactly like the timed flows.
     """
-    await env.wr(TX_LENGTH, len(pdu))
-    for b in pdu:
-        await env.wr(TX_DATA, b)
+    await env.load_tx(pdu)
     env.reset()
     await env.wr(CMD, CMD_TX)
     await env.wait_int(TX_DONE, 20000)               # a max-length frame is ~150k clk
     l_tx = env.first_tx - env.cmd_cycle["host"]
-    await env.wr(CMD, CMD_ABORT)
-    await ClockCycles(env.dut.clk, 20)
-    await wait_state(env, 0, 200)
+    await env.abort(limit=200)
     return l_tx
 
 
@@ -227,29 +186,23 @@ async def latency_le1m(dut):
     await configure(env, 0, 37, whiten=37)
     await env.wr(TIMING_CTRL, 2 | 4)                 # RESP_EN, CRC_GATE
     await env.wr(INT_ENABLE, 0x3FF)
-    host_l_tx = await host_tx(env, bytes.fromhex("4209010203040506020106"))
+    host_l_tx = await host_tx(env, GOLDEN_LE_PDU)
 
     packets = []
     for pdu_len, cm_seed, drive_seed in LE_MATRIX:
         name = f"le1m pdu={pdu_len} cm={cm_seed} jitter={drive_seed}"
-        rng = np.random.Generator(np.random.PCG64(cm_seed))
-        payload = bytes(rng.integers(0, 256, pdu_len - 2, dtype=np.uint8).tolist())
-        bits, _ = packet.build_frame_bits(payload, header0=0x42)
-        bits = bits[:40] + le1m_tx.whiten(bits[40:], 37)   # whitened on air from the PDU on
-        out = cm_a.generate_packet(bits, cm_a.CmAParams(), rng)
-        await env.wr(TX_LENGTH, len(RESPONSE_PDU))
-        for b in RESPONSE_PDU:
-            await env.wr(TX_DATA, b)
+        out, pdu = le1m_air_packet(cm_seed, pdu_len - 2)
+        await env.load_tx(RESPONSE_PDU)
         env.reset()
-        await start_rx(env)
+        await env.start_rx(clear_int=0x3FF, step=40)
         await env.drive(out.iq, out.flags, seed=drive_seed)
-        await env.wait_int(0x100, 200)               # RESPONSE_SENT
+        await env.wait_int(RESP_SENT, 200)
         await env.wait_int(TX_DONE, 200)
         l_rx = env.end_cycle - env.sample_cycle[out.packet_stop - 16]
         l_tx = env.first_tx - env.cmd_cycle["resp"]
-        got = await drain(env, pdu_len, name)
-        expect(f"{name}: octets", got.hex(), (bytes([0x42, pdu_len - 2]) + payload).hex())
-        await stop_rx(env)
+        got = await env.drain_rx(pdu_len, name, pop_desc=True)
+        expect(f"{name}: octets", got.hex(), pdu.hex())
+        await env.abort()
         packets.append({"pdu_octets": pdu_len, "cm_seed": cm_seed, "drive_seed": drive_seed,
                         "L_rx": l_rx, "L_tx": l_tx, "L_dig": l_rx + l_tx})
     report("le1m", host_l_tx, packets)
@@ -262,12 +215,10 @@ async def latency_oqpsk(dut):
     env = Env(dut)
     await env.start()
     pan, me = 0x1234, 0x0042
-    await configure(env, 1, 11)
-    await env.wr(0x0D4, pan)
-    await env.wr(0x0D8, me)
+    await configure(env, 1, 11, pan=pan, short_addr=me)
     await env.wr(TIMING_CTRL, 1 | 4)                 # ACK_EN, CRC_GATE
     await env.wr(INT_ENABLE, 0x3FF)
-    host_l_tx = await host_tx(env, bytes(range(1, 19)))
+    host_l_tx = await host_tx(env, GOLDEN_OQ_PAYLOAD)
 
     packets = []
     for payload_len, lead, drive_seed in OQ_MATRIX:
@@ -276,18 +227,17 @@ async def latency_oqpsk(dut):
         payload = bytes(rng.integers(0, 256, payload_len, dtype=np.uint8).tolist())
         mpdu = frame_154(0x5A, pan, me, 0x0001, payload)
         words = oqpsk_tx.tx_dev_words(oqpsk_tx.with_fcs(mpdu))
-        iq = oq_cases.modulate(words, lead=lead)
-        flags = np.zeros(len(iq), dtype=np.uint8)
+        iq = oqpsk_tx.modulate(words, lead=lead)
         env.reset()
-        await start_rx(env)
-        await env.drive(iq, flags, seed=drive_seed)
-        await env.wait_int(0x40, 200)                # ACK_SENT
+        await env.start_rx(clear_int=0x3FF, step=40)
+        await env.drive(iq, seed=drive_seed)
+        await env.wait_int(ACK_SENT, 200)
         await env.wait_int(TX_DONE, 400)
         l_rx = env.end_cycle - env.sample_cycle[lead + len(words) - 1]
         l_tx = env.first_tx - env.cmd_cycle["ack"]
-        got = await drain(env, len(mpdu), name)
+        got = await env.drain_rx(len(mpdu), name, pop_desc=True)
         expect(f"{name}: octets", got.hex(), mpdu.hex())
-        await stop_rx(env)
+        await env.abort()
         packets.append({"psdu_octets": payload_len + 11, "lead": lead,
                         "drive_seed": drive_seed,
                         "L_rx": l_rx, "L_tx": l_tx, "L_dig": l_rx + l_tx})

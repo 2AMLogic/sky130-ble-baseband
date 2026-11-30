@@ -10,8 +10,9 @@ the per-block benches (decision 0007); nothing is hand-written:
     that was sent.
 A front-end model drives fe_ready: it drops fe_ready for 20 clk after any change of
 fe_rx_en / fe_tx_en / fe_chan_we and raises it again only while a mode is requested.
-The shared harness (registers, `Env`, `expect`, `configure`, `frame_154`) lives in
-top_env.py, imported here and by test_latency.py.
+The shared harness (registers, `Env`, `expect`, `check_words`, `configure`,
+`frame_154`, `le1m_air_packet`) lives in top_env.py, imported here and by
+test_latency.py.
 
 Covered: LE 1M and 15.4 TX and RX through the top, the STATE register, interrupt
 bits, descriptor length / flags, fe_* handshake. Not covered here: BER / PER (no
@@ -23,41 +24,28 @@ import os
 import sys
 from pathlib import Path
 
-import numpy as np
-
 import cocotb
-from cocotb.triggers import ClockCycles
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "sim" / "channel"), str(ROOT / "sim" / "model"),
-                str(ROOT / "verification" / "oqpsk")]
-import cm_a  # noqa: E402
+sys.path[:0] = [str(ROOT / "sim" / "model")]
 import le1m_tx  # noqa: E402
 import oqpsk_tx  # noqa: E402
-import packet  # noqa: E402
-import cases as oq_cases  # noqa: E402
-from top_env import (CMD, CMD_ABORT, CMD_RX, CMD_TX, DESC_COUNT, DESC_INFO,  # noqa: E402
-                    INT_ENABLE, INT_RAW, RX_BAD, RX_DATA, RX_LEVEL, RX_OK, RX_SYNC,
-                    STATE, TIMING_CTRL, TX_DATA, TX_DONE, TX_ERR, TX_LENGTH, TX_LEVEL,
-                    Env, configure, expect, frame_154)
+from top_env import (ACK_SENT, CMD, CMD_TX, DESC_COUNT, DESC_INFO, GOLDEN_LE_PDU,  # noqa: E402
+                     GOLDEN_OQ_PAYLOAD, INT_ENABLE, INT_RAW, RESP_SENT, RESPONSE_PDU,
+                     RX_BAD, RX_LEVEL, RX_OK, RX_SYNC, STATE, TIMING_CTRL, TX_DONE,
+                     TX_ERR, TX_LEVEL, Env, check_words, configure, expect,
+                     frame_154, le1m_air_packet)
 
 NEGATIVE = os.environ.get("TOP_NEGATIVE") == "1"
 
 
-async def tx_case(env, pdu, phy, expected_words, limit=20000):
-    await env.wr(TX_LENGTH, len(pdu))
-    for b in pdu:
-        await env.wr(TX_DATA, b)
+async def tx_case(env, pdu, expected_words, limit=20000):
+    await env.load_tx(pdu)
     expect("TX_LEVEL", await env.rd(TX_LEVEL), len(pdu))
     env.words.clear()
     await env.wr(CMD, CMD_TX)
     await env.wait_int(TX_DONE, limit)
-    exp = list(expected_words)
-    if NEGATIVE:
-        exp[100] += 1
-    expect("tx_dev word count", len(env.words), len(exp))
-    for i, (g, e) in enumerate(zip(env.words, exp)):
-        assert g == e, f"tx_dev word {i}: got={g} expected={e}"
+    check_words("tx_dev", env.words, expected_words, negative=NEGATIVE)
     expect("STATE after TX", await env.rd(STATE), 0)
     expect("TX_LEVEL after TX", await env.rd(TX_LEVEL), 0)
     assert not int(env.dut.tx_active.value), "tx_active still high"
@@ -68,9 +56,8 @@ async def tx_case(env, pdu, phy, expected_words, limit=20000):
 async def top_le1m_tx(dut):
     env = Env(dut)
     await env.start()
-    pdu = bytes.fromhex("4209010203040506020106")        # sim/model/README.md golden PDU
     await configure(env, 0, 37, whiten=37)
-    await tx_case(env, pdu, 0, le1m_tx.tx_dev_words(pdu, 37))
+    await tx_case(env, GOLDEN_LE_PDU, le1m_tx.tx_dev_words(GOLDEN_LE_PDU, 37))
     # fe handshake: TX mode requested, then released
     assert env.fe_log and env.fe_log[0][2] == 1 and env.fe_log[-1][1:] == (0, 0), env.fe_log
     expect("INT_RAW has no TX_ERROR", await env.rd(INT_RAW) & TX_ERR, 0)
@@ -80,21 +67,15 @@ async def top_le1m_tx(dut):
 async def top_oqpsk_tx(dut):
     env = Env(dut)
     await env.start()
-    payload = bytes(range(1, 19))                        # the golden 18-octet payload
     await configure(env, 1, 11)
-    await tx_case(env, payload, 1, oqpsk_tx.tx_dev_words(oqpsk_tx.with_fcs(payload)))
+    await tx_case(env, GOLDEN_OQ_PAYLOAD, oqpsk_tx.tx_dev_words(oqpsk_tx.with_fcs(GOLDEN_OQ_PAYLOAD)))
 
 
-async def rx_case(env, iq, flags, expected, phy, name):
+async def rx_case(env, iq, expected, phy, name):
     await env.wr(INT_ENABLE, RX_SYNC | RX_OK | RX_BAD)
-    await env.wr(CMD, CMD_RX)
-    for _ in range(200):
-        if await env.rd(STATE) == 1:
-            break
-        await ClockCycles(env.dut.clk, 5)
-    expect(f"{name}: STATE while receiving", await env.rd(STATE), 1)
-    assert int(env.dut.fe_rx_en.value) and not int(env.dut.fe_tx_en.value)
-    await env.drive(iq, flags)
+    await env.start_rx(limit=200)
+    expect(f"{name}: STATE while receiving", await env.rd(STATE), 1)   # 2nd read: same edge into drive()
+    await env.drive(iq)
     await env.wait_int(RX_OK | RX_BAD, 400)
     raw = await env.rd(INT_RAW)
     expect(f"{name}: INT_RAW", raw & (RX_SYNC | RX_OK | RX_BAD), RX_SYNC | RX_OK)
@@ -106,7 +87,7 @@ async def rx_case(env, iq, flags, expected, phy, name):
     expect(f"{name}: descriptor truncated", (info >> 17) & 1, 0)
     expect(f"{name}: descriptor phy", (info >> 20) & 1, phy)
     expect(f"{name}: RX_LEVEL", await env.rd(RX_LEVEL), len(expected))
-    got = bytes([await env.rd(RX_DATA) for _ in range(len(expected))])
+    got = await env.drain_rx(len(expected), check_empty=False)
     exp = bytearray(expected)
     if NEGATIVE:
         exp[0] ^= 0x01
@@ -119,24 +100,18 @@ async def rx_case(env, iq, flags, expected, phy, name):
 async def top_le1m_rx(dut):
     env = Env(dut)
     await env.start()
-    rng = np.random.Generator(np.random.PCG64(7))
-    payload = bytes(rng.integers(0, 256, 20, dtype=np.uint8).tolist())
-    header0 = 0x42
-    bits, _ = packet.build_frame_bits(payload, header0=header0)
-    bits = bits[:40] + le1m_tx.whiten(bits[40:], 37)     # whitened on air from the PDU on
-    out = cm_a.generate_packet(bits, cm_a.CmAParams(), rng)
+    out, pdu = le1m_air_packet(7, 20)
     await configure(env, 0, 37, whiten=37)
-    await rx_case(env, out.iq, out.flags, bytes([header0, len(payload)]) + payload, 0, "le1m")
+    await rx_case(env, out.iq, pdu, 0, "le1m")
 
 
 @cocotb.test()
 async def top_oqpsk_rx(dut):
     env = Env(dut)
     await env.start()
-    payload = bytes(range(1, 19))
-    iq, flags, _gain = oq_cases._loopback(oqpsk_tx.with_fcs(payload))
+    iq = oqpsk_tx.modulate(oqpsk_tx.tx_dev_words(oqpsk_tx.with_fcs(GOLDEN_OQ_PAYLOAD)))
     await configure(env, 1, 11)
-    await rx_case(env, iq, flags, payload, 1, "oqpsk")
+    await rx_case(env, iq, GOLDEN_OQ_PAYLOAD, 1, "oqpsk")
 
 
 @cocotb.test()
@@ -149,28 +124,16 @@ async def top_oqpsk_auto_ack(dut):
     mpdu = frame_154(0x5A, pan, me, 0x0001, b"hello")
     words = oqpsk_tx.tx_dev_words(oqpsk_tx.with_fcs(mpdu))
     lead = 37
-    iq = oq_cases.modulate(words, lead=lead, tail=7000 // 4)
-    flags = np.zeros(len(iq), dtype=np.uint8)
-    await configure(env, 1, 11)
-    await env.wr(0x0D4, pan)
-    await env.wr(0x0D8, me)
+    iq = oqpsk_tx.modulate(words, lead=lead, tail=7000 // 4)
+    await configure(env, 1, 11, pan=pan, short_addr=me)
     await env.wr(TIMING_CTRL, 1 | 4)                    # ACK_EN
     await env.wr(INT_ENABLE, 0x3FF)
-    await env.wr(CMD, CMD_RX)
-    for _ in range(100):
-        if await env.rd(STATE) == 1:
-            break
-        await ClockCycles(dut.clk, 5)
-    await env.drive(iq, flags)
-    await env.wait_int(0x40, 200)                        # ACK_SENT
+    await env.start_rx()
+    await env.drive(iq)
+    await env.wait_int(ACK_SENT, 200)
     await env.wait_int(TX_DONE, 400)
     ack = oqpsk_tx.tx_dev_words(oqpsk_tx.with_fcs(bytes([0x02, 0x00, 0x5A])))
-    exp = list(ack)
-    if NEGATIVE:
-        exp[200] += 1
-    expect("ACK word count", len(env.words), len(exp))
-    for i, (g, e) in enumerate(zip(env.words, exp)):
-        assert g == e, f"ACK tx_dev word {i}: got={g} expected={e}"
+    check_words("ACK tx_dev", env.words, ack, negative=NEGATIVE, flip_at=200)
     end_air = env.sample_cycle[lead + len(words)]       # first sample after the last frame word
     print(f"MEASURED 15.4 end of frame (air) to rx_end {env.end_cycle - end_air} clk; "
           f"to first ACK word {env.first_tx - end_air} clk (deadline 6144 clk at 32 MHz)")
@@ -189,21 +152,14 @@ async def top_oqpsk_filter_reject_dropped(dut):
     env = Env(dut)
     await env.start()
     pan, me = 0x1234, 0x0042
-    await configure(env, 1, 11)
-    await env.wr(0x0D4, pan)
-    await env.wr(0x0D8, me)
+    await configure(env, 1, 11, pan=pan, short_addr=me)
     await env.wr(INT_ENABLE, RX_SYNC | RX_OK | RX_BAD)
 
     async def receive(mpdu, seed):
         words = oqpsk_tx.tx_dev_words(oqpsk_tx.with_fcs(mpdu))
-        iq = oq_cases.modulate(words, lead=37, tail=200)
-        await env.wr(INT_RAW, RX_SYNC | RX_OK | RX_BAD)
-        await env.wr(CMD, CMD_RX)
-        for _ in range(100):
-            if await env.rd(STATE) == 1:
-                break
-            await ClockCycles(dut.clk, 5)
-        await env.drive(iq, np.zeros(len(iq), dtype=np.uint8), seed=seed)
+        iq = oqpsk_tx.modulate(words, lead=37, tail=200)
+        await env.start_rx(clear_int=RX_SYNC | RX_OK | RX_BAD)
+        await env.drive(iq, seed=seed)
         await env.wait_int(RX_OK | RX_BAD, 400)
         return await env.rd(INT_RAW)
 
@@ -221,7 +177,7 @@ async def top_oqpsk_filter_reject_dropped(dut):
     expect("accept: length", info & 0x1FF, len(accepted))
     expect("accept: addr_match", (info >> 18) & 1, 1)
     expect("accept: RX_LEVEL", await env.rd(RX_LEVEL), len(accepted))
-    got = bytes([await env.rd(RX_DATA) for _ in range(len(accepted))])
+    got = await env.drain_rx(len(accepted), check_empty=False)
     exp = bytearray(accepted)
     if NEGATIVE:
         exp[0] ^= 0x01
@@ -234,33 +190,17 @@ async def top_le1m_response(dut):
     32 MHz) after its last bit; the response words are the model's."""
     env = Env(dut)
     await env.start()
-    rng = np.random.Generator(np.random.PCG64(11))
-    payload = bytes(rng.integers(0, 256, 12, dtype=np.uint8).tolist())
-    bits, _ = packet.build_frame_bits(payload, header0=0x42)
-    nbits = len(bits)
-    bits = bits[:40] + le1m_tx.whiten(bits[40:], 37)
-    out = cm_a.generate_packet(bits, cm_a.CmAParams(), rng)
-    resp = bytes.fromhex("4206") + bytes(range(0xA0, 0xA6))
+    out, _pdu = le1m_air_packet(11, 12)
     await configure(env, 0, 37, whiten=37)
     await env.wr(TIMING_CTRL, 2 | 4)                    # RESP_EN, CRC_GATE
     await env.wr(INT_ENABLE, 0x3FF)
-    await env.wr(TX_LENGTH, len(resp))
-    for b in resp:
-        await env.wr(TX_DATA, b)
-    await env.wr(CMD, CMD_RX)
-    for _ in range(100):
-        if await env.rd(STATE) == 1:
-            break
-        await ClockCycles(dut.clk, 5)
+    await env.load_tx(RESPONSE_PDU)
+    await env.start_rx()
     await env.drive(out.iq, out.flags)
-    await env.wait_int(0x100, 200)                       # RESPONSE_SENT
+    await env.wait_int(RESP_SENT, 200)
     await env.wait_int(TX_DONE, 200)
-    exp = list(le1m_tx.tx_dev_words(resp, 37))
-    if NEGATIVE:
-        exp[100] += 1
-    expect("response word count", len(env.words), len(exp))
-    for i, (g, e) in enumerate(zip(env.words, exp)):
-        assert g == e, f"response tx_dev word {i}: got={g} expected={e}"
+    check_words("response tx_dev", env.words, le1m_tx.tx_dev_words(RESPONSE_PDU, 37),
+                negative=NEGATIVE)
     # Air end is the group-delay-corrected end of the final bit (packet_stop -
     # 16 samples; the CM-A channel model's 33-tap Gaussian has a 16-sample
     # group delay, sim/channel/cm_a.py), the same reference test_latency.py
@@ -272,6 +212,4 @@ async def top_le1m_response(dut):
     assert abs(late) <= 16, f"response start vs T_IFS: got={late} expected=0 (+/-16 clk)"
     info = await env.rd(DESC_INFO)
     expect("descriptor crc_ok", (info >> 16) & 1, 1)
-    await env.wr(CMD, CMD_ABORT)
-    await ClockCycles(dut.clk, 20)
-    expect("STATE after abort", await env.rd(STATE), 0)
+    await env.abort()
