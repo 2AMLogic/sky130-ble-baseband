@@ -97,11 +97,14 @@ def write_manifest(tmp_path, entries):
     return m
 
 
-def run_cli(manifest, want=PIN, cwd=None):
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), "--manifest", str(manifest),
-         "--want-klt", want],
-        capture_output=True, text=True, cwd=str(cwd) if cwd else None)
+def run_cli(capsys, monkeypatch, manifest, want=PIN, cwd=None):
+    """`envelope_check.main(...)` in-process: the CLI's exit status and
+    captured stdout/stderr."""
+    if cwd is not None:
+        monkeypatch.chdir(cwd)
+    rc = envelope_check.main(["--manifest", str(manifest), "--want-klt", want])
+    out, err = capsys.readouterr()
+    return subprocess.CompletedProcess((), rc, out, err)
 
 
 # ---------------------------------------------------------------- FV kind
@@ -328,7 +331,7 @@ def test_manifest_missing_envelope_file_is_named(tmp_path):
     assert problems[0][0] == "gone.json"
 
 
-def test_every_offending_envelope_reported(tmp_path, monkeypatch):
+def test_every_offending_envelope_reported(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     m = write_manifest(tmp_path, {
         "10": [("envs/ten.json", provenance_envelope(version="0.8.0"))],
@@ -341,7 +344,7 @@ def test_every_offending_envelope_reported(tmp_path, monkeypatch):
     assert (total, fv) == (5, 3)
     assert set(p[0] for p in problems) == {"envs/ten.json", "envs/leak.json",
                                            "envs/drift.json"}
-    rc = run_cli(m, cwd=tmp_path)
+    rc = run_cli(capsys, monkeypatch, m, cwd=tmp_path)
     assert rc.returncode == 1
     for f in ("envs/ten.json", "envs/leak.json", "envs/drift.json"):
         assert f"::error file={f}::" in rc.stdout
@@ -349,18 +352,19 @@ def test_every_offending_envelope_reported(tmp_path, monkeypatch):
     assert "FAILED" in rc.stderr
 
 
-def test_cli_empty_evidence_lists_exit_1(tmp_path):
+def test_cli_empty_evidence_lists_exit_1(tmp_path, monkeypatch, capsys):
     m = tmp_path / "manifests" / "block.json"
     m.parent.mkdir(parents=True)
     m.write_text(json.dumps({"evidence": {"5": []}}))
-    rc = run_cli(m, cwd=tmp_path)
+    rc = run_cli(capsys, monkeypatch, m, cwd=tmp_path)
     assert rc.returncode == 1
     assert "cites no evidence envelopes" in rc.stdout
     assert "OK" not in rc.stdout
 
 
 @pytest.mark.parametrize("bad", [None, 7, True, [1], "text"])
-def test_cli_non_object_envelope_does_not_stop_validation(tmp_path, bad):
+def test_cli_non_object_envelope_does_not_stop_validation(tmp_path, monkeypatch,
+                                                          capsys, bad):
     (tmp_path / "envs").mkdir()
     (tmp_path / "envs" / "weird.json").write_text(json.dumps(bad))
     (tmp_path / "envs" / "old.json").write_text(
@@ -369,7 +373,7 @@ def test_cli_non_object_envelope_does_not_stop_validation(tmp_path, bad):
     m.parent.mkdir(parents=True)
     m.write_text(json.dumps({"evidence": {"5": [
         {"file": "envs/weird.json"}, {"file": "envs/old.json"}]}}))
-    rc = run_cli(m, cwd=tmp_path)
+    rc = run_cli(capsys, monkeypatch, m, cwd=tmp_path)
     assert rc.returncode == 1
     assert "Traceback" not in rc.stderr
     assert "::error file=envs/weird.json::" in rc.stdout
@@ -378,7 +382,7 @@ def test_cli_non_object_envelope_does_not_stop_validation(tmp_path, bad):
 
 # ----------------------------------------------------------- happy paths
 
-def test_manifest_mixed_kinds_pass(tmp_path, monkeypatch):
+def test_manifest_mixed_kinds_pass(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     m = write_manifest(tmp_path, {
         "10": [("envs/ten.json", provenance_envelope())],
@@ -389,7 +393,7 @@ def test_manifest_mixed_kinds_pass(tmp_path, monkeypatch):
     problems, total, fv = envelope_check.check_manifest(m, PIN)
     assert problems == []
     assert (total, fv) == (4, 2)
-    rc = run_cli("manifests/block.json", cwd=tmp_path)
+    rc = run_cli(capsys, monkeypatch, "manifests/block.json", cwd=tmp_path)
     assert rc.returncode == 0
     assert "envelope-check OK: 4 envelope(s)" in rc.stdout
     assert "2 functional-verification, 2 provenance-pinned" in rc.stdout
@@ -402,7 +406,11 @@ def test_committed_manifest_passes_at_the_pin(monkeypatch):
         COMMITTED_MANIFEST, PIN)
     assert problems == []
     assert (total, fv) == (24, 22)
-    rc = run_cli(COMMITTED_MANIFEST, cwd=REPO_ROOT)
+    # The one real CLI run, through the script's own `__main__` entry point.
+    rc = subprocess.run(
+        [sys.executable, str(SCRIPT), "--manifest", COMMITTED_MANIFEST,
+         "--want-klt", PIN],
+        capture_output=True, text=True, cwd=REPO_ROOT)
     assert rc.returncode == 0
     assert "envelope-check OK: 24 envelope(s)" in rc.stdout
     assert "(22 functional-verification, 2 provenance-pinned)" in rc.stdout
@@ -419,16 +427,14 @@ def test_committed_manifest_rejects_wrong_pin(monkeypatch):
 
 # -------------------------------------------------------------------- CLI
 
-def test_cli_usage_errors_exit_2(tmp_path):
+def test_cli_usage_errors_exit_2(tmp_path, capsys):
     m = write_manifest(tmp_path, {"5": [("envs/fv.json", fv_envelope())]})
     for argv in ([], ["--manifest", str(m)],
                  ["--want-klt", PIN],
                  ["--manifest", str(m), "--want-klt"],
                  ["--manifest", str(m), "--want-klt", PIN, "--bonus"]):
-        rc = subprocess.run([sys.executable, str(SCRIPT), *argv],
-                            capture_output=True, text=True)
-        assert rc.returncode == 2, argv
-        assert "usage:" in rc.stderr
+        assert envelope_check.main(argv) == 2, argv
+        assert "usage:" in capsys.readouterr().err
 
 
 # ---------------------------------------------- single source of truth
