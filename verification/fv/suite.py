@@ -150,7 +150,7 @@ def _has_negative(b):
 NEGATIVE = [
     dict(name=f"{b['name']}.negative", base=b["name"],
          env={_negative_env_key(b["name"]): "1"},
-         reason=r"expected=|tx trace mismatch")
+         reason=r"expected=")
     for b in POSITIVE if _has_negative(b)
 ]
 

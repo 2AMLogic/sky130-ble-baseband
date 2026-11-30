@@ -10,19 +10,21 @@ inside the simulator (decision 0007 section 2). The first case replays the
 committed golden trace.
 """
 
+import contextlib
+import io
 import json
 import os
 import random
-import subprocess
+import shutil
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "sim" / "model"), str(ROOT / "verification")]
 from cocotb_run import run_cocotb, verdict  # noqa: E402
 from rtl_sources import block_sources  # noqa: E402
+import le1m_tx  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
-MODEL = ROOT / "sim" / "model" / "le1m_tx.py"
 GOLDEN = ROOT / "sim" / "model" / "golden" / "tx_adv_ch37.trace"
 GOLDEN_PDU = "4209010203040506020106"  # sim/model/README.md
 ADV_AA = 0x8E89BED6
@@ -47,26 +49,38 @@ def cases():
     ]
 
 
-def main(build_dir: str) -> int:
-    build = Path(build_dir).resolve()
-    gen = build / "model_traces"
+def write_cases(out_dir):
+    """The pre-step of the replay, shared with verification/fv/bench_le1m_tx.py:
+    materialise the expected traces under ``out_dir/model_traces`` (the committed
+    golden file copied in, the rest written in-process by the model's own
+    ``--out`` command line) and the ``cases.json`` the bench replays, then point
+    the bench at both through LE1M_TX_CASES / LE1M_TX_OUT. Paths are POSIX and
+    relative to ``out_dir`` whenever ``out_dir`` is relative, so no host path
+    lands in cases.json or the log."""
+    out_dir = Path(out_dir)
+    gen = out_dir / "model_traces"
     gen.mkdir(parents=True, exist_ok=True)
     out = []
     for name, pdu, ch, aa, crc in cases():
         if name == "golden_ch37":
-            trace = GOLDEN
+            trace = gen / GOLDEN.name
+            shutil.copyfile(GOLDEN, trace)
         else:
             trace = gen / f"model_{name}.trace"
-            subprocess.run([sys.executable, str(MODEL), "--pdu", pdu, "--channel", str(ch),
-                            "--access-address", f"{aa:x}", "--crc-init", f"{crc:x}",
-                            "--out", str(trace)], check=True, stdout=subprocess.DEVNULL)
+            with contextlib.redirect_stdout(io.StringIO()):
+                le1m_tx.main(["--pdu", pdu, "--channel", str(ch), "--access-address", f"{aa:x}",
+                              "--crc-init", f"{crc:x}", "--out", str(trace)])
         out.append({"name": name, "pdu": pdu, "channel": ch, "aa": aa, "crc_init": crc,
-                    "trace": str(trace)})
-    cases_json = build / "cases.json"
+                    "trace": trace.as_posix()})
+    cases_json = out_dir / "cases.json"
     cases_json.write_text(json.dumps(out))
-    os.environ["LE1M_TX_CASES"] = str(cases_json)
-    os.environ["LE1M_TX_OUT"] = str(build / "rtl_traces")
+    os.environ["LE1M_TX_CASES"] = cases_json.as_posix()
+    os.environ["LE1M_TX_OUT"] = (out_dir / "rtl_traces").as_posix()
 
+
+def main(build_dir: str) -> int:
+    build = Path(build_dir).resolve()
+    write_cases(build)
     total, failed = run_cocotb("le1m_tx", "test_le1m_tx", Path(__file__).resolve().parent,
                                build / "sim_build", SOURCES)
     return verdict(total, failed)

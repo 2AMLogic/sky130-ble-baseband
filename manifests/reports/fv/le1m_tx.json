@@ -13,49 +13,49 @@
       "name": "replay/case=0",
       "status": "passed",
       "sim_time_ns": 157796.875,
-      "real_time_s": 0.29233598709106445
+      "real_time_s": 0.23309850692749023
     },
     {
       "name": "replay/case=1",
       "status": "passed",
       "sim_time_ns": 213796.875,
-      "real_time_s": 0.4036576747894287
+      "real_time_s": 0.3069431781768799
     },
     {
       "name": "replay/case=2",
       "status": "passed",
       "sim_time_ns": 285796.875,
-      "real_time_s": 0.530484676361084
+      "real_time_s": 0.40056777000427246
     },
     {
       "name": "replay/case=3",
       "status": "passed",
       "sim_time_ns": 85796.875,
-      "real_time_s": 0.2033538818359375
+      "real_time_s": 0.1164703369140625
     },
     {
       "name": "replay/case=4",
       "status": "passed",
       "sim_time_ns": 69796.875,
-      "real_time_s": 0.12036705017089844
+      "real_time_s": 0.09301972389221191
     },
     {
       "name": "replay/case=5",
       "status": "passed",
       "sim_time_ns": 2125796.875,
-      "real_time_s": 3.9637508392333984
+      "real_time_s": 3.4195122718811035
     },
     {
       "name": "replay/case=6",
       "status": "passed",
       "sim_time_ns": 133796.875,
-      "real_time_s": 0.24057984352111816
+      "real_time_s": 0.18864130973815918
     },
     {
       "name": "replay/case=7",
       "status": "passed",
       "sim_time_ns": 125796.875,
-      "real_time_s": 0.22789716720581055
+      "real_time_s": 0.17778325080871582
     }
   ],
   "coverage": null,
@@ -68,12 +68,12 @@
     "results_xml": {
       "path": "flow/build/fv/le1m_tx/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:f3c7b5ab7dec67ac53efef421d1c8c1b1e6158f35520135b1e330ed08577783d"
+      "sha256": "sha256:d4214e35b1801be4fb232e5f3fc72eda0d79ee6b75f121d2e22a032d91533275"
     },
     "test_log": {
       "path": "flow/build/fv/le1m_tx/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:f70465bbf81c2b266472902596451694ba1c9b94d1fbb01c63950cffc3b0f055"
+      "sha256": "sha256:17d558b953a33b654f1518422f808a1a13855e953d22eac4e21fec0c1ac8b761"
     },
     "build_log": {
       "path": "flow/build/fv/le1m_tx/build_icarus.log",
