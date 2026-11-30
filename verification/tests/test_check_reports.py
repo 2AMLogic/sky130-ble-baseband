@@ -12,6 +12,9 @@ ROOT = Path(__file__).resolve().parents[2]
 CHECKER = ROOT / "verification" / "fv" / "check_reports.py"
 COMMITTED = ROOT / "manifests" / "reports" / "fv"
 
+sys.path.insert(0, str(CHECKER.parent))
+import check_reports  # noqa: E402
+
 # The message prefix of the shared envelope-shape validator
 # (envelope_check.fv_shape_problems), which the signoff gate applies too.
 SHAPE = ("not a well-formed klt functional-verification envelope "
@@ -20,24 +23,36 @@ SHAPE = ("not a well-formed klt functional-verification envelope "
 WRONG_REASON_PREFIX = "failed for the wrong reason; no error_message matches '"
 
 
-def run_checker(reports):
-    return subprocess.run(
-        [sys.executable, CHECKER, "--reports", reports],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+@pytest.fixture(scope="module")
+def report_dir(tmp_path_factory):
+    """One copy of the committed report set for the whole module: a test
+    rewrites report files in it through `run_checker`, which restores each
+    from COMMITTED, so every test starts from committed bytes."""
+    return shutil.copytree(COMMITTED, tmp_path_factory.mktemp("fv") / "fv")
 
 
-def corrupted_reports(tmp_path, name, **fields):
-    """The committed report set, with one report's top-level `fields`
+def run_checker(capsys, report_dir, texts):
+    """Rewrite `{report name: text}` in the shared copy, run
+    `check_reports.main(["--reports", report_dir])` in-process and restore
+    each rewritten file from COMMITTED; returns the CLI's exit status and
+    captured stdout/stderr."""
+    for name, text in texts.items():
+        (report_dir / name).write_text(text)
+    try:
+        rc = check_reports.main(["--reports", str(report_dir)])
+        out, err = capsys.readouterr()
+    finally:
+        for name in texts:
+            shutil.copyfile(COMMITTED / name, report_dir / name)
+    return subprocess.CompletedProcess((), rc, out, err)
+
+
+def corrupted(name, **fields):
+    """The text of committed report `name` with its top-level `fields`
     replaced."""
-    reports = shutil.copytree(COMMITTED, tmp_path / "fv")
-    path = reports / name
-    report = json.loads(path.read_text())
+    report = json.loads((COMMITTED / name).read_text())
     report.update(fields)
-    path.write_text(json.dumps(report))
-    return reports
+    return json.dumps(report)
 
 
 def failed_test(error_message):
@@ -49,27 +64,18 @@ def failed_test(error_message):
                        "error_message": error_message}]}
 
 
-def test_non_object_reports_are_all_named(tmp_path):
-    reports = shutil.copytree(ROOT / "manifests" / "reports" / "fv", tmp_path / "fv")
+def test_non_object_reports_are_all_named(report_dir, capsys):
     bad_reports = {
         "le1m_tx.json": "42",
         "le1m_tx.negative.json": "[1, 2]",
         "top.json": "null",
     }
-    for name, contents in bad_reports.items():
-        (reports / name).write_text(contents)
+    r = run_checker(capsys, report_dir, bad_reports)
 
-    result = subprocess.run(
-        [sys.executable, CHECKER, "--reports", reports],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-    assert result.returncode == 1
-    assert "Traceback" not in result.stderr
+    assert r.returncode == 1
+    assert "Traceback" not in r.stderr
     for name in bad_reports:
-        assert f"ERROR: {reports / name}: not a JSON object" in result.stderr
+        assert f"ERROR: {report_dir / name}: not a JSON object" in r.stderr
 
 
 @pytest.mark.parametrize("name, fields, shape, own, own_prefix", [
@@ -111,34 +117,36 @@ def test_non_object_reports_are_all_named(tmp_path):
     ("le1m_tx.negative.json", failed_test(None), [],
      [], [WRONG_REASON_PREFIX]),
 ])
-def test_malformed_envelope_is_named_not_a_crash(tmp_path, name, fields,
-                                                 shape, own, own_prefix):
+def test_malformed_envelope_is_named_not_a_crash(report_dir, capsys, name,
+                                                 fields, shape, own,
+                                                 own_prefix):
     """A report whose envelope is malformed is rejected the way the signoff
     gate's envelope_check.py rejects it: `shape` details carry the shared
     validator's prefix, `own` are the checker's own rules and `own_prefix`
     the starts of own-rule lines whose tail embeds suite.py's right-reason
     pattern -- and the run is named `ERROR:` lines and exit 1, never a
     traceback."""
-    reports = corrupted_reports(tmp_path, name, **fields)
+    r = run_checker(capsys, report_dir, {name: corrupted(name, **fields)})
 
-    result = run_checker(reports)
-
-    assert result.returncode == 1
-    assert "Traceback" not in result.stderr
-    lines = result.stderr.splitlines()
+    assert r.returncode == 1
+    assert "Traceback" not in r.stderr
+    lines = r.stderr.splitlines()
     assert lines, "no problem named"
-    assert all(line.startswith("ERROR: ") for line in lines), result.stderr
+    assert all(line.startswith("ERROR: ") for line in lines), r.stderr
     for detail in shape:
-        assert f"ERROR: {reports / name}: {SHAPE}: {detail}" in lines
+        assert f"ERROR: {report_dir / name}: {SHAPE}: {detail}" in lines
     for detail in own:
-        assert f"ERROR: {reports / name}: {detail}" in lines
+        assert f"ERROR: {report_dir / name}: {detail}" in lines
     for prefix in own_prefix:
-        assert any(line.startswith(f"ERROR: {reports / name}: {prefix}")
-                   for line in lines), result.stderr
+        assert any(line.startswith(f"ERROR: {report_dir / name}: {prefix}")
+                   for line in lines), r.stderr
 
 
-def test_committed_reports_still_pass(tmp_path):
-    result = run_checker(shutil.copytree(COMMITTED, tmp_path / "fv"))
+def test_committed_reports_still_pass():
+    # The one real CLI run: no --reports, so main() takes its default
+    # suite.REPORTS_DIR branch through the script's own `__main__` entry.
+    result = subprocess.run([sys.executable, CHECKER], capture_output=True,
+                            text=True, check=False)
 
     assert result.returncode == 0, result.stderr
     assert result.stderr == ""

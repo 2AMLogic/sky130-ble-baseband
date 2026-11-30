@@ -128,14 +128,14 @@ def check(root=ROOT):
     return _audit(root)[3]
 
 
-def main(argv):
+def main(argv, root=ROOT):
     for a in argv:
         if a == "--check":
             continue
         return _usage(f"unknown option {a}" if a.startswith("-")
                       else f"unexpected argument {a!r}")
     try:
-        pin, scanned, sites, problems = _audit()
+        pin, scanned, sites, problems = _audit(root)
     except ValueError as e:
         print(f"ERROR: {e.args[0]}", file=sys.stderr)
         return 1
