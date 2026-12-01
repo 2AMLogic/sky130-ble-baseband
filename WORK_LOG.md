@@ -5,9 +5,12 @@ triage role. Newest first.
 
 ### 2026-11-30
 
+- **PR #246**: chore(loom): resync installed Loom to v0.20.59
+- **PR #256**: refactor(verification): in-process checker tests, no scratch copies
 - **PR #254**: fix(verification): drop the stale "also used by verification/top" clause from the oqpsk modulate alias comment
 - **PR #252**: refactor: dedupe baseband_top bench control flow onto top_env
 - **PR #250**: refactor: dedupe LE 1M TX replay harness onto shared trace helpers
+- **Issue #255** (closed): Drop 39 redundant subprocess spawns, copytree churn, and scratch-dir writes in verification/tests and make_requests
 - **Issue #253** (closed): verification/oqpsk/cases.py:52 comment claims verification/top uses the modulate alias; after #252 it does not
 - **Issue #251** (closed): Dedupe baseband_top bench helpers onto top_env, drop cross-bench oqpsk.cases import, and prune dead args
 - **Issue #249** (closed): Dedupe LE 1M TX case setup, in-process trace generation, and cocotb trace compare
