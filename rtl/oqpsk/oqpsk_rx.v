@@ -12,6 +12,11 @@
 //   rx_i/rx_q -> FIR -> products -> CORDIC angle -> 4-sample chip sum
 //             -> 16 correlators x 31 taps -> preamble/SFD search -> packet engine
 //
+// Everything after the CORDIC is `oqpsk_rx_be` (rtl/oqpsk/oqpsk_rx_be.v): the
+// same backend baseband_top instantiates beside the one discriminator and
+// CORDIC it shares with the LE 1M receiver, so this standalone wrapper and the
+// integrated top wire the stages identically.
+//
 // The discriminator products and the CORDIC are the LE 1M receiver's modules,
 // instantiated unchanged (rtl/le1m_rx/le1m_rx_disc.v, le1m_rx_cordic.v): the
 // model shares le1m_rx.discriminate between the two PHYs. The chip integrator
@@ -94,33 +99,13 @@ module oqpsk_rx (
         .clk(clk), .rst_n(rst_n), .in_valid(dsc_v), .in_x(dsc_re), .in_y(dsc_im), .in_side(dsc_mag),
         .out_valid(cor_v), .out_angle(cor_angle), .out_side(cor_mag));
 
-    wire               int_v;
-    wire signed [17:0] int_g;
-    wire        [8:0]  int_mag;
-    rx_moving_sum #(.N(4), .SIDE_W(9)) u_integ (
-        .clk(clk), .rst_n(rst_n), .in_valid(cor_v), .in_f(cor_angle), .in_side(cor_mag),
-        .out_valid(int_v), .out_sum(int_g), .out_side(int_mag));
-
-    wire              c_valid;
-    wire [31:0]       c_n;
-    wire [8*23-1:0]  c_vec;
-    wire [3:0]        c_best;
-    wire              c_ok;
-    wire [16:0]       c_rsum;
-    oqpsk_rx_corr #(.SIDE_W(9)) u_corr (
-        .clk(clk), .rst_n(rst_n), .in_valid(int_v), .in_g(int_g), .in_mag(int_mag),
-        .o_valid(c_valid), .o_n(c_n), .o_vec(c_vec), .o_best(c_best), .o_ok(c_ok), .o_rsum(c_rsum));
-
-    wire found;
-    oqpsk_rx_sync u_sync (
-        .clk(clk), .rst_n(rst_n), .c_valid(c_valid), .c_best(c_best), .c_ok(c_ok),
-        .c_corr0($signed(c_vec[22:0])), .found(found));
-
-    oqpsk_rx_pkt u_pkt (
-        .clk(clk), .rst_n(rst_n),
-        .c_valid(c_valid), .c_n(c_n), .c_vec(c_vec), .c_best(c_best), .c_rsum(c_rsum),
-        .found(found), .flush(rx_flush),
-        .ev_valid(ev_valid), .ev_kind(ev_kind), .ev_index(ev_index), .ev_value(ev_value),
+    // the post-CORDIC stages (chip sum, despreader, sync search, packet engine)
+    // are oqpsk_rx_be, which baseband_top also instantiates beside the shared
+    // discriminator and CORDIC
+    oqpsk_rx_be u_be (
+        .clk(clk), .rst_n(rst_n), .in_valid(cor_v), .in_angle(cor_angle), .in_mag(cor_mag),
+        .rx_flush(rx_flush),
         .pkt_done(pkt_done), .pkt_synced(pkt_synced), .pkt_crc_ok(pkt_crc_ok),
-        .rssi_valid(rssi_valid), .rssi_lin(rssi_lin_w), .agc_hold(agc_hold));
+        .agc_hold(agc_hold), .rssi_valid(rssi_valid), .rssi_lin(rssi_lin_w),
+        .ev_valid(ev_valid), .ev_kind(ev_kind), .ev_index(ev_index), .ev_value(ev_value));
 endmodule

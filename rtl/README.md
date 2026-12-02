@@ -32,7 +32,12 @@ are separate blocks. No timing or area claim is made here.
 (decisions [0003](../spec/decisions/0003-demod-architecture.md) and
 [0007](../spec/decisions/0007-bit-exactness.md)): one module per model stage
 (`_fir`, `_disc`, `_cordic`, `_sync`, `_pkt`), the shared `rx_moving_sum`
-integrator (also instantiated by `oqpsk_rx`), and the top `le1m_rx`.
+integrator (also instantiated by `oqpsk_rx`), the post-CORDIC backend
+`le1m_rx_be` (moving sum, `_sync`, `_pkt`), and the top `le1m_rx`, which
+composes `u_fir -> u_disc -> u_cordic -> u_be`. `baseband_top` does not
+instantiate the wrappers: it feeds the FIR of the selected PHY into one
+`le1m_rx_disc` + `le1m_rx_cordic` pair shared by the two PHYs (they never run
+together) and then into `le1m_rx_be` / `oqpsk_rx_be`, cycle for cycle as here.
 It is strobe driven (`rx_valid`, no minimum spacing, no back-pressure) and
 exposes the model's trace taps on `ev_*` for the replay.
 
@@ -77,6 +82,8 @@ with a payload over 125 octets pulses `tx_reject` and sends nothing.
 | `oqpsk_rx_corr` | 16 correlators over 31 chip-spaced taps (signed 23), `mag` (unsigned 23), argmax (lowest index on ties), accept rule, the 320-sample RSSI window |
 | `oqpsk_rx_sync` | preamble run of 4 symbol-0 matches, best of the next 4 indices, SFD (symbols 7 then 10, at most 16 further zeros) |
 | `oqpsk_rx_pkt` | symbol decisions, +/-1 timing step, PHR length, octets, FCS, trace taps |
+
+From the chip sum on, those four stages are `oqpsk_rx_be`, the post-CORDIC backend `oqpsk_rx` composes after its own `u_disc` / `u_cordic` (`u_fir -> u_disc -> u_cordic -> u_be`) and `baseband_top` instantiates beside the one discriminator + CORDIC it shares with the LE 1M receiver.
 
 - Strobe driven: `rx_valid` with no minimum spacing and no back-pressure (tested
   at one strobe per clk as well as the nominal grid with jitter). Results are

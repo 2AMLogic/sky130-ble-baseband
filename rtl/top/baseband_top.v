@@ -10,7 +10,11 @@
 //   bb_rx_adapt     receiver trace taps -> octets, descriptor, filters
 //   bb_tx_path      FIFO / ACK frame -> le1m_tx or oqpsk_tx
 //   mac_*           T_IFS response, auto-ACK, ACK wait, trigger
-//   le1m_rx, oqpsk_rx   the two receivers; only the selected one gets samples
+//   le1m_rx_fir, oqpsk_rx_fir, le1m_rx_disc, le1m_rx_cordic, le1m_rx_be, oqpsk_rx_be
+//                        the two receivers, stage by stage rather than through
+//                        the standalone le1m_rx / oqpsk_rx: the discriminator and
+//                        CORDIC are one pair shared by the PHYs (they never run
+//                        together); only the selected PHY gets samples
 //
 // CLK_MHZ is the clock in MHz (32 target, 16 fallback); the lower-MAC counts are
 // derived from it. The L_DIG counts are the measured L_rx + L_tx of this
@@ -137,10 +141,9 @@ module baseband_top #(
     wire rxv    = rx_valid & rx_run;
     wire le_rst = phy_rst_n & rx_run & ~phy;
     wire oq_rst = phy_rst_n & rx_run & phy;
+    wire rx_rst = phy_rst_n & rx_run;        // the shared stages: whichever PHY is selected
 
-    wire [5:0] le_agc_gain, oq_agc_gain;
-    wire       le_agc_we, oq_agc_we, le_agc_hold, oq_agc_hold, le_rssi_v, oq_rssi_v;
-    wire [7:0] le_rssi, oq_rssi;
+    wire       le_agc_hold, oq_agc_hold, le_rssi_v, oq_rssi_v;
     wire [8:0] le_rssi_lin, oq_rssi_lin;
     wire       le_done, le_crc_ok, le_lag, oq_done, oq_synced, oq_crc_ok;
     wire       le_ev_v, oq_ev_v;
@@ -148,32 +151,72 @@ module baseband_top #(
     wire [31:0] le_ev_i, oq_ev_i;       // sample indices: trace only
     wire [23:0] le_ev_val, oq_ev_val;
 
-    le1m_rx u_le_rx (
-        .clk(clk), .rst_n(le_rst), .rx_i(rx_i), .rx_q(rx_q), .rx_valid(rxv), .rx_sat(rx_sat),
-        .agc_gain(le_agc_gain), .agc_gain_we(le_agc_we), .agc_settled(agc_settled),
-        .agc_hold(le_agc_hold), .rssi_valid(le_rssi_v), .rssi(le_rssi), .rssi_lin(le_rssi_lin),
+    // One receiver front end, not two. The standalone le1m_rx and oqpsk_rx each
+    // instantiate le1m_rx_disc and le1m_rx_cordic, but the PHYs are exclusive
+    // (fe_phy only changes in S_IDLE, where rx_run is low), so here the FIR of
+    // the selected PHY feeds one shared discriminator + CORDIC, reset with the
+    // capture. During an LE capture rx_rst equals le_rst and the 15.4 FIR and
+    // backend sit in reset; during a 15.4 capture rx_rst equals oq_rst and the LE
+    // ones do. Every stage therefore sees the inputs and reset edges the
+    // standalone wrapper gives it, cycle for cycle.
+    wire              le_fir_v, oq_fir_v;
+    wire signed [8:0] le_fir_i, le_fir_q, oq_fir_i, oq_fir_q;
+    wire        [8:0] le_fir_mag, oq_fir_mag;
+    le1m_rx_fir u_le_fir (
+        .clk(clk), .rst_n(le_rst), .in_valid(rxv & ~phy), .in_i(rx_i), .in_q(rx_q),
+        .out_valid(le_fir_v), .out_i(le_fir_i), .out_q(le_fir_q), .out_mag(le_fir_mag));
+    oqpsk_rx_fir u_oq_fir (
+        .clk(clk), .rst_n(oq_rst), .in_valid(rxv & phy), .in_i(rx_i), .in_q(rx_q),
+        .out_valid(oq_fir_v), .out_i(oq_fir_i), .out_q(oq_fir_q), .out_mag(oq_fir_mag));
+
+    wire              fir_v   = phy ? oq_fir_v   : le_fir_v;
+    wire signed [8:0] fir_i   = phy ? oq_fir_i   : le_fir_i;
+    wire signed [8:0] fir_q   = phy ? oq_fir_q   : le_fir_q;
+    wire        [8:0] fir_mag = phy ? oq_fir_mag : le_fir_mag;
+
+    wire               dsc_v;
+    wire signed [18:0] dsc_re, dsc_im;
+    wire        [8:0]  dsc_mag;
+    le1m_rx_disc u_rx_disc (
+        .clk(clk), .rst_n(rx_rst), .in_valid(fir_v), .in_i(fir_i), .in_q(fir_q), .in_mag(fir_mag),
+        .out_valid(dsc_v), .out_re(dsc_re), .out_im(dsc_im), .out_mag(dsc_mag));
+
+    wire               cor_v;
+    wire signed [15:0] cor_angle;
+    wire        [8:0]  cor_mag;
+    le1m_rx_cordic #(.SIDE_W(9)) u_rx_cordic (
+        .clk(clk), .rst_n(rx_rst), .in_valid(dsc_v), .in_x(dsc_re), .in_y(dsc_im), .in_side(dsc_mag),
+        .out_valid(cor_v), .out_angle(cor_angle), .out_side(cor_mag));
+
+    le1m_rx_be u_le_be (
+        .clk(clk), .rst_n(le_rst), .in_valid(cor_v & ~phy), .in_angle(cor_angle), .in_mag(cor_mag),
         .access_address(cfg_access_addr), .crc_init(cfg_crc_init), .dewhiten_en(1'b1),
         .chan(cfg_whiten_ch), .rx_flush(rx_flush),
         .pkt_done(le_done), .pkt_crc_ok(le_crc_ok), .lag_overrun(le_lag),
+        .agc_hold(le_agc_hold), .rssi_valid(le_rssi_v), .rssi_lin(le_rssi_lin),
         .ev_valid(le_ev_v), .ev_kind(le_ev_k), .ev_index(le_ev_i), .ev_value(le_ev_val));
 
-    oqpsk_rx u_oq_rx (
-        .clk(clk), .rst_n(oq_rst), .rx_i(rx_i), .rx_q(rx_q), .rx_valid(rxv), .rx_sat(rx_sat),
-        .agc_gain(oq_agc_gain), .agc_gain_we(oq_agc_we), .agc_settled(agc_settled),
-        .agc_hold(oq_agc_hold), .rssi_valid(oq_rssi_v), .rssi(oq_rssi), .rssi_lin(oq_rssi_lin),
+    oqpsk_rx_be u_oq_be (
+        .clk(clk), .rst_n(oq_rst), .in_valid(cor_v & phy), .in_angle(cor_angle), .in_mag(cor_mag),
         .rx_flush(rx_flush),
         .pkt_done(oq_done), .pkt_synced(oq_synced), .pkt_crc_ok(oq_crc_ok),
+        .agc_hold(oq_agc_hold), .rssi_valid(oq_rssi_v), .rssi_lin(oq_rssi_lin),
         .ev_valid(oq_ev_v), .ev_kind(oq_ev_k), .ev_index(oq_ev_i), .ev_value(oq_ev_val));
 
-    assign agc_gain    = phy ? oq_agc_gain : le_agc_gain;
-    assign agc_gain_we = phy ? oq_agc_we : le_agc_we;
+    // Neither receiver implements an AGC policy: gain mid-scale, never written.
+    assign agc_gain    = 6'd32;
+    assign agc_gain_we = 1'b0;
     assign agc_hold    = phy ? oq_agc_hold : le_agc_hold;
     assign rssi_valid  = phy ? oq_rssi_v : le_rssi_v;
+    // rssi is the selected PHY's linear RSSI saturated to 8 bits (until the dB
+    // mapping is specified), as in the standalone receivers.
+    wire [8:0] rssi_lin = phy ? oq_rssi_lin : le_rssi_lin;
+    wire [7:0] rssi_sat = (rssi_lin > 9'd255) ? 8'd255 : rssi_lin[7:0];
     // verilator lint_off SYNCASYNCNET
     reg [7:0] rssi_q;                   // held until the next packet's RSSI
     always @(posedge clk) begin
         if (!rst_n) rssi_q <= 8'd0;
-        else if (rssi_valid) rssi_q <= phy ? oq_rssi : le_rssi;
+        else if (rssi_valid) rssi_q <= rssi_sat;
     end
     // verilator lint_on SYNCASYNCNET
     assign rssi    = rssi_q;
@@ -289,5 +332,5 @@ module baseband_top #(
         .fe_rssi(fe_rssi), .fe_agc_settled(agc_settled));
 
     wire _unused = &{1'b0, unused_tick, unused_sub, ifs_after_tx, ev_ack_received, le_lag,
-                     oq_synced, le_ev_i, oq_ev_i, le_rssi_lin, oq_rssi_lin, tx_busy, cfg_own_addr_type[1]};
+                     oq_synced, le_ev_i, oq_ev_i, rx_sat, agc_settled, tx_busy, cfg_own_addr_type[1]};
 endmodule
