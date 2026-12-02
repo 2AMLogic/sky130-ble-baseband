@@ -58,6 +58,7 @@ module bb_tx_path #(
     reg       ack_sel;
     reg       ack_fp_q;
     reg [7:0] ack_seq_q;
+    reg       oq_launch;                // start requested, oqpsk_tx not yet active (startup gap)
     reg       oq_host_run;              // a host frame is still consuming FIFO octets
     reg [6:0] pop_cnt;                  // octets popped for the current host frame
     reg       oq_ack_req;               // first payload octet had FC bit 5 set
@@ -94,11 +95,16 @@ module bb_tx_path #(
             ack_fp_q <= 1'b0;
             ack_seq_q <= 8'd0;
             oq_host_run <= 1'b0;
+            oq_launch <= 1'b0;
             pop_cnt <= 7'd0;
             oq_ack_req <= 1'b0;
             tk      <= 2'd0;
         end else begin
+            // busy covers the whole startup: from the launch request until the
+            // modulator is active (or refuses), including empty and ACK frames.
+            if (oq_active || oq_reject || oq_done) oq_launch <= 1'b0;
             if (begin_tx && phy) begin
+                oq_launch <= 1'b1;
                 pop_cnt <= 7'd0;
                 if (ack_mode) begin
                     ack_sel  <= 1'b1;
@@ -126,7 +132,7 @@ module bb_tx_path #(
     assign tx_active = phy ? oq_active : le_active;
     assign tx_fail   = (le_underrun & le_busy) | oq_reject | oq_underrun;
     assign tx_expect_ack = phy && !ack_sel && oq_ack_req;
-    assign busy      = le_busy | oq_active | oq_host_run | oq_start;
+    assign busy      = le_busy | oq_active | oq_host_run | oq_start | oq_launch;
 
     // end of packet: LE has no done strobe, so use the fall of tx_active
     reg act_q;

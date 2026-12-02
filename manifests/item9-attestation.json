@@ -199,7 +199,7 @@
         "role": "testbench",
         "path": "verification/top/test_top.py",
         "passed": true,
-        "content_hash": "sha256:57ae11b033f3126268e52b228a3f8698ba59a2d2655390bca59fd42826d16ea1"
+        "content_hash": "sha256:5cb0d6e9dc242685bb8f9f4aab9905c335b4c41aef137c526b1c171681e4ca7c"
       },
       {
         "check": "present",

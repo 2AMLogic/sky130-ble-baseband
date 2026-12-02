@@ -64,6 +64,26 @@ async def top_le1m_tx(dut):
     expect("INT_RAW has no TX_ERROR", await env.rd(INT_RAW) & TX_ERR, 0)
 
 
+def watch_busy(dut, rec):
+    """Count clocks on which bb_tx_path.busy is low between an accepted O-QPSK
+    launch (begin_tx on the 15.4 PHY) and the modulator's done strobe."""
+    async def run():
+        armed = False
+        rec["gaps"] = 0
+        rec["launches"] = 0
+        while True:
+            await FallingEdge(dut.clk)
+            if armed:
+                if int(dut.u_txp.oq_done.value):
+                    armed = False
+                elif not int(dut.u_txp.busy.value):
+                    rec["gaps"] += 1
+            if int(dut.u_txp.begin_tx.value) and int(dut.u_txp.phy.value):
+                armed = True
+                rec["launches"] += 1
+    return cocotb.start_soon(run())
+
+
 @cocotb.test()
 async def top_oqpsk_tx(dut):
     env = Env(dut)
@@ -88,6 +108,18 @@ async def top_oqpsk_tx(dut):
     assert seen["pos"], "TX_LEVEL never positive after the first word (payload was pre-copied)"
     assert seen["drained"], "FIFO did not drain to zero while tx_active was still high"
     expect("INT_RAW has no TX_ERROR", await env.rd(INT_RAW) & TX_ERR, 0)
+
+    # busy stays high from the launch through startup, for an empty and a
+    # one-octet host frame (the empty frame pops nothing from the FIFO)
+    rec = {}
+    mon = watch_busy(dut, rec)
+    for name, pdu in (("empty", b""), ("one-octet", bytes([0x81]))):
+        await env.wr(INT_RAW, TX_DONE | TX_ERR)
+        await tx_case(env, pdu, oqpsk_tx.tx_dev_words(oqpsk_tx.with_fcs(pdu)))
+        expect(f"{name} host frame: TX_LEVEL after", await env.rd(TX_LEVEL), 0)
+    mon.cancel()
+    expect("busy launches seen", rec["launches"], 2)
+    expect("busy low clocks inside launched frames", rec["gaps"], 0)
 
 
 async def wait_outcome(env, limit=300):
@@ -145,6 +177,7 @@ async def top_oqpsk_tx_underflow(dut):
     await ClockCycles(dut.clk, 2000)
     assert len(env.words) == n, "words still emitted after the abort"
     await check_idle_after_tx(env, "after flush abort")
+    expect("after flush abort: INT_RAW TX bits", await env.rd(INT_RAW) & (TX_DONE | TX_ERR), TX_ERR)
     await env.wr(INT_RAW, TX_DONE | TX_ERR)
 
     # 2. one-octet frame: flush on and just before the edge that samples the octet
@@ -186,6 +219,8 @@ async def top_oqpsk_tx_underflow(dut):
         outcome = await wait_outcome(env)
         task.cancel()
         await check_idle_after_tx(env, f"delay {delay}")
+        if outcome == TX_ERR:
+            expect(f"delay {delay}: INT_RAW TX bits after abort", await env.rd(INT_RAW) & (TX_DONE | TX_ERR), TX_ERR)
         await env.wr(INT_RAW, TX_DONE | TX_ERR)
         if "before" not in rec:
             continue
@@ -260,10 +295,15 @@ async def top_oqpsk_auto_ack(dut):
     await configure(env, 1, 11, pan=pan, short_addr=me)
     await env.wr(TIMING_CTRL, 1 | 4)                    # ACK_EN
     await env.wr(INT_ENABLE, 0x3FF)
+    rec = {}
+    mon = watch_busy(dut, rec)
     await env.start_rx()
     await env.drive(iq)
     await env.wait_int(ACK_SENT, 200)
     await env.wait_int(TX_DONE, 400)
+    mon.cancel()
+    expect("ACK launches seen", rec["launches"], 1)
+    expect("ACK busy low clocks inside the launched frame", rec["gaps"], 0)
     ack = oqpsk_tx.tx_dev_words(oqpsk_tx.with_fcs(bytes([0x02, 0x00, 0x5A])))
     check_words("ACK tx_dev", env.words, ack, negative=NEGATIVE, flip_at=200)
     end_air = env.sample_cycle[lead + len(words)]       # first sample after the last frame word
