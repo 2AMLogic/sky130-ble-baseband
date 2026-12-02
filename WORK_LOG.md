@@ -3,6 +3,11 @@
 Chronological record of merged PRs and closed issues, maintained by the Guide
 triage role. Newest first.
 
+### 2026-12-02
+
+- **PR #261**: docs(process): add Guide plan-body hand-render incident record and receipt verification harness
+- **Issue #242** (closed): Guide docs-maintenance tick hand-rendered the WORK_PLAN plan-body region instead of calling render_plan_body
+
 ### 2026-12-01
 
 - **PR #259**: chore(loom): resync installed Loom to v0.20.65
