@@ -13,61 +13,61 @@
       "name": "reset_and_id",
       "status": "passed",
       "sim_time_ns": 471.0,
-      "real_time_s": 0.0037686824798583984
+      "real_time_s": 0.0052721500396728516
     },
     {
       "name": "pslverr_and_strobes",
       "status": "passed",
       "sim_time_ns": 981.0,
-      "real_time_s": 0.00622105598449707
+      "real_time_s": 0.008803606033325195
     },
     {
       "name": "config_registers",
       "status": "passed",
       "sim_time_ns": 441.0,
-      "real_time_s": 0.0029878616333007812
+      "real_time_s": 0.00419306755065918
     },
     {
       "name": "command_pulses",
       "status": "passed",
       "sim_time_ns": 160.00000000000023,
-      "real_time_s": 0.000873565673828125
+      "real_time_s": 0.0012316703796386719
     },
     {
       "name": "tx_fifo",
       "status": "passed",
       "sim_time_ns": 23341.0,
-      "real_time_s": 0.1390388011932373
+      "real_time_s": 0.206634521484375
     },
     {
       "name": "rx_fifo_and_overflow",
       "status": "passed",
       "sim_time_ns": 12090.999999999996,
-      "real_time_s": 0.07312321662902832
+      "real_time_s": 0.10609865188598633
     },
     {
       "name": "rx_fifo_rollback",
       "status": "passed",
-      "sim_time_ns": 12031.0,
-      "real_time_s": 0.07482504844665527
+      "sim_time_ns": 381.0,
+      "real_time_s": 0.0033884048461914062
     },
     {
       "name": "rx_fifo_rollback_near_full",
       "status": "passed",
-      "sim_time_ns": 8971.0,
-      "real_time_s": 0.05622529983520508
+      "sim_time_ns": 9101.0,
+      "real_time_s": 0.08867502212524414
     },
     {
       "name": "descriptor_fifo",
       "status": "passed",
       "sim_time_ns": 1271.0,
-      "real_time_s": 0.007122039794921875
+      "real_time_s": 0.010094881057739258
     },
     {
       "name": "interrupts",
       "status": "failed",
       "sim_time_ns": 1101.0,
-      "real_time_s": 0.007425546646118164,
+      "real_time_s": 0.009559392929077148,
       "error_type": "AssertionError",
       "error_message": "W1C status: enabled cleared, disabled kept: got=0x100 expected=0x0"
     },
@@ -75,7 +75,7 @@
       "name": "timestamps",
       "status": "passed",
       "sim_time_ns": 4091.0,
-      "real_time_s": 0.016078472137451172
+      "real_time_s": 0.02062368392944336
     }
   ],
   "coverage": null,
@@ -88,12 +88,12 @@
     "results_xml": {
       "path": "flow/build/fv/host_d288_c32.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:2b866e2d61b2a740ce1857440cfd2bdfd6266979681994a49dab13458bf31929"
+      "sha256": "sha256:c99a21836fc5b04768f2a800c1a636b223f964ce42e0c971e8b8390b64e16197"
     },
     "test_log": {
       "path": "flow/build/fv/host_d288_c32.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:9851c89a52993600dee5cf4aae9fdca1be43864253d90f7548ef4d95ad8f5c5f"
+      "sha256": "sha256:e1e559909d130221f7d34bde13e40df60aae258309245d3f6a3288cc85c9b3ad"
     },
     "build_log": {
       "path": "flow/build/fv/host_d288_c32.negative/build_icarus.log",

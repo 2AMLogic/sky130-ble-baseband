@@ -10,7 +10,7 @@ Checks every report the suite declares, against the bench table in suite.py:
 - every negative control: report exists, `status` is `"fail"`, at least one
   test failed, and at least `min_matches` distinct failed tests carry an
   `error_message` matching the right-reason pattern -- the same pattern and
-  minimum count `make *-negative` reads from `suite.py` and greps the log for;
+  minimum count the live negative targets read from `suite.py`;
 - no string anywhere in a report is or embeds an absolute host path
   (2AMLogic/klayout-tools#6005 tracks the remaining open klt fields; #5784
   is closed): committed evidence must not name the machine that produced it;

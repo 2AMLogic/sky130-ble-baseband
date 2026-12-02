@@ -2,15 +2,18 @@
 
 Usage: python verification/top/run_top.py <build_dir> [test_name ...]
 
-TOP_NEGATIVE=1 perturbs one expected value of each test, so the run must fail
-with an `expected=` message (the Makefile `test-top-negative` target inverts
-the exit status). Exits non-zero if any cocotb test fails.
+Ordinary runs exit non-zero if any cocotb test fails. With --check-negative,
+run the whole suite under TOP_NEGATIVE=1 and verify that each test failed
+for the declared reason in this run's cocotb results.
 
 `run_bench` is the one build-and-run of this directory's benches;
 run_latency.py calls it for test_latency.py.
 """
 
+import os
+import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -24,14 +27,37 @@ HERE = Path(__file__).resolve().parent
 RTL = rtl_sources()
 
 
-def run_bench(module, build_dir, names) -> int:
+def run_bench(module, build_dir, names, *, results_xml=None) -> int:
     """Build baseband_top and run the cocotb bench `module` of this directory."""
     return verdict(*run_cocotb("baseband_top", module, HERE, build_dir,
-                               RTL, testcase=names or None))
+                               RTL, testcase=names or None, results_xml=results_xml))
 
 
 def main(build_dir: str, names) -> int:
-    return run_bench("test_top", build_dir, names)
+    if names != ["--check-negative"]:
+        return run_bench("test_top", build_dir, names)
+
+    from fv.suite import NEGATIVE_CRITERIA
+
+    env_key, reason, minimum = NEGATIVE_CRITERIA["top"]
+    os.environ[env_key] = "1"
+    results = Path(build_dir).resolve() / "results.xml"
+    run_bench("test_top", build_dir, [], results_xml=str(results))
+    cases = ET.parse(results).findall(".//testcase")
+    matched = set()
+    for case in cases:
+        name = case.get("name")
+        failure = case.find("failure")
+        if not name or failure is None or not re.search(reason, failure.get("error_msg", "")):
+            print(f"ERROR: {name!r} did not fail with {reason!r}", file=sys.stderr)
+            return 1
+        matched.add(name)
+    if len(matched) != len(cases) or len(matched) < minimum:
+        print(f"ERROR: {len(matched)} distinct failures in {len(cases)} records, "
+              f"expected at least {minimum} unique tests", file=sys.stderr)
+        return 1
+    print(f"top negative control OK ({len(matched)} distinct tests failed with {reason!r})")
+    return 0
 
 
 if __name__ == "__main__":
