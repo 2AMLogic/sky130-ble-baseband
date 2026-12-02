@@ -4,7 +4,7 @@
   "evidence": {
     "9": {
       "file": "manifests/item9-attestation.json",
-      "content_hash": "sha256:9d3798935b7ca5e6542f8e2006fc94a263bfec2aa5c5baee32524611edaa5b51"
+      "content_hash": "sha256:9b73e4585844a171a655286daf78197a5d5101810d1a57d7a3e871893931caad"
     },
     "10": {
       "file": "manifests/item10-attestation.json",
@@ -33,7 +33,7 @@
       },
       {
         "file": "manifests/reports/fv/oqpsk_rx.json",
-        "content_hash": "sha256:2cdadfe84962024c3b41018aa6780c8977f6ba72883848c0b7046d13870e5944"
+        "content_hash": "sha256:c5163311539210cc190fbc372641eb18ba076ac2740396ea71791ce34335b519"
       },
       {
         "file": "manifests/reports/fv/mac_mac_timer_32mhz.json",
@@ -93,11 +93,11 @@
       },
       {
         "file": "manifests/reports/fv/top.json",
-        "content_hash": "sha256:f7980e381759af3864207aa58feda865fb527cf43930784a83ac5f99aa14d558"
+        "content_hash": "sha256:4fa169c6f0b54092568d5bd8271bfcd722cca8a8d7d029803df0844dc7a929b4"
       },
       {
         "file": "manifests/reports/fv/top_latency.json",
-        "content_hash": "sha256:dedba49713ae8cbf293e82e84c29a6b181f6cd03f7dd389bf30aa316986b476f"
+        "content_hash": "sha256:61369949906d5e22eb29c3af11fe4e682e206e63e8a86c950ab0bf35d3e12507"
       }
     ]
   }
