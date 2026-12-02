@@ -13,13 +13,13 @@
       "name": "latency_le1m",
       "status": "passed",
       "sim_time_ns": 1594585.0,
-      "real_time_s": 54.163132429122925
+      "real_time_s": 31.376084089279175
     },
     {
       "name": "latency_oqpsk",
       "status": "passed",
       "sim_time_ns": 3701985.0,
-      "real_time_s": 97.18577551841736
+      "real_time_s": 77.55128312110901
     }
   ],
   "coverage": null,
@@ -32,12 +32,12 @@
     "results_xml": {
       "path": "flow/build/fv/top_latency/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:3a918700eb1ceae5e51b78ae13b64fd3362e90d1244d29ff2e5349d76f67a238"
+      "sha256": "sha256:03f2d5175fb4b92317ac179b76c1a1dbbb05267faa6dc710c5dd85a5cdff0aa7"
     },
     "test_log": {
       "path": "flow/build/fv/top_latency/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:4e8050508a49bea77238e785ccc765e14c9cfc64951d11b29f25808bcbf6e01d"
+      "sha256": "sha256:69c32155fe2d70f74099803610f9b56fc11dcb166ed54c9fcc278f13d2da9b4a"
     },
     "build_log": {
       "path": "flow/build/fv/top_latency/build_icarus.log",

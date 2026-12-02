@@ -13,7 +13,7 @@
       "name": "replay/case=0",
       "status": "failed",
       "sim_time_ns": 157796.875,
-      "real_time_s": 0.23827242851257324,
+      "real_time_s": 0.3542287349700928,
       "error_type": "AssertionError",
       "error_message": "model_traces/tx_adv_ch37.trace: first mismatch at record group 1 (sample 0, field txdev): rtl=['0'] expected=['1'] (rtl 1250 records, model 1250)"
     },
@@ -21,43 +21,43 @@
       "name": "replay/case=1",
       "status": "passed",
       "sim_time_ns": 213796.875,
-      "real_time_s": 0.3365960121154785
+      "real_time_s": 0.4760935306549072
     },
     {
       "name": "replay/case=2",
       "status": "passed",
       "sim_time_ns": 285796.875,
-      "real_time_s": 0.4199256896972656
+      "real_time_s": 0.6468241214752197
     },
     {
       "name": "replay/case=3",
       "status": "passed",
       "sim_time_ns": 85796.875,
-      "real_time_s": 0.1958932876586914
+      "real_time_s": 0.1863861083984375
     },
     {
       "name": "replay/case=4",
       "status": "passed",
       "sim_time_ns": 69796.875,
-      "real_time_s": 0.10331964492797852
+      "real_time_s": 0.14676904678344727
     },
     {
       "name": "replay/case=5",
       "status": "passed",
       "sim_time_ns": 2125796.875,
-      "real_time_s": 3.472487449645996
+      "real_time_s": 4.997009038925171
     },
     {
       "name": "replay/case=6",
       "status": "passed",
       "sim_time_ns": 133796.875,
-      "real_time_s": 0.19855022430419922
+      "real_time_s": 0.30759763717651367
     },
     {
       "name": "replay/case=7",
       "status": "passed",
       "sim_time_ns": 125796.875,
-      "real_time_s": 0.19843316078186035
+      "real_time_s": 0.2608368396759033
     }
   ],
   "coverage": null,
@@ -70,12 +70,12 @@
     "results_xml": {
       "path": "flow/build/fv/le1m_tx.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:c0d98f2f67e7e88537e4c3e9eb87412be8629b36ab1bd859615f7e7b9d444194"
+      "sha256": "sha256:a9b0bdcc5b1eccf8c1690b0bf865c29502bcf4e469f156508e9184e4350a26cf"
     },
     "test_log": {
       "path": "flow/build/fv/le1m_tx.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:18590998605d185f5cfa27d058fb19a178e30f43006b688051ef36d1cf41966e"
+      "sha256": "sha256:f95472e9f2d8ba3c2077967d89f380fb2a007184322645fd83777a713d229c2e"
     },
     "build_log": {
       "path": "flow/build/fv/le1m_tx.negative/build_icarus.log",
