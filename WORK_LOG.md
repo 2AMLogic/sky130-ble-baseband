@@ -7,6 +7,10 @@ triage role. Newest first.
 
 ### 2026-12-02
 
+- **PR #276**: perf(le1m_rx): narrow metric widths and drop hx/metrics copies
+- **Issue #275** (closed): Narrow 32-bit metric arithmetic, drop 5,947-bit hx/metrics value copies, and fold duplicate corr add/sub ALUs in le1m_rx_sync
+- **PR #274**: fix(fv): share negative-control criteria between Make and checker
+- **Issue #272** (closed): Share negative-control failure criteria between Make and the FV report checker
 - **PR #270**: test(le1m_rx): cover access addresses with a negative pattern sum
 - **Issue #265** (closed): test(le1m_rx): no bench case reaches a negative pattern_sum access address
 - **PR #266**: perf(le1m_rx): narrow datapath widths and hist selects in le1m_rx_pkt
