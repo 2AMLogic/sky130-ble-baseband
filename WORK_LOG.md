@@ -3,8 +3,12 @@
 Chronological record of merged PRs and closed issues, maintained by the Guide
 triage role. Newest first.
 
+## Entries
+
 ### 2026-12-02
 
+- **PR #270**: test(le1m_rx): cover access addresses with a negative pattern sum
+- **Issue #265** (closed): test(le1m_rx): no bench case reaches a negative pattern_sum access address
 - **PR #266**: perf(le1m_rx): narrow datapath widths and hist selects in le1m_rx_pkt
 - **Issue #263** (closed): Narrow oversized 64/48/32-bit arithmetic, duplicate dk multiplier, and 32-bit hist_at selects in le1m_rx_pkt
 - **PR #261**: docs(process): add Guide plan-body hand-render incident record and receipt verification harness
