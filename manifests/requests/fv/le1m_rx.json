@@ -8,6 +8,7 @@
     "../../../rtl/le1m_rx/rx_moving_sum.v",
     "../../../rtl/le1m_rx/le1m_rx_sync.v",
     "../../../rtl/le1m_rx/le1m_rx_pkt.v",
+    "../../../rtl/le1m_rx/le1m_rx_be.v",
     "../../../rtl/le1m_rx/le1m_rx.v"
   ],
   "hdl_toplevel": "le1m_rx",
