@@ -6,7 +6,7 @@ Direction lives in the hand-written roadmap: [ROADMAP.md](ROADMAP.md).
 The body below is a snapshot of GitHub label state as of the last merged docs-maintenance PR — it may lag live labels until the next one merges. The `_Generated:` stamp at the top of the generated region dates the snapshot.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-02T08:16:36Z (snapshot; compare against live labels)_
+_Generated: 2026-12-02T11:59:11Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -42,7 +42,8 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#265**: test(le1m_rx): no bench case reaches a negative pattern_sum access address
+- **#277**: Share 4-tap sums, drop negated 8..15 correlators, and collapse cv1/cv2 in oqpsk_rx_corr and oqpsk_rx_pkt
+- **#279**: Drop 125-octet tbuf copy buffer and constant ACK flops in bb_tx_path by streaming oqpsk_tx from host_fifo
 
 ## PRs Awaiting Review
 
@@ -63,11 +64,11 @@ Issues carrying `loom:curated`.
 - **#5**: Track the gap to T1 (klayout-tools design-evidence-tiers.md) *(curated)*
 - **#52**: T1 item 1f: baseband top, real synthesis script, committed sky130_fd_sc_hd netlist, item-1 attestation *(curated)* *(held)*
 - **#72**: baseband_top flat synthesis does not complete in 45 min (blocks item 1 netlist) *(curated)* *(held)*
-- **#265**: test(le1m_rx): no bench case reaches a negative pattern_sum access address *(curated)*
+- **#279**: Drop 125-octet tbuf copy buffer and constant ACK flops in bb_tx_path by streaming oqpsk_tx from host_fifo *(curated)*
 
 ## Proposed (Architect / Hermit)
 
-_None._
+- **#281**: Narrow le1m_rx_cordic pipeline, use 3-mul Gauss in le1m_rx_disc, and fold symmetric taps in both RX FIRs *(hermit)*
 
 ## Epics
 
@@ -81,11 +82,11 @@ _None._
 | Very important | 1 |
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 11 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 1 |
 | Curated | 4 |
-| Architect / Hermit proposals | 0 |
+| Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
