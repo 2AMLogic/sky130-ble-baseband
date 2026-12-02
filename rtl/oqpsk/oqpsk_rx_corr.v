@@ -4,15 +4,23 @@
 // For every integrated sample g[n] with n >= 120 this forms the 16 symbol
 // correlators over the 31 chip-spaced taps ending at g[n] (tap j is
 // g[n - 4*(30 - j)], weight W[m][j] = +/-1 from the chip table, transition
-// k = j + 1), and mag = sum |tap|. The model's correlator index is i = n - 120;
-// events elsewhere carry the sample index n (= i + WINDOW_END), so this block
-// hands n along. One result per input strobe, however closely spaced, in two
-// register stages (vector, then argmax/accept):
+// k = j + 1), and mag = sum |tap|. The taps advance four samples at a time,
+// so mag is a stride-4 sliding sum over four phases, msum(n-1) .. msum(n-4):
+// msum(n) = msum(n-4) - |g[n-124]| + |g[n]|, with nothing leaving before
+// n = 124. The model's correlator index is i = n - 120; events elsewhere
+// carry the sample index n (= i + WINDOW_END), so this block hands n along.
+// One result per input strobe, however closely spaced, in two register
+// stages (vector, then argmax/accept):
 //
-//   o_vec   8 base scores, signed 23          o_best  argmax, lowest index on ties
-//   o_ok    corr_best >= 4096*31 and 4*corr_best >= 3*mag
-//   o_rsum  sum of the last 320 sideband magnitudes ending at sample n (the
-//           model's _rssi window, zero before sample 0), exact in 17 bits
+//   o_corr0      symbol-0 score, signed 23
+//   o_best       argmax, lowest index on ties
+//   o_ok         corr_best >= 4096*31 and 4*corr_best >= 3*mag
+//   o_rsum       sum of the last 320 sideband magnitudes ending at sample n
+//                (the model's _rssi window, zero before sample 0), exact in
+//                17 bits
+//   o_prev_step  the model's timing step (-1 / +1 / 0, two's complement) of
+//                the previous result's winner, from its scores one index
+//                before that result, at it, and at the index now reporting
 //
 // The chip table makes W[m+8] = -W[m]. Only scores 0..7 travel down the
 // pipeline; the minimum base score represents the best symbol in 8..15.
@@ -27,13 +35,15 @@ module oqpsk_rx_corr #(
 
     output reg                 o_valid,
     output reg  [31:0]         o_n,
-    output reg  [8*23-1:0]    o_vec,
+    output wire [22:0]         o_corr0,
+    output reg  [1:0]          o_prev_step,
     output reg  [3:0]          o_best,
     output reg                 o_ok,
     output reg  [16:0]         o_rsum
 );
     localparam NTAPS    = 31;
-    localparam HIST     = 120;            // g[n-1] .. g[n-120]
+    localparam HIST     = 120;            // correlator window: g[n-120] .. g[n]
+    localparam HIST_G   = 124;            // sample history, four more for the sliding sum
     localparam RSSI_WIN = 320;
 
     // --- chip table (same as oqpsk_tx.v) and the weight matrix -----------------
@@ -65,13 +75,16 @@ module oqpsk_rx_corr #(
     endfunction
     localparam [8*NTAPS-1:0] WNEG = build_wneg(1'b0);
 
-    // --- g history and the 31 taps ---------------------------------------------
-    reg  [HIST*18-1:0] ghp;                // field d = g[n-1-d]
-    reg  [31:0]        nin;                // index of the incoming sample
+    // --- g history and the stride-4 sliding sum --------------------------------
+    // ghp has no reset: each field is written before it is read (the taps
+    // from n = 120 on, the leaving sample from n = 124 on). The phase sums
+    // and gfull do reset, so nothing of a capture outlives rst_n.
+    reg  [HIST_G*18-1:0] ghp;             // field d = g[n-1-d]
+    reg  [31:0]          nin;             // index of the incoming sample
+    reg  [21:0]          msum_pipe [0:3]; // msum(n-1) .. msum(n-4)
+    reg                  gfull;           // sample n-124 has been accepted
 
     wire signed [17:0] tap [0:NTAPS-1];
-    wire [17:0]        abs_tap [0:NTAPS-1];
-    reg  [21:0]        msum;             // <= 31 * 2^17
     wire [8*23-1:0]    vec_c;
     genvar j, g, b;
     generate for (j = 0; j < NTAPS; j = j + 1) begin : taps
@@ -80,16 +93,14 @@ module oqpsk_rx_corr #(
         end else begin : delayed
             assign tap[j] = ghp[(4*(NTAPS - 1 - j) - 1)*18 +: 18];
         end
-        // Unsigned magnitude also represents abs(-131072).
-        assign abs_tap[j] = tap[j][17] ? (18'd0 - tap[j]) : tap[j];
     end endgenerate
 
-    integer a;
-    always @* begin
-        msum = 22'd0;
-        for (a = 0; a < NTAPS; a = a + 1)
-            msum = msum + {4'd0, abs_tap[a]};
-    end
+    // Unsigned magnitude also represents abs(-131072).
+    wire signed [17:0] old_g   = ghp[(HIST_G-1)*18 +: 18];
+    wire [17:0]        in_abs  = in_g[17] ? (18'd0 - in_g) : in_g;
+    wire [17:0]        old_abs = gfull ? (old_g[17] ? (18'd0 - old_g) : old_g) : 18'd0;
+    // <= 31 * 2^17, in 22 bits; old_abs is one of msum_pipe[3]'s 31 terms.
+    wire [21:0]        msum_next = msum_pipe[3] - {4'd0, old_abs} + {4'd0, in_abs};
 
     // Normalize each group to a positive first tap. Bit k in a pattern
     // reverses tap k+1. The chip table uses six quad patterns and four tail
@@ -129,31 +140,27 @@ module oqpsk_rx_corr #(
         end
     end endgenerate
 
-    function signed [22:0] sext23(input signed [19:0] v);
-        begin
-            sext23 = {{3{v[19]}}, v};
-        end
-    endfunction
-
     generate for (b = 0; b < 8; b = b + 1) begin : correlators
         // The four-chip rotation makes group b start positive for symbol b.
-        // Accumulating from there in distinct stage wires leaves seven
-        // additions/subtractions and keeps the forward order explicit.
+        // A three-level tree of exact widths (21, 22, 23 bits; a score is
+        // below 31 * 2^17 in magnitude) takes every node's left operand as
+        // positive and carries its sign to the node above, so the WNEG bits
+        // only choose add or subtract. The root's sign is
+        // WNEG[b*NTAPS + 4*G0] = 0 for every b: no negator is left.
         localparam G0 = (b + 0) % 8, G1 = (b + 1) % 8, G2 = (b + 2) % 8, G3 = (b + 3) % 8;
         localparam G4 = (b + 4) % 8, G5 = (b + 5) % 8, G6 = (b + 6) % 8, G7 = (b + 7) % 8;
-        wire signed [22:0] t0 = sext23(term[b][G0]), t1 = sext23(term[b][G1]);
-        wire signed [22:0] t2 = sext23(term[b][G2]), t3 = sext23(term[b][G3]);
-        wire signed [22:0] t4 = sext23(term[b][G4]), t5 = sext23(term[b][G5]);
-        wire signed [22:0] t6 = sext23(term[b][G6]), t7 = sext23(term[b][G7]);
-        wire signed [22:0] acc0 = WNEG[b*NTAPS + 4*G0] ? 23'sd0 - t0 : 23'sd0 + t0;
-        wire signed [22:0] acc1 = WNEG[b*NTAPS + 4*G1] ? acc0   - t1 : acc0   + t1;
-        wire signed [22:0] acc2 = WNEG[b*NTAPS + 4*G2] ? acc1   - t2 : acc1   + t2;
-        wire signed [22:0] acc3 = WNEG[b*NTAPS + 4*G3] ? acc2   - t3 : acc2   + t3;
-        wire signed [22:0] acc4 = WNEG[b*NTAPS + 4*G4] ? acc3   - t4 : acc3   + t4;
-        wire signed [22:0] acc5 = WNEG[b*NTAPS + 4*G5] ? acc4   - t5 : acc4   + t5;
-        wire signed [22:0] acc6 = WNEG[b*NTAPS + 4*G6] ? acc5   - t6 : acc5   + t6;
-        wire signed [22:0] acc7 = WNEG[b*NTAPS + 4*G7] ? acc6   - t7 : acc6   + t7;
-        assign vec_c[b*23 +: 23] = acc7;
+        localparam S0 = WNEG[b*NTAPS + 4*G0], S1 = WNEG[b*NTAPS + 4*G1];
+        localparam S2 = WNEG[b*NTAPS + 4*G2], S3 = WNEG[b*NTAPS + 4*G3];
+        localparam S4 = WNEG[b*NTAPS + 4*G4], S5 = WNEG[b*NTAPS + 4*G5];
+        localparam S6 = WNEG[b*NTAPS + 4*G6], S7 = WNEG[b*NTAPS + 4*G7];
+        wire signed [20:0] l1_0 = (S0 ^ S1) ? term[b][G0] - term[b][G1] : term[b][G0] + term[b][G1];
+        wire signed [20:0] l1_1 = (S2 ^ S3) ? term[b][G2] - term[b][G3] : term[b][G2] + term[b][G3];
+        wire signed [20:0] l1_2 = (S4 ^ S5) ? term[b][G4] - term[b][G5] : term[b][G4] + term[b][G5];
+        wire signed [20:0] l1_3 = (S6 ^ S7) ? term[b][G6] - term[b][G7] : term[b][G6] + term[b][G7];
+        wire signed [21:0] l2_0 = (S0 ^ S2) ? l1_0 - l1_1 : l1_0 + l1_1;
+        wire signed [21:0] l2_1 = (S4 ^ S6) ? l1_2 - l1_3 : l1_2 + l1_3;
+        wire signed [22:0] l3   = (S0 ^ S4) ? l2_0 - l2_1 : l2_0 + l2_1;
+        assign vec_c[b*23 +: 23] = S0 ? -l3 : l3;
     end endgenerate
 
     // --- RSSI window ------------------------------------------------------------
@@ -173,14 +180,23 @@ module oqpsk_rx_corr #(
     always @(posedge clk) begin
         s1_valid <= 1'b0;
         if (!rst_n) begin
-            ghp  <= {HIST*18{1'b0}};
             nin  <= 32'd0;
             mpos <= 9'd0;
             wsum <= 17'd0;
             mfull <= 1'b0;
+            msum_pipe[0] <= 22'd0;
+            msum_pipe[1] <= 22'd0;
+            msum_pipe[2] <= 22'd0;
+            msum_pipe[3] <= 22'd0;
+            gfull <= 1'b0;
         end else if (in_valid) begin
-            ghp  <= {ghp[(HIST-1)*18-1:0], in_g};
+            ghp  <= {ghp[(HIST_G-1)*18-1:0], in_g};
             nin  <= nin + 32'd1;
+            msum_pipe[0] <= msum_next;
+            msum_pipe[1] <= msum_pipe[0];
+            msum_pipe[2] <= msum_pipe[1];
+            msum_pipe[3] <= msum_pipe[2];
+            if (nin >= HIST_G - 1) gfull <= 1'b1;
             mbuf[mpos] <= in_mag;
             mpos <= (mpos == RSSI_WIN - 1) ? 9'd0 : mpos + 9'd1;
             if (mpos == RSSI_WIN - 1) mfull <= 1'b1;
@@ -189,7 +205,7 @@ module oqpsk_rx_corr #(
                 s1_valid <= 1'b1;
                 s1_n     <= nin;
                 s1_vec   <= vec_c;
-                s1_mag   <= msum;
+                s1_mag   <= msum_next;
                 s1_rsum  <= wsum_next;
             end
         end
@@ -225,15 +241,32 @@ module oqpsk_rx_corr #(
     wire [23:0]        mag3 = {2'b00, s1_mag} + {1'b0, s1_mag, 1'b0};
     wire               ok_c = (cb_u >= 22'd126976) && (cb4 >= mag3);  // 4096 * 31
 
+    // s2_vec is the previous result, vec(k-1); the registers below are the
+    // previous winner and its base scores at k-2 and k-1.
+    reg  [8*23-1:0]   s2_vec;
+    reg signed [22:0] o_va, o_vb;
+    // The previous winner's score at the index now reporting. Symbols 8..15
+    // negate all three scores. Reverse their comparisons, retaining the
+    // early neighbour's priority if both neighbours tie.
+    wire signed [22:0] vc_c = s1_vec[o_best[2:0]*23 +: 23];
+    wire step_dn = o_best[3] ? (o_va < o_vb && o_va <= vc_c) : (o_va > o_vb && o_va >= vc_c);
+    wire step_up = !step_dn && (o_best[3] ? vc_c < o_vb : vc_c > o_vb);
+    wire [1:0] step_c = step_dn ? 2'b11 : step_up ? 2'b01 : 2'b00;     // two's complement -1, +1, 0
+
+    assign o_corr0 = s2_vec[22:0];
+
     always @(posedge clk) begin
         o_valid <= 1'b0;
         if (rst_n && s1_valid) begin
-            o_valid <= 1'b1;
-            o_n     <= s1_n;
-            o_vec   <= s1_vec;
-            o_best  <= best_c;
-            o_ok    <= ok_c;
-            o_rsum  <= s1_rsum;
+            o_valid    <= 1'b1;
+            o_n        <= s1_n;
+            s2_vec     <= s1_vec;
+            o_best     <= best_c;
+            o_va       <= s2_vec[best_c[2:0]*23 +: 23];
+            o_vb       <= best_c[3] ? min_v : max_v;
+            o_prev_step <= step_c;
+            o_ok       <= ok_c;
+            o_rsum     <= s1_rsum;
         end
     end
 
