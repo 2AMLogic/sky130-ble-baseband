@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 32/32 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 33/33 attestation checks passed (klt signoff --attest)",
   "source": "manifests/testbench-inventory.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 32,
-    "passed_count": 32,
+    "check_count": 33,
+    "passed_count": 33,
     "checks": [
       {
         "check": "present",
@@ -143,7 +143,14 @@
         "role": "testbench",
         "path": "verification/oqpsk/run_oqpsk.py",
         "passed": true,
-        "content_hash": "sha256:c091692b73585d35315309c4658aec42951ea17f0724e9f029980d7e42b9b035"
+        "content_hash": "sha256:86ea47e62e05361ea6ebe71f9b220210609d3b2f389359cea716210271965b4d"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/oqpsk/test_oqpsk_corr.py",
+        "passed": true,
+        "content_hash": "sha256:c2928b156d098f211c7a99f30dcef34337d0e57bfad31c52aec3ffd20a600703"
       },
       {
         "check": "present",
@@ -272,7 +279,7 @@
         "path": "manifests/testbench-inventory.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:9d3798935b7ca5e6542f8e2006fc94a263bfec2aa5c5baee32524611edaa5b51"
+      "content_hash": "sha256:9b73e4585844a171a655286daf78197a5d5101810d1a57d7a3e871893931caad"
     }
   }
 }
