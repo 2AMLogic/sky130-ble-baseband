@@ -4,8 +4,8 @@
   "hdl_toplevel": "baseband_top",
   "testbench": "test_top",
   "status": "pass",
-  "test_count": 7,
-  "passed_count": 7,
+  "test_count": 8,
+  "passed_count": 8,
   "failed_count": 0,
   "skipped_count": 0,
   "tests": [
@@ -13,43 +13,49 @@
       "name": "top_le1m_tx",
       "status": "passed",
       "sim_time_ns": 51125.0,
-      "real_time_s": 1.0209178924560547
+      "real_time_s": 1.535181999206543
     },
     {
       "name": "top_oqpsk_tx",
       "status": "passed",
-      "sim_time_ns": 268025.0,
-      "real_time_s": 4.833009719848633
+      "sim_time_ns": 267635.0,
+      "real_time_s": 6.974380970001221
+    },
+    {
+      "name": "top_oqpsk_tx_underflow",
+      "status": "passed",
+      "sim_time_ns": 1247785.0,
+      "real_time_s": 23.669389009475708
     },
     {
       "name": "top_le1m_rx",
       "status": "passed",
       "sim_time_ns": 120135.0,
-      "real_time_s": 2.5329067707061768
+      "real_time_s": 2.7214159965515137
     },
     {
       "name": "top_oqpsk_rx",
       "status": "passed",
       "sim_time_ns": 281125.0,
-      "real_time_s": 13.529025793075562
+      "real_time_s": 15.097665071487427
     },
     {
       "name": "top_oqpsk_auto_ack",
       "status": "passed",
       "sim_time_ns": 402185.0,
-      "real_time_s": 15.032081604003906
+      "real_time_s": 15.338767290115356
     },
     {
       "name": "top_oqpsk_filter_reject_dropped",
       "status": "passed",
       "sim_time_ns": 532845.0,
-      "real_time_s": 23.573156356811523
+      "real_time_s": 24.222244262695312
     },
     {
       "name": "top_le1m_response",
       "status": "passed",
       "sim_time_ns": 168985.0,
-      "real_time_s": 3.1149539947509766
+      "real_time_s": 3.0373289585113525
     }
   ],
   "coverage": null,
@@ -62,12 +68,12 @@
     "results_xml": {
       "path": "flow/build/fv/top/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:071e417bcfe915d191f84f7936c5e3779701259297f5718b5e1b89461300d162"
+      "sha256": "sha256:e32255f1ac9e641549093e7f32efe43091925758c27b63e96953cc3ac7d76147"
     },
     "test_log": {
       "path": "flow/build/fv/top/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:ac4f3cd238047287ad7eda6bb8cddb128b7614c83ad8c5b5f5740cc53b455450"
+      "sha256": "sha256:3f6a0753d8473096aff4111738529be88c88183dfc2c10c99f0e8325e7b1e8fe"
     },
     "build_log": {
       "path": "flow/build/fv/top/build_icarus.log",

@@ -114,7 +114,7 @@ module baseband_top #(
         .resp_tx_req(resp_tx_req), .ack_tx_req(ack_tx_req),
         .trig_start_tx(trig_start_tx), .trig_start_rx(trig_start_rx),
         .resp_pending(resp_pending), .after_tx_rx(after_tx_rx),
-        .rx_end(ev_end), .tx_fin(tx_fin), .tx_length(tx_length), .tx_level(tx_level),
+        .rx_end(ev_end), .tx_fin(tx_fin), .tx_fail(tx_fail), .tx_length(tx_length), .tx_level(tx_level),
         .rx_run(rx_run), .tx_begin(tx_begin), .tx_ack_mode(tx_ack_mode),
         .tx_refused(tx_refused), .abort_o(abort_o), .state_i(state_i));
 

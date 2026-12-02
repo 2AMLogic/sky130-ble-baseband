@@ -25,12 +25,13 @@ import sys
 from pathlib import Path
 
 import cocotb
+from cocotb.triggers import ClockCycles, FallingEdge
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "sim" / "model")]
 import le1m_tx  # noqa: E402
 import oqpsk_tx  # noqa: E402
-from top_env import (ACK_SENT, CMD, CMD_TX, DESC_COUNT, DESC_INFO, GOLDEN_LE_PDU,  # noqa: E402
+from top_env import (ACK_SENT, CMD, CMD_TX, CMD_TX_FLUSH, DESC_COUNT, DESC_INFO, GOLDEN_LE_PDU,  # noqa: E402
                      GOLDEN_OQ_PAYLOAD, INT_ENABLE, INT_RAW, RESP_SENT, RESPONSE_PDU,
                      RX_BAD, RX_LEVEL, RX_OK, RX_SYNC, STATE, TIMING_CTRL, TX_DONE,
                      TX_ERR, TX_LEVEL, Env, check_words, configure, expect,
@@ -68,6 +69,137 @@ async def top_oqpsk_tx(dut):
     env = Env(dut)
     await env.start()
     await configure(env, 1, 11)
+    seen = {"pos": False, "drained": False}
+
+    async def watch_level():
+        # Host octets stream from the FIFO: it still holds data after the first
+        # word, and drains to zero while the frame (FCS) is still being sent.
+        while True:
+            await FallingEdge(dut.clk)
+            if int(dut.tx_active.value) and env.words:
+                if int(dut.tx_level.value) > 0:
+                    seen["pos"] = True
+                else:
+                    seen["drained"] = True
+
+    task = cocotb.start_soon(watch_level())
+    await tx_case(env, GOLDEN_OQ_PAYLOAD, oqpsk_tx.tx_dev_words(oqpsk_tx.with_fcs(GOLDEN_OQ_PAYLOAD)))
+    task.cancel()
+    assert seen["pos"], "TX_LEVEL never positive after the first word (payload was pre-copied)"
+    assert seen["drained"], "FIFO did not drain to zero while tx_active was still high"
+    expect("INT_RAW has no TX_ERROR", await env.rd(INT_RAW) & TX_ERR, 0)
+
+
+async def wait_outcome(env, limit=300):
+    """Poll until TX_DONE or TX_ERROR is raised; return the INT_RAW bits."""
+    for _ in range(limit):
+        raw = await env.rd(INT_RAW)
+        if raw & (TX_DONE | TX_ERR):
+            return raw & (TX_DONE | TX_ERR)
+        await ClockCycles(env.dut.clk, 40)
+    raise AssertionError("no TX_DONE / TX_ERROR")
+
+
+async def check_idle_after_tx(env, name):
+    await env.wait_state(0, 200, 5)
+    expect(f"{name}: TX_LEVEL", await env.rd(TX_LEVEL), 0)
+    assert not int(env.dut.tx_active.value), f"{name}: tx_active still high"
+    assert not (int(env.dut.fe_rx_en.value) or int(env.dut.fe_tx_en.value)), f"{name}: front end not released"
+
+
+async def aligned_tx(env):
+    """CMD.TX on a fixed phase of the modulator's sample clock, so the one-byte
+    boundary trials below are repeatable."""
+    while int(env.dut.u_txp.tk.value) != 0:
+        await FallingEdge(env.dut.clk)
+    await env.wr(CMD, CMD_TX)
+    return env.cycle
+
+
+@cocotb.test()
+async def top_oqpsk_tx_underflow(dut):
+    """A host FIFO flush that removes an octet the frame still needs aborts the
+    frame (spec/host-interface.md section 2): emission stops, TX_ERROR is set,
+    TX_DONE is not, the controller returns to idle, and a fresh frame is bit-exact.
+    A flush landing on the edge that samples the last octet still completes."""
+    env = Env(dut)
+    await env.start()
+    await configure(env, 1, 11)
+
+    # 1. flush mid-payload, after the first octet was popped
+    payload = bytes(range(1, 7))
+    full = oqpsk_tx.tx_dev_words(oqpsk_tx.with_fcs(payload))
+    await env.load_tx(payload)
+    env.words.clear()
+    await env.wr(CMD, CMD_TX)
+    for _ in range(20000):
+        await FallingEdge(dut.clk)
+        if int(dut.u_txp.pop_cnt.value) >= 1 and int(dut.tx_level.value) > 0:
+            break
+    else:
+        raise AssertionError("first payload octet never popped")
+    await env.wr(CMD, CMD_TX_FLUSH)
+    expect("mid-payload flush: outcome", await wait_outcome(env), TX_ERR)
+    n = len(env.words)
+    assert 0 < n < len(full), f"emission length {n} of {len(full)}"
+    await ClockCycles(dut.clk, 2000)
+    assert len(env.words) == n, "words still emitted after the abort"
+    await check_idle_after_tx(env, "after flush abort")
+    await env.wr(INT_RAW, TX_DONE | TX_ERR)
+
+    # 2. one-octet frame: flush on and just before the edge that samples the octet
+    one = bytes([0x81])         # FC bit 5 clear: no ACK-wait window follows
+    one_words = oqpsk_tx.tx_dev_words(oqpsk_tx.with_fcs(one))
+    await env.load_tx(one)
+    c0 = await aligned_tx(env)
+    for _ in range(20000):
+        await FallingEdge(dut.clk)
+        if int(dut.u_txp.psdu_idx.value) == 1 and int(dut.u_txp.oq_active.value):
+            break
+    else:
+        raise AssertionError("octet never sampled")
+    ts = env.cycle - c0
+    expect("one-octet probe: outcome", await wait_outcome(env), TX_DONE)
+    await check_idle_after_tx(env, "probe")
+    await env.wr(INT_RAW, TX_DONE | TX_ERR)
+
+    seen = set()
+    for delay in range(ts - 8, ts + 2):
+        rec = {}
+
+        async def watch_flush():
+            while True:
+                await FallingEdge(dut.clk)
+                if int(dut.u_host.cmd_tx_flush.value):
+                    rec["before"] = int(dut.u_txp.psdu_idx.value)
+                    await FallingEdge(dut.clk)
+                    rec["after"] = int(dut.u_txp.psdu_idx.value)
+                    return
+
+        env.words.clear()
+        await env.load_tx(one)
+        c0 = await aligned_tx(env)
+        task = cocotb.start_soon(watch_flush())
+        while env.cycle < c0 + delay:
+            await FallingEdge(dut.clk)
+        await env.wr(CMD, CMD_TX_FLUSH)
+        outcome = await wait_outcome(env)
+        task.cancel()
+        await check_idle_after_tx(env, f"delay {delay}")
+        await env.wr(INT_RAW, TX_DONE | TX_ERR)
+        if "before" not in rec:
+            continue
+        if rec["before"] == 0 and rec["after"] == 0:
+            kind = "early"                 # flush before the final octet is sampled
+            expect(f"delay {delay}: early flush outcome", outcome, TX_ERR)
+        else:
+            kind = "boundary" if rec["before"] == 0 else "late"
+            expect(f"delay {delay}: {kind} flush outcome", outcome, TX_DONE)
+            expect(f"delay {delay}: {kind} flush words", env.words, one_words)
+        seen.add(kind)
+    assert {"early", "boundary"} <= seen, f"boundary sweep did not cover both cases: {seen}"
+
+    # 3. fresh frame after the aborts
     await tx_case(env, GOLDEN_OQ_PAYLOAD, oqpsk_tx.tx_dev_words(oqpsk_tx.with_fcs(GOLDEN_OQ_PAYLOAD)))
 
 
