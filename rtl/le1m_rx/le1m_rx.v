@@ -11,10 +11,8 @@
 //   rx_i/rx_q -> FIR -> products -> CORDIC angle -> 8-sample sum -> sync search
 //                                                                 -> packet engine
 //
-// Everything after the CORDIC is `le1m_rx_be` (rtl/le1m_rx/le1m_rx_be.v): the
-// same backend baseband_top instantiates beside the one discriminator and
-// CORDIC it shares with the 802.15.4 receiver, so this standalone wrapper and
-// the integrated top wire the stages identically.
+// The standalone wrapper owns its integrator and integrated-sample history.
+// baseband_top shares these stages across PHYs and drives the same backend.
 //
 // Trace taps (`ev_*`) carry the 0007 records the model emits (bit, sync,
 // tbound, cfo, crc, rssi) with the model's sample index. They are a
@@ -95,11 +93,18 @@ module le1m_rx (
         .clk(clk), .rst_n(rst_n), .in_valid(dsc_v), .in_x(dsc_re), .in_y(dsc_im), .in_side(dsc_mag),
         .out_valid(cor_v), .out_angle(cor_angle), .out_side(cor_mag));
 
-    // the post-CORDIC stages (8-sample sum, sync search, packet engine) are
-    // le1m_rx_be, which baseband_top also instantiates beside the shared
-    // discriminator and CORDIC
+    wire               int_v;
+    wire signed [18:0] int_s;
+    wire        [8:0]  int_mag;
+    wire [313*19-1:0] hv;
+    rx_moving_sum #(.N(8), .SIDE_W(9)) u_integ (
+        .clk(clk), .rst_n(rst_n), .use_alt(1'b0), .in_valid(cor_v), .in_f(cor_angle), .in_side(cor_mag),
+        .out_valid(int_v), .out_sum(int_s), .out_side(int_mag));
+    rx_sample_hist #(.DEPTH(313), .W(19)) u_hist (
+        .clk(clk), .in_valid(int_v), .in_sample(int_s), .hist(hv));
+
     le1m_rx_be #(.HIST_W(HIST_W)) u_be (
-        .clk(clk), .rst_n(rst_n), .in_valid(cor_v), .in_angle(cor_angle), .in_mag(cor_mag),
+        .clk(clk), .rst_n(rst_n), .in_valid(int_v), .hv(hv), .in_mag(int_mag),
         .access_address(access_address), .crc_init(crc_init), .dewhiten_en(dewhiten_en), .chan(chan),
         .rx_flush(rx_flush),
         .pkt_done(pkt_done), .pkt_crc_ok(pkt_crc_ok), .lag_overrun(lag_overrun),

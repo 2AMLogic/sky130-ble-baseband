@@ -32,6 +32,7 @@ rtl/le1m_rx/le1m_rx_fir.v
 rtl/le1m_rx/le1m_rx_disc.v
 rtl/le1m_rx/le1m_rx_cordic.v
 rtl/le1m_rx/rx_moving_sum.v
+rtl/le1m_rx/rx_sample_hist.v
 rtl/le1m_rx/le1m_rx_sync.v
 rtl/le1m_rx/le1m_rx_pkt.v
 rtl/le1m_rx/le1m_rx_be.v
@@ -40,12 +41,8 @@ rtl/le1m_rx/le1m_rx.v
 rtl/oqpsk/oqpsk_tx.v
 # block: oqpsk_rx
 rtl/oqpsk/oqpsk_rx_fir.v
-# oqpsk_rx shares three LE 1M RX stages: the discriminator and CORDIC reused
-# unchanged (the model shares le1m_rx.discriminate), the moving sum at N=4
-# where the LE 1M chain uses N=8 (the model's le1m_rx.integrate is the same
-# sliding sum at either window length), so they are in its list but
-# not re-declared. The post-CORDIC stages are its own oqpsk_rx_be.
-# reuse: rtl/le1m_rx/le1m_rx_disc.v rtl/le1m_rx/le1m_rx_cordic.v rtl/le1m_rx/rx_moving_sum.v
+# Both PHYs use the discriminator, CORDIC, integrator and sample history.
+# reuse: rtl/le1m_rx/le1m_rx_disc.v rtl/le1m_rx/le1m_rx_cordic.v rtl/le1m_rx/rx_moving_sum.v rtl/le1m_rx/rx_sample_hist.v
 rtl/oqpsk/oqpsk_rx_corr.v
 rtl/oqpsk/oqpsk_rx_sync.v
 rtl/oqpsk/oqpsk_rx_pkt.v

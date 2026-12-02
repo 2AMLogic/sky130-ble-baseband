@@ -12,6 +12,8 @@ ROOT = Path(__file__).resolve().parents[2]
 CHECKER = ROOT / "verification" / "fv" / "check_reports.py"
 COMMITTED = ROOT / "manifests" / "reports" / "fv"
 
+TOP_TEST_COUNT = json.loads((COMMITTED / "top.json").read_text())["test_count"]
+
 sys.path.insert(0, str(CHECKER.parent))
 import check_reports  # noqa: E402
 import suite  # noqa: E402
@@ -176,7 +178,7 @@ def test_replay_negative_rejects_generic_expected_message(report_dir, capsys,
 
 def _top_report_with_one_failure(error_message=None):
     """Committed top.negative.json with only the first test still failing and
-    the other six marked passed with consistent counts."""
+    the other tests marked passed with consistent counts."""
     report = json.loads((COMMITTED / "top.negative.json").read_text())
     first, *rest = report["tests"]
     if error_message is not None:
@@ -190,8 +192,8 @@ def _top_report_with_one_failure(error_message=None):
     return json.dumps(report)
 
 
-def test_top_negative_requires_all_seven_matching_failures(report_dir, capsys):
-    """Keeping only one of the seven expected failures in top.negative.json
+def test_top_negative_requires_all_matching_failures(report_dir, capsys):
+    """Keeping only one of the expected failures in top.negative.json
     must be rejected even when counts agree (issue #272)."""
     r = run_checker(capsys, report_dir,
                     {"top.negative.json": _top_report_with_one_failure()})
@@ -199,13 +201,12 @@ def test_top_negative_requires_all_seven_matching_failures(report_dir, capsys):
     assert r.returncode == 1
     assert "Traceback" not in r.stderr
     assert (f"ERROR: {report_dir / 'top.negative.json'}: "
-            f"failed for the wrong reason; 1 of 8") in r.stderr
+            f"failed for the wrong reason; 1 of {TOP_TEST_COUNT}") in r.stderr
 
 
 def test_top_negative_counts_distinct_failed_test_records(report_dir, capsys):
-    """Repeating `expected=` seven times inside one failed test's error_message
-    still counts as one matching failed test record, not seven."""
-    repeated = " ".join(f"expected={i}" for i in range(8))
+    """Repeated occurrences of `expected=` in one message count as one failure."""
+    repeated = " ".join(f"expected={i}" for i in range(TOP_TEST_COUNT))
     r = run_checker(
         capsys, report_dir,
         {"top.negative.json": _top_report_with_one_failure(repeated)},
@@ -214,7 +215,7 @@ def test_top_negative_counts_distinct_failed_test_records(report_dir, capsys):
     assert r.returncode == 1
     assert "Traceback" not in r.stderr
     assert (f"ERROR: {report_dir / 'top.negative.json'}: "
-            f"failed for the wrong reason; 1 of 8") in r.stderr
+            f"failed for the wrong reason; 1 of {TOP_TEST_COUNT}") in r.stderr
 
 
 def test_top_negative_counts_duplicate_test_name_once(report_dir, capsys):
@@ -225,7 +226,7 @@ def test_top_negative_counts_duplicate_test_name_once(report_dir, capsys):
 
     assert r.returncode == 1
     assert (f"ERROR: {report_dir / name}: "
-            f"failed for the wrong reason; 1 of 8") in r.stderr
+            f"failed for the wrong reason; 1 of {TOP_TEST_COUNT}") in r.stderr
 
 
 def test_le1m_tx_negative_requires_txdev_field_mismatch(report_dir, capsys):

@@ -151,14 +151,9 @@ module baseband_top #(
     wire [31:0] le_ev_i, oq_ev_i;       // sample indices: trace only
     wire [23:0] le_ev_val, oq_ev_val;
 
-    // One receiver front end, not two. The standalone le1m_rx and oqpsk_rx each
-    // instantiate le1m_rx_disc and le1m_rx_cordic, but the PHYs are exclusive
-    // (fe_phy only changes in S_IDLE, where rx_run is low), so here the FIR of
-    // the selected PHY feeds one shared discriminator + CORDIC, reset with the
-    // capture. During an LE capture rx_rst equals le_rst and the 15.4 FIR and
-    // backend sit in reset; during a 15.4 capture rx_rst equals oq_rst and the LE
-    // ones do. Every stage therefore sees the inputs and reset edges the
-    // standalone wrapper gives it, cycle for cycle.
+    // fe_phy changes in S_IDLE with rx_run low. Each capture starts with the
+    // selected FIR, backend and shared integrator reset. The backend counters
+    // qualify history taps once their samples belong to this capture.
     wire              le_fir_v, oq_fir_v;
     wire signed [8:0] le_fir_i, le_fir_q, oq_fir_i, oq_fir_q;
     wire        [8:0] le_fir_mag, oq_fir_mag;
@@ -188,8 +183,27 @@ module baseband_top #(
         .clk(clk), .rst_n(rx_rst), .in_valid(dsc_v), .in_x(dsc_re), .in_y(dsc_im), .in_side(dsc_mag),
         .out_valid(cor_v), .out_angle(cor_angle), .out_side(cor_mag));
 
+    localparam LE_DEPTH = 313, OQ_DEPTH = 124;
+    wire               int_v;
+    wire signed [18:0] int_s;
+    wire        [8:0]  int_mag;
+    wire [LE_DEPTH*19-1:0] rx_hist;
+    wire [OQ_DEPTH*18-1:0] oq_hist;
+    rx_moving_sum #(.N(8), .N_ALT(4), .SIDE_W(9)) u_rx_integ (
+        .clk(clk), .rst_n(rx_rst), .use_alt(phy), .in_valid(cor_v), .in_f(cor_angle), .in_side(cor_mag),
+        .out_valid(int_v), .out_sum(int_s), .out_side(int_mag));
+    rx_sample_hist #(.DEPTH(LE_DEPTH), .W(19)) u_rx_hist (
+        .clk(clk), .in_valid(int_v), .in_sample(int_s), .hist(rx_hist));
+
+    // Four signed 16-bit angles fit in 18 bits. Drop the sign extension
+    // from each word, including the departing tap at g[n-124].
+    genvar d;
+    for (d = 0; d < OQ_DEPTH; d = d + 1) begin : oq_history_words
+        assign oq_hist[d*18 +: 18] = rx_hist[d*19 +: 18];
+    end
+
     le1m_rx_be u_le_be (
-        .clk(clk), .rst_n(le_rst), .in_valid(cor_v & ~phy), .in_angle(cor_angle), .in_mag(cor_mag),
+        .clk(clk), .rst_n(le_rst), .in_valid(int_v & ~phy), .hv(rx_hist), .in_mag(int_mag),
         .access_address(cfg_access_addr), .crc_init(cfg_crc_init), .dewhiten_en(1'b1),
         .chan(cfg_whiten_ch), .rx_flush(rx_flush),
         .pkt_done(le_done), .pkt_crc_ok(le_crc_ok), .lag_overrun(le_lag),
@@ -197,7 +211,7 @@ module baseband_top #(
         .ev_valid(le_ev_v), .ev_kind(le_ev_k), .ev_index(le_ev_i), .ev_value(le_ev_val));
 
     oqpsk_rx_be u_oq_be (
-        .clk(clk), .rst_n(oq_rst), .in_valid(cor_v & phy), .in_angle(cor_angle), .in_mag(cor_mag),
+        .clk(clk), .rst_n(oq_rst), .in_valid(int_v & phy), .in_g(int_s[17:0]), .ghp(oq_hist), .in_mag(int_mag),
         .rx_flush(rx_flush),
         .pkt_done(oq_done), .pkt_synced(oq_synced), .pkt_crc_ok(oq_crc_ok),
         .agc_hold(oq_agc_hold), .rssi_valid(oq_rssi_v), .rssi_lin(oq_rssi_lin),

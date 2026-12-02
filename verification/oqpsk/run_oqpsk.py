@@ -11,10 +11,8 @@ OQPSK_NEGATIVE=1 perturbs one expected record so the replay must fail (the
 Makefile `test-oqpsk-negative` target inverts the exit status). Exits
 non-zero if any cocotb test fails.
 
-The RX top shares rtl/le1m_rx/le1m_rx_disc.v, le1m_rx_cordic.v and
-rx_moving_sum.v (the first two instantiated unchanged, the moving sum at N=4),
-so rtl/baseband.f's `# block: oqpsk_rx` section reuses those three entries of
-the le1m_rx block.
+The RX block reuses the LE discriminator, CORDIC, integrator and sample
+history. The direct correlator bench uses the same source list.
 """
 
 import os
@@ -29,11 +27,10 @@ import cases  # noqa: E402
 from cocotb_run import run_cocotb, verdict  # noqa: E402
 from rtl_sources import block_sources  # noqa: E402
 
-CORR = [p for p in block_sources("oqpsk_rx") if p.stem == "oqpsk_rx_corr"]
 TOPS = {
     "tx": ("oqpsk_tx", "test_oqpsk_tx", "tx", block_sources("oqpsk_tx")),
     "rx": ("oqpsk_rx", "test_oqpsk_rx", "rx", block_sources("oqpsk_rx")),
-    "corr": ("oqpsk_rx_corr", "test_oqpsk_corr", None, CORR),
+    "corr": ("oqpsk_rx_corr", "test_oqpsk_corr", None, block_sources("oqpsk_rx")),
 }
 
 

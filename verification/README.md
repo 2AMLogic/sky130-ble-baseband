@@ -41,15 +41,16 @@ Individual steps: `make test`, `make test-negative`, `make test-le1m-rx`,
 - `test-top` drives `baseband_top` (every sub-block, `rtl/baseband.f`) through its
   pins only: APB for registers and FIFOs, `rx_i`/`rx_q`/`rx_valid` for samples,
   `tx_dev`/`tx_valid` for the modulator words, and a front-end model for
-  `fe_ready`. Eight tests: LE 1M TX and RX, 15.4 TX and RX, the 15.4 automatic ACK,
-  the LE timed response and the 15.4 TX FIFO flush (underflow abort, the
-  last-octet boundary and recovery). Every stimulus and expected value comes from the
-  models (`sim/model/le1m_tx.py`, `oqpsk_tx.py`, the CM-A channel model, the
-  15.4 loopback), none is hand-written. It prints `MEASURED` lines with the
+  `fe_ready`. The tests cover LE 1M and 15.4 TX/RX, automatic ACK, timed LE
+  response, 15.4 address-filter rejection and TX FIFO flush (underflow abort,
+  last-octet boundary and recovery). The PHY-switch test receives three packets
+  (LE → 15.4 → LE) across idle transitions with global reset deasserted.
+  Stimulus and expected values come from the models (`sim/model/le1m_tx.py`,
+  `oqpsk_tx.py`, the CM-A channel model and the 15.4 loopback). It prints `MEASURED` lines with the
   end-of-packet to rx_end / first-TX-word latencies that set `L_DIG_CYCLES`
-  (rtl/top/README.md). It makes no error-rate claim: the stimulus is noiseless
-  and one packet per test. `test-top-negative` perturbs one expected value in
-  each test and fails unless every test is rejected with an `expected=` report.
+  (rtl/top/README.md). The stimulus is noiseless. `test-top-negative`
+  perturbs one expected value in each test and checks that every test
+  rejects it with an `expected=` report.
 - `test-top-latency` (issue #122) measures L_rx, L_tx and L_dig and their spread
   in clk cycles at 32 MHz over a matrix of model-generated packets per PHY
   (LE 1M timed response on PDUs of 2 / 22 / 257 octets, 15.4 automatic ACK on
