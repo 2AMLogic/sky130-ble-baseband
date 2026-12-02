@@ -13,7 +13,7 @@
       "name": "top_le1m_tx",
       "status": "failed",
       "sim_time_ns": 51035.0,
-      "real_time_s": 0.921729564666748,
+      "real_time_s": 0.7633819580078125,
       "error_type": "AssertionError",
       "error_message": "tx_dev word 100: got=29 expected=30"
     },
@@ -21,7 +21,7 @@
       "name": "top_oqpsk_tx",
       "status": "failed",
       "sim_time_ns": 267965.0,
-      "real_time_s": 3.7745280265808105,
+      "real_time_s": 3.489964246749878,
       "error_type": "AssertionError",
       "error_message": "tx_dev word 100: got=64 expected=65"
     },
@@ -29,7 +29,7 @@
       "name": "top_le1m_rx",
       "status": "failed",
       "sim_time_ns": 120075.0,
-      "real_time_s": 2.021028518676758,
+      "real_time_s": 2.0159912109375,
       "error_type": "AssertionError",
       "error_message": "le1m: RX_DATA octets: got='42148b4ae5f1a94106a0956a26afbccdafe562f90a94' expected='43148b4ae5f1a94106a0956a26afbccdafe562f90a94'"
     },
@@ -37,7 +37,7 @@
       "name": "top_oqpsk_rx",
       "status": "failed",
       "sim_time_ns": 281065.0,
-      "real_time_s": 5.9880335330963135,
+      "real_time_s": 5.978987455368042,
       "error_type": "AssertionError",
       "error_message": "oqpsk: RX_DATA octets: got='0102030405060708090a0b0c0d0e0f101112' expected='0002030405060708090a0b0c0d0e0f101112'"
     },
@@ -45,7 +45,7 @@
       "name": "top_oqpsk_auto_ack",
       "status": "failed",
       "sim_time_ns": 402125.0,
-      "real_time_s": 7.1566948890686035,
+      "real_time_s": 6.982396125793457,
       "error_type": "AssertionError",
       "error_message": "ACK tx_dev word 200: got=64 expected=65"
     },
@@ -53,7 +53,7 @@
       "name": "top_oqpsk_filter_reject_dropped",
       "status": "failed",
       "sim_time_ns": 532845.0,
-      "real_time_s": 11.426356077194214,
+      "real_time_s": 11.21231985092163,
       "error_type": "AssertionError",
       "error_message": "accept: RX_DATA octets: got='618822341242000100666f72206d65' expected='608822341242000100666f72206d65'"
     },
@@ -61,7 +61,7 @@
       "name": "top_le1m_response",
       "status": "failed",
       "sim_time_ns": 168705.0,
-      "real_time_s": 2.7083780765533447,
+      "real_time_s": 2.622291088104248,
       "error_type": "AssertionError",
       "error_message": "response tx_dev word 100: got=29 expected=30"
     }
@@ -76,12 +76,12 @@
     "results_xml": {
       "path": "flow/build/fv/top.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:4daede1e018931ff17d92be153f0f4c00eda91e93820f73872fbca2b4c2ff5e9"
+      "sha256": "sha256:39890eae9928bdeb2dc860cf2efe29f56c10014a40f4df8f155dd85db082a0ba"
     },
     "test_log": {
       "path": "flow/build/fv/top.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:31659fea986cf73f6d7475c900edaf0fa30b92955e47249f1e1172f61ac5d669"
+      "sha256": "sha256:ade190c0e009578572f2591799a4e9bb5b035649677cb07736a0550bb3ca49ad"
     },
     "build_log": {
       "path": "flow/build/fv/top.negative/build_icarus.log",
