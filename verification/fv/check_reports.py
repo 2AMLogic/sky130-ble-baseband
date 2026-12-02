@@ -8,8 +8,9 @@ Checks every report the suite declares, against the bench table in suite.py:
   with the per-test records, no test failed, none skipped, and the DUT /
   testbench echoes match the request;
 - every negative control: report exists, `status` is `"fail"`, at least one
-  test failed, and some failure's `error_message` matches the right-reason
-  pattern -- the same rule `make test-*-negative` greps the bench log for;
+  test failed, and at least `min_matches` distinct failed tests carry an
+  `error_message` matching the right-reason pattern -- the same pattern and
+  minimum count `make *-negative` reads from `suite.py` and greps the log for;
 - no string anywhere in a report is or embeds an absolute host path
   (2AMLogic/klayout-tools#6005 tracks the remaining open klt fields; #5784
   is closed): committed evidence must not name the machine that produced it;
@@ -102,12 +103,20 @@ def main(argv):
         failures = ([t.get("error_message") for t in tests
                      if isinstance(t, dict) and t.get("status") == "failed"]
                     if isinstance(tests, list) else [])
+        matches = sum(1 for m in failures
+                      if isinstance(m, str) and re.search(neg["reason"], m))
+        min_matches = neg["min_matches"]
         if not failures:
             problems.append(f"{path}: no failed test recorded")
-        elif not any(isinstance(m, str) and re.search(neg["reason"], m)
-                     for m in failures):
-            problems.append(f"{path}: failed for the wrong reason; no "
-                            f"error_message matches {neg['reason']!r}")
+        elif matches < min_matches:
+            if min_matches == 1:
+                problems.append(f"{path}: failed for the wrong reason; no "
+                                f"error_message matches {neg['reason']!r}")
+            else:
+                problems.append(
+                    f"{path}: failed for the wrong reason; {matches} of "
+                    f"{min_matches} required failed tests match "
+                    f"{neg['reason']!r}")
     expected = ({f"{b['name']}.json" for b in suite.POSITIVE}
                 | {f"{n['name']}.json" for n in suite.NEGATIVE})
     if reports.is_dir():

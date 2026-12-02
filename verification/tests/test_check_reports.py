@@ -14,6 +14,7 @@ COMMITTED = ROOT / "manifests" / "reports" / "fv"
 
 sys.path.insert(0, str(CHECKER.parent))
 import check_reports  # noqa: E402
+import suite  # noqa: E402
 
 # The message prefix of the shared envelope-shape validator
 # (envelope_check.fv_shape_problems), which the signoff gate applies too.
@@ -150,3 +151,102 @@ def test_committed_reports_still_pass():
 
     assert result.returncode == 0, result.stderr
     assert result.stderr == ""
+
+
+@pytest.mark.parametrize("name", [
+    "le1m_tx.negative.json",
+    "le1m_rx.negative.json",
+    "oqpsk_tx.negative.json",
+    "oqpsk_rx.negative.json",
+])
+def test_replay_negative_rejects_generic_expected_message(report_dir, capsys,
+                                                          name):
+    """A replay negative control must fail with its declared mismatch pattern,
+    not an unrelated failure that happens to contain `expected=` (issue #272)."""
+    report = json.loads((COMMITTED / name).read_text())
+    for test in report["tests"]:
+        if test.get("status") == "failed":
+            test["error_message"] = "setup timeout: expected=ready"
+    r = run_checker(capsys, report_dir, {name: json.dumps(report)})
+
+    assert r.returncode == 1
+    assert "Traceback" not in r.stderr
+    assert f"ERROR: {report_dir / name}: {WRONG_REASON_PREFIX}" in r.stderr
+
+
+def _top_report_with_one_failure(error_message=None):
+    """Committed top.negative.json with only the first test still failing and
+    the other six marked passed with consistent counts."""
+    report = json.loads((COMMITTED / "top.negative.json").read_text())
+    first, *rest = report["tests"]
+    if error_message is not None:
+        first["error_message"] = error_message
+    for test in rest:
+        test["status"] = "passed"
+        test.pop("error_type", None)
+        test.pop("error_message", None)
+    report["passed_count"] = len(rest)
+    report["failed_count"] = 1
+    return json.dumps(report)
+
+
+def test_top_negative_requires_all_seven_matching_failures(report_dir, capsys):
+    """Keeping only one of the seven expected failures in top.negative.json
+    must be rejected even when counts agree (issue #272)."""
+    r = run_checker(capsys, report_dir,
+                    {"top.negative.json": _top_report_with_one_failure()})
+
+    assert r.returncode == 1
+    assert "Traceback" not in r.stderr
+    assert (f"ERROR: {report_dir / 'top.negative.json'}: "
+            f"failed for the wrong reason; 1 of 7") in r.stderr
+
+
+def test_top_negative_counts_distinct_failed_test_records(report_dir, capsys):
+    """Repeating `expected=` seven times inside one failed test's error_message
+    still counts as one matching failed test record, not seven."""
+    repeated = " ".join(f"expected={i}" for i in range(7))
+    r = run_checker(
+        capsys, report_dir,
+        {"top.negative.json": _top_report_with_one_failure(repeated)},
+    )
+
+    assert r.returncode == 1
+    assert "Traceback" not in r.stderr
+    assert (f"ERROR: {report_dir / 'top.negative.json'}: "
+            f"failed for the wrong reason; 1 of 7") in r.stderr
+
+
+def test_le1m_tx_negative_requires_txdev_field_mismatch(report_dir, capsys):
+    """LE 1M TX requires a mismatch in the `txdev` field, not just any
+    `first mismatch ... expected=` report."""
+    name = "le1m_tx.negative.json"
+    report = json.loads((COMMITTED / name).read_text())
+    for test in report["tests"]:
+        if test.get("status") == "failed":
+            test["error_message"] = (
+                "first mismatch at record group 1 (sample 0, field bit): "
+                "rtl=['0'] expected=['1']"
+            )
+    r = run_checker(capsys, report_dir, {name: json.dumps(report)})
+
+    assert r.returncode == 1
+    assert "Traceback" not in r.stderr
+    assert f"ERROR: {report_dir / name}: {WRONG_REASON_PREFIX}" in r.stderr
+
+
+def test_suite_negative_criteria_cli(capsys):
+    """The CLI Make invokes returns `<min_matches> <reason>` for every
+    declared negative-control group and exits 2 on unknown groups."""
+    for group, (_, reason, min_matches) in suite.NEGATIVE_CRITERIA.items():
+        rc = suite.main(["--negative-criteria", group])
+        out, err = capsys.readouterr()
+        assert rc == 0
+        assert err == ""
+        assert out == f"{min_matches} {reason}\n"
+
+    rc = suite.main(["--negative-criteria", "no_such_control"])
+    out, err = capsys.readouterr()
+    assert rc == 2
+    assert out == ""
+    assert "unknown negative control" in err
