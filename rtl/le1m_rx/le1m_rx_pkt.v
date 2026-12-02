@@ -58,17 +58,18 @@ module le1m_rx_pkt #(
     localparam [31:0] TIMING_SPAN = 32'd2;
     localparam signed [31:0] TIMING_THRESHOLD = 32'sd48;
     localparam [31:0] HOFF_MAX = HIST_W - 5;    // largest offset with offset+4 in the window
+    localparam        HOFF_W  = $clog2(HIST_W);  // holds every clamped offset 0 .. HOFF_MAX
 
     reg [4:0] state;
 
     // acquisition result
     reg signed [31:0] corr_r, sumv_r;
     reg        [19:0] w_r;
-    reg signed [47:0] a_r;
-    reg signed [31:0] amp;
+    reg signed [26:0] a_r;                      // |a_r| <= 53,706,752 < 2^26
+    reg signed [26:0] amp;                      // in [1, 53,706,752]
     reg        [4:0]  inv_a;
     reg        [2:0]  dcnt;
-    reg        [31:0] rem;
+    reg        [16:0] rem;                      // loaded with 65536, only decremented
 
     // packet state
     reg [31:0]        t;
@@ -122,16 +123,15 @@ module le1m_rx_pkt #(
     wire signed [31:0] spd     = spx - d;
     wire signed [31:0] smd     = smx - d;
     wire signed [31:0] e_err   = ((spd < 0) ? -spd : spd) - ((smd < 0) ? -smd : smd);
-    /* verilator lint_off UNUSEDSIGNAL */
-    wire signed [47:0] prod    = e_err * $signed({27'd0, inv_a});   // only prod[43:12] is used
-    /* verilator lint_on UNUSEDSIGNAL */
-    wire signed [31:0] tacc_p  = tacc + prod[43:12];
+    wire signed [36:0] prod    = e_err * $signed({1'b0, inv_a});    // |e_err * inv_a| < 2^36; only prod[36:12] is used
+    wire signed [31:0] tacc_p  = tacc + {{7{prod[36]}}, prod[36:12]};
     wire               up_step = (tacc_p >= TIMING_THRESHOLD);
     wire               dn_step = (tacc_p <= -TIMING_THRESHOLD);
     wire signed [31:0] tacc_n  = up_step ? tacc_p - TIMING_THRESHOLD
                                : dn_step ? tacc_p + TIMING_THRESHOLD : tacc_p;
     wire [31:0]        t_new   = up_step ? tn + 32'd1 : dn_step ? tn - 32'd1 : tn;
-    wire signed [31:0] d_new   = d + ((v - (b0 ? amp : -amp)) >>> 6);
+    wire signed [31:0] amp_x   = {{5{amp[26]}}, amp};
+    wire signed [31:0] d_new   = d + ((v - (b0 ? amp_x : -amp_x)) >>> 6);
     wire [11:0]        sym_n   = sym + 12'd1;
     wire [11:0]        len_pdu = 12'd16 + {1'b0, b, len_r, 3'b000};   // 16 + 8*length at sym 15
     wire [11:0]        want_n  = (sym == 12'd15) ? len_pdu + 12'd24 : want;
@@ -139,25 +139,38 @@ module le1m_rx_pkt #(
     wire               crc_fb  = crc_r[23] ^ b;
 
     // readiness: s[tn+2] has arrived  <=>  n_cnt - 1 >= tn + 2
-    wire [31:0] tn_w     = t + SPS;
-    wire        rdy      = (n_cnt >= tn_w + TIMING_SPAN + 32'd1);
-    wire [31:0] off_raw  = n_cnt - tn_w - TIMING_SPAN - 32'd1;
+    wire        rdy      = (n_cnt >= tn + TIMING_SPAN + 32'd1);
+    wire [31:0] off_raw  = n_cnt - tn - TIMING_SPAN - 32'd1;
     wire        off_over = (off_raw > HOFF_MAX);
-    wire [31:0] off      = off_over ? HOFF_MAX : off_raw;
+    wire [HOFF_W-1:0] off = off_over ? HOFF_MAX[HOFF_W-1:0] : off_raw[HOFF_W-1:0];
 
-    function signed [18:0] hist_at(input [31:0] idx);
-        begin
-            hist_at = hist[idx*19 +: 19];
+    // the three samples of a symbol: constant-offset 19-bit slices of hist,
+    // one of k = 0 .. HOFF_MAX, picked by off
+    reg signed [18:0] sp_c, s0_c, sm_c;
+    integer k;
+    always @* begin
+        sp_c = hist[0*19 +: 19];
+        s0_c = hist[2*19 +: 19];
+        sm_c = hist[4*19 +: 19];
+        for (k = HOFF_MAX; k > 0; k = k - 1) begin
+            if (off == k[HOFF_W-1:0]) begin
+                sp_c = hist[k*19 +: 19];
+                s0_c = hist[(k+2)*19 +: 19];
+                sm_c = hist[(k+4)*19 +: 19];
+            end
         end
-    endfunction
+    end
 
-    // offset estimate at sync: round-half-up on the magnitude, sign restored
-    wire signed [63:0] dk0 = {{32{sumv_r[31]}}, sumv_r} - a_r * psum;
-    wire signed [63:0] dk_pos = (dk0 * 64'sd1639 + 64'sd32768) >>> 16;
-    wire signed [63:0] dk_neg = ((-dk0) * 64'sd1639 + 64'sd32768) >>> 16;
-    /* verilator lint_off UNUSEDSIGNAL */
-    wire signed [63:0] dk_round = (dk0 >= 0) ? dk_pos : -dk_neg;      // fits 32 bits; upper half unused
-    /* verilator lint_on UNUSEDSIGNAL */
+    // amplitude a_r ~ corr / 40; offset estimate at sync: round-half-up on
+    // the magnitude of dk0, sign restored. dk0 is signed throughout (psum is
+    // negative for an access address with fewer than 16 one-bits), |dk0| < 2^33
+    wire signed [42:0] a_mul   = {{11{corr_r[31]}}, corr_r} * 43'sd1639 + 43'sd32768;
+    wire signed [33:0] dk0     = $signed({{2{sumv_r[31]}}, sumv_r}) - a_r * psum;
+    wire        [32:0] abs_dk0 = dk0[33] ? -dk0[32:0] : dk0[32:0];
+    wire        [42:0] dk_prod = {10'd0, abs_dk0} * 43'd1639 + 43'd32768;
+    wire signed [27:0] dk_round = dk0[33] ? -$signed({1'b0, dk_prod[42:16]})
+                                          :  $signed({1'b0, dk_prod[42:16]});
+    wire        _unused   = &{1'b0, a_mul[15:0], dk_prod[15:0], prod[11:0]};
 
     // RSSI: (window sum * 205 + 2^15) >> 16
     /* verilator lint_off UNUSEDSIGNAL */
@@ -187,24 +200,24 @@ module le1m_rx_pkt #(
                     state   <= P_I1;
                 end
                 P_I1: begin
-                    a_r   <= (corr_r * 48'sd1639 + 48'sd32768) >>> 16;      // ~ corr / 40
+                    a_r   <= a_mul[42:16];                                // ~ corr / 40
                     state <= P_I2;
                 end
                 P_I2: begin
-                    amp <= (a_r < 48'sd1) ? 32'sd1 : a_r[31:0];
-                    d   <= dk_round[31:0];
+                    amp <= (a_r < 27'sd1) ? 27'sd1 : a_r;
+                    d   <= {{4{dk_round[27]}}, dk_round};
                     state <= P_I3;
                 end
                 P_I3: begin
                     rssi_lin <= rssi_calc[24:16];
-                    rem      <= 32'd65536;
+                    rem      <= 17'd65536;
                     inv_a    <= 5'd0;
                     dcnt     <= 3'd4;
                     state    <= P_DIV;
                 end
                 P_DIV: begin                                   // inv_a = floor(65536 / amp), 5 bits
-                    if (rem >= (amp[31:0] << dcnt)) begin
-                        rem        <= rem - (amp[31:0] << dcnt);
+                    if (!(|amp[26:17]) && ({4'd0, rem} >= ({4'd0, amp[16:0]} << dcnt))) begin
+                        rem        <= rem - (amp[16:0] << dcnt);
                         inv_a[dcnt] <= 1'b1;
                     end
                     dcnt <= dcnt - 3'd1;
@@ -236,9 +249,9 @@ module le1m_rx_pkt #(
                 P_WAIT: begin
                     if (rdy) begin
                         if (off_over) lag_overrun <= 1'b1;
-                        s0 <= hist_at(off + 32'd2);
-                        sp <= hist_at(off);
-                        sm <= hist_at(off + 32'd4);
+                        s0 <= s0_c;
+                        sp <= sp_c;
+                        sm <= sm_c;
                         state <= P_CALC;
                     end else if (flushed || flush) begin
                         state <= P_TRL_INIT;
