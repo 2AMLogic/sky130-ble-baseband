@@ -5,6 +5,8 @@ triage role. Newest first.
 
 ### 2026-12-02
 
+- **PR #266**: perf(le1m_rx): narrow datapath widths and hist selects in le1m_rx_pkt
+- **Issue #263** (closed): Narrow oversized 64/48/32-bit arithmetic, duplicate dk multiplier, and 32-bit hist_at selects in le1m_rx_pkt
 - **PR #261**: docs(process): add Guide plan-body hand-render incident record and receipt verification harness
 - **Issue #242** (closed): Guide docs-maintenance tick hand-rendered the WORK_PLAN plan-body region instead of calling render_plan_body
 
