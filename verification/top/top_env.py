@@ -56,6 +56,7 @@ CTRL, CMD, STATE = 0x000, 0x004, 0x008
 INT_RAW, INT_ENABLE = 0x040, 0x044
 TIMING_CTRL = 0x080
 ACCESS_ADDR, CRC_INIT, WHITEN_CH = 0x0C0, 0x0C4, 0x0C8
+OWN_ADDR_LO, OWN_ADDR_HI = 0x0CC, 0x0D0
 PAN_ID, SHORT_ADDR = 0x0D4, 0x0D8
 TX_DATA, TX_LENGTH, TX_LEVEL, RX_DATA, RX_LEVEL = 0x100, 0x104, 0x108, 0x10C, 0x110
 DESC_COUNT, DESC_INFO, DESC_POP = 0x114, 0x118, 0x12C
@@ -225,7 +226,7 @@ def check_words(label, got, expected_words, *, negative=False, flip_at=100):
         assert g == e, f"{label} word {i}: got={g} expected={e}"
 
 
-async def configure(env, phy, chan, whiten=0, pan=None, short_addr=None):
+async def configure(env, phy, chan, whiten=0, pan=None, short_addr=None, own_addr=None, own_addr_type=0):
     await env.wr(ACCESS_ADDR, AA)
     await env.wr(CRC_INIT, CRC)
     await env.wr(WHITEN_CH, whiten)
@@ -234,6 +235,9 @@ async def configure(env, phy, chan, whiten=0, pan=None, short_addr=None):
         await env.wr(PAN_ID, pan)
     if short_addr is not None:
         await env.wr(SHORT_ADDR, short_addr)
+    if own_addr is not None:
+        await env.wr(OWN_ADDR_LO, own_addr & 0xFFFFFFFF)
+        await env.wr(OWN_ADDR_HI, ((own_addr >> 32) & 0xFFFF) | ((own_addr_type & 1) << 16))
 
 
 def frame_154(seq, dst_pan, dst, src, payload):
@@ -242,11 +246,13 @@ def frame_154(seq, dst_pan, dst, src, payload):
             + src.to_bytes(2, "little") + payload)
 
 
-def le1m_air_packet(seed, payload_len, header0=0x42, ch=37):
+def le1m_air_packet(seed, payload_len, header0=0x42, ch=37, payload=None):
     """A whitened LE 1M packet through the CM-A channel model: returns the model
-    output and the PDU it carries (the 2 header octets plus the payload)."""
+    output and the PDU it carries (the 2 header octets plus the payload). The
+    payload is `payload_len` random octets, or `payload` when it is given."""
     rng = np.random.Generator(np.random.PCG64(seed))
-    payload = bytes(rng.integers(0, 256, payload_len, dtype=np.uint8).tolist())
+    if payload is None:
+        payload = bytes(rng.integers(0, 256, payload_len, dtype=np.uint8).tolist())
     bits, _ = packet.build_frame_bits(payload, header0=header0)
     bits = bits[:40] + le1m_tx.whiten(bits[40:], ch)     # whitened on air from the PDU on
-    return cm_a.generate_packet(bits, cm_a.CmAParams(), rng), bytes([header0, payload_len]) + payload
+    return cm_a.generate_packet(bits, cm_a.CmAParams(), rng), bytes([header0, len(payload)]) + payload

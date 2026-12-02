@@ -196,7 +196,9 @@ test-top: check-tools
 
 # Each test perturbs one expected value; the run must fail with `expected=`.
 test-top-negative: check-tools
-	@$(call fv_negative_control,$(TOP),TOP_NEGATIVE=1,$(PYTHON) verification/top/run_top.py $(CURDIR)/$(TOP)/sim_neg,$(TOP)/negative.log,top,top,the bench does not detect a broken expectation,top,every perturbed expectation was rejected)
+	@mkdir -p $(TOP)
+	@$(PYTHON) verification/top/run_top.py $(CURDIR)/$(TOP)/sim_neg --check-negative >$(TOP)/negative.log 2>&1 || { tail -20 $(TOP)/negative.log; exit 1; }
+	@tail -1 $(TOP)/negative.log
 
 # Latency bench (issue #122): L_rx / L_tx / L_dig and their spread over the
 # shared stimulus at baseband_top, checked against the timing-and-area
