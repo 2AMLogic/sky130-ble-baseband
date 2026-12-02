@@ -62,7 +62,7 @@ TX_DATA, TX_LENGTH, TX_LEVEL, RX_DATA, RX_LEVEL = 0x100, 0x104, 0x108, 0x10C, 0x
 DESC_COUNT, DESC_INFO, DESC_POP = 0x114, 0x118, 0x12C
 RX_SYNC, RX_OK, RX_BAD, RX_OVF, TX_DONE, TX_ERR = 1, 2, 4, 8, 16, 32
 ACK_SENT, RESP_SENT = 0x40, 0x100
-CMD_TX, CMD_RX, CMD_ABORT = 1, 2, 4
+CMD_TX, CMD_RX, CMD_ABORT, CMD_TX_FLUSH = 1, 2, 4, 8
 AA, CRC = 0x8E89BED6, 0x555555
 
 GOLDEN_LE_PDU = bytes.fromhex("4209010203040506020106")     # sim/model/README.md golden PDU
@@ -255,4 +255,4 @@ def le1m_air_packet(seed, payload_len, header0=0x42, ch=37, payload=None):
         payload = bytes(rng.integers(0, 256, payload_len, dtype=np.uint8).tolist())
     bits, _ = packet.build_frame_bits(payload, header0=header0)
     bits = bits[:40] + le1m_tx.whiten(bits[40:], ch)     # whitened on air from the PDU on
-    return cm_a.generate_packet(bits, cm_a.CmAParams(), rng), bytes([header0, payload_len]) + payload
+    return cm_a.generate_packet(bits, cm_a.CmAParams(), rng), bytes([header0, len(payload)]) + payload

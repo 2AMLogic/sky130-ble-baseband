@@ -3,21 +3,21 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 32/32 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 33/33 attestation checks passed (klt signoff --attest)",
   "source": "manifests/testbench-inventory.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 32,
-    "passed_count": 32,
+    "check_count": 33,
+    "passed_count": 33,
     "checks": [
       {
         "check": "present",
         "role": "testbench",
         "path": "verification/cocotb_run.py",
         "passed": true,
-        "content_hash": "sha256:579367aa17c295170ed891ba664625016cd732be12236fa19ce6d8fd726fad15"
+        "content_hash": "sha256:097db0809f601e7dfe18913156086d55723282fc0ac92ba3a23951543d952489"
       },
       {
         "check": "present",
@@ -143,7 +143,14 @@
         "role": "testbench",
         "path": "verification/oqpsk/run_oqpsk.py",
         "passed": true,
-        "content_hash": "sha256:c091692b73585d35315309c4658aec42951ea17f0724e9f029980d7e42b9b035"
+        "content_hash": "sha256:86ea47e62e05361ea6ebe71f9b220210609d3b2f389359cea716210271965b4d"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/oqpsk/test_oqpsk_corr.py",
+        "passed": true,
+        "content_hash": "sha256:c2928b156d098f211c7a99f30dcef34337d0e57bfad31c52aec3ffd20a600703"
       },
       {
         "check": "present",
@@ -185,7 +192,7 @@
         "role": "testbench",
         "path": "verification/top/run_top.py",
         "passed": true,
-        "content_hash": "sha256:0c2590c52be2968d3ac393c0941b143f86acf267665e4508c45c3da4f60f422d"
+        "content_hash": "sha256:0a5118f0d5423788ea49ea9901bdaa53ba82705e5513952aa11c1f793ab3a76c"
       },
       {
         "check": "present",
@@ -199,14 +206,14 @@
         "role": "testbench",
         "path": "verification/top/test_top.py",
         "passed": true,
-        "content_hash": "sha256:7d01e023aa6a09e956f30bd4641ead521c13b89cc3ed31791a92b2778a04344b"
+        "content_hash": "sha256:0ce91f4c145a3a96ecb28604eee8494d3c7f1004288af7e0e0a63e649f0f00fb"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "verification/top/top_env.py",
         "passed": true,
-        "content_hash": "sha256:e80e0890b97fc3a20bb0bffe1a5c5f41703ce2e4d0e0b2b1da3ecbf887498996"
+        "content_hash": "sha256:fb0e39a5f92e371231895aa378935f645ee8baf8affe46e32eccfd70d126f860"
       },
       {
         "check": "present",
@@ -272,7 +279,7 @@
         "path": "manifests/testbench-inventory.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:9d3798935b7ca5e6542f8e2006fc94a263bfec2aa5c5baee32524611edaa5b51"
+      "content_hash": "sha256:9b73e4585844a171a655286daf78197a5d5101810d1a57d7a3e871893931caad"
     }
   }
 }

@@ -41,11 +41,12 @@ Individual steps: `make test`, `make test-negative`, `make test-le1m-rx`,
 - `test-top` drives `baseband_top` (every sub-block, `rtl/baseband.f`) through its
   pins only: APB for registers and FIFOs, `rx_i`/`rx_q`/`rx_valid` for samples,
   `tx_dev`/`tx_valid` for the modulator words, and a front-end model for
-  `fe_ready`. Eight tests: LE 1M TX and RX, 15.4 TX and RX, the 15.4 automatic ACK,
-  the address-filter rejects (15.4 PAN / short address, and LE SCAN_REQ /
-  CONNECT_IND accepted only when AdvA equals OWN_ADDR with a matching RxAdd: a
-  rejected frame leaves no octets and no descriptor) and the LE timed response.
-  Every stimulus and expected value comes from the
+  `fe_ready`. Nine tests cover LE 1M TX and RX, 15.4 TX and RX, the 15.4 automatic
+  ACK, the LE timed response, and the 15.4 TX FIFO flush (underflow abort,
+  last-octet boundary and recovery). The two address-filter tests cover 15.4
+  PAN / short address and LE SCAN_REQ / CONNECT_IND. The LE test checks AdvA
+  against OWN_ADDR and RxAdd against the configured address type. A rejected
+  frame leaves no octets and no descriptor. Stimulus and expected values come from the
   models (`sim/model/le1m_tx.py`, `oqpsk_tx.py`, the CM-A channel model, the
   15.4 loopback), none is hand-written. It prints `MEASURED` lines with the
   end-of-packet to rx_end / first-TX-word latencies that set `L_DIG_CYCLES`

@@ -23,7 +23,8 @@ SHAPE = ("not a well-formed klt functional-verification envelope "
 
 WRONG_REASON_PREFIX = "failed for the wrong reason; no error_message matches '"
 
-TOP_MIN = suite.NEGATIVE_CRITERIA["top"][2]
+TOP_TEST_NAMES = {test["name"] for test in
+                  json.loads((COMMITTED / "top.json").read_text())["tests"]}
 
 
 @pytest.fixture(scope="module")
@@ -178,7 +179,7 @@ def test_replay_negative_rejects_generic_expected_message(report_dir, capsys,
 
 def _top_report_with_one_failure(error_message=None):
     """Committed top.negative.json with only the first test still failing and
-    the other six marked passed with consistent counts."""
+    the others marked passed with consistent counts."""
     report = json.loads((COMMITTED / "top.negative.json").read_text())
     first, *rest = report["tests"]
     if error_message is not None:
@@ -201,13 +202,31 @@ def test_top_negative_requires_every_matching_failure(report_dir, capsys):
     assert r.returncode == 1
     assert "Traceback" not in r.stderr
     assert (f"ERROR: {report_dir / 'top.negative.json'}: "
-            f"failed for the wrong reason; 1 of {TOP_MIN}") in r.stderr
+            f"failed for the wrong reason; 1 of {len(TOP_TEST_NAMES)} required") in r.stderr
+
+
+def test_top_negative_rejects_one_missing_failure(report_dir, capsys):
+    name = "top.negative.json"
+    report = json.loads((COMMITTED / name).read_text())
+    tests = {test["name"]: test for test in report["tests"]}
+    assert tests.keys() == TOP_TEST_NAMES
+    test = tests["top_le1m_addr_filter"]
+    test["status"] = "passed"
+    del test["error_message"], test["error_type"]
+    report["passed_count"] += 1
+    report["failed_count"] -= 1
+
+    r = run_checker(capsys, report_dir, {name: json.dumps(report)})
+
+    assert r.returncode == 1
+    assert (f"{len(TOP_TEST_NAMES) - 1} of {len(TOP_TEST_NAMES)} required failed tests"
+            in r.stderr)
 
 
 def test_top_negative_counts_distinct_failed_test_records(report_dir, capsys):
     """Repeating `expected=` once per required failure inside one failed test's
     error_message still counts as one matching failed test record."""
-    repeated = " ".join(f"expected={i}" for i in range(TOP_MIN))
+    repeated = " ".join(f"expected={i}" for i in range(len(TOP_TEST_NAMES)))
     r = run_checker(
         capsys, report_dir,
         {"top.negative.json": _top_report_with_one_failure(repeated)},
@@ -216,7 +235,7 @@ def test_top_negative_counts_distinct_failed_test_records(report_dir, capsys):
     assert r.returncode == 1
     assert "Traceback" not in r.stderr
     assert (f"ERROR: {report_dir / 'top.negative.json'}: "
-            f"failed for the wrong reason; 1 of {TOP_MIN}") in r.stderr
+            f"failed for the wrong reason; 1 of {len(TOP_TEST_NAMES)} required") in r.stderr
 
 
 def test_top_negative_counts_duplicate_test_name_once(report_dir, capsys):
@@ -227,7 +246,7 @@ def test_top_negative_counts_duplicate_test_name_once(report_dir, capsys):
 
     assert r.returncode == 1
     assert (f"ERROR: {report_dir / name}: "
-            f"failed for the wrong reason; 1 of {TOP_MIN}") in r.stderr
+            f"failed for the wrong reason; 1 of {len(TOP_TEST_NAMES)} required") in r.stderr
 
 
 def test_le1m_tx_negative_requires_txdev_field_mismatch(report_dir, capsys):
