@@ -13,7 +13,7 @@
       "name": "replay_matches_model",
       "status": "failed",
       "sim_time_ns": 168520.0,
-      "real_time_s": 1.5190675258636475,
+      "real_time_s": 5.732925891876221,
       "error_type": "AssertionError",
       "error_message": "nominal_noiseless: first mismatch at record group 2 (sample 852, field bit): rtl=['0'] expected=['1'] (rtl 390 records, model 390)"
     },
@@ -21,7 +21,7 @@
       "name": "dewhitening_recovers_the_pdu",
       "status": "passed",
       "sim_time_ns": 352680.0,
-      "real_time_s": 4.152268171310425
+      "real_time_s": 16.699617624282837
     }
   ],
   "coverage": null,
@@ -34,12 +34,12 @@
     "results_xml": {
       "path": "flow/build/fv/le1m_rx.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:c5eede1def7923b58148c6f9f7cd7081776fa58cd5696b508d1bc9ed5e758639"
+      "sha256": "sha256:a87104b1a8a4f4e057fb69e1025949b67ea87088a4937119b657c760f9b7ac61"
     },
     "test_log": {
       "path": "flow/build/fv/le1m_rx.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:175f7265604caa2dde21bcf65175506292987f6dde0c30b9bfc81778db753557"
+      "sha256": "sha256:2274281f325fcc1943b72ca90169ad9dae4448fdd9fc7794f4c2f5d335481469"
     },
     "build_log": {
       "path": "flow/build/fv/le1m_rx.negative/build_icarus.log",
