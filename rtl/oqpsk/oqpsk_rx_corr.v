@@ -129,17 +129,31 @@ module oqpsk_rx_corr #(
         end
     end endgenerate
 
-    generate for (b = 0; b < 8; b = b + 1) begin : correlators
-        wire signed [22:0] acc [0:8];
-        assign acc[0] = 23'sd0;
-        for (g = 0; g < 8; g = g + 1) begin : accumulate
-            // The four-chip rotation makes group b start positive for symbol b.
-            // Accumulating from there leaves seven additions/subtractions.
-            localparam GROUP = (b + g) % 8;
-            wire signed [22:0] t = {{3{term[b][GROUP][19]}}, term[b][GROUP]};
-            assign acc[g+1] = WNEG[b*NTAPS + 4*GROUP] ? acc[g] - t : acc[g] + t;
+    function signed [22:0] sext23(input signed [19:0] v);
+        begin
+            sext23 = {{3{v[19]}}, v};
         end
-        assign vec_c[b*23 +: 23] = acc[8];
+    endfunction
+
+    generate for (b = 0; b < 8; b = b + 1) begin : correlators
+        // The four-chip rotation makes group b start positive for symbol b.
+        // Accumulating from there in distinct stage wires leaves seven
+        // additions/subtractions and keeps the forward order explicit.
+        localparam G0 = (b + 0) % 8, G1 = (b + 1) % 8, G2 = (b + 2) % 8, G3 = (b + 3) % 8;
+        localparam G4 = (b + 4) % 8, G5 = (b + 5) % 8, G6 = (b + 6) % 8, G7 = (b + 7) % 8;
+        wire signed [22:0] t0 = sext23(term[b][G0]), t1 = sext23(term[b][G1]);
+        wire signed [22:0] t2 = sext23(term[b][G2]), t3 = sext23(term[b][G3]);
+        wire signed [22:0] t4 = sext23(term[b][G4]), t5 = sext23(term[b][G5]);
+        wire signed [22:0] t6 = sext23(term[b][G6]), t7 = sext23(term[b][G7]);
+        wire signed [22:0] acc0 = WNEG[b*NTAPS + 4*G0] ? 23'sd0 - t0 : 23'sd0 + t0;
+        wire signed [22:0] acc1 = WNEG[b*NTAPS + 4*G1] ? acc0   - t1 : acc0   + t1;
+        wire signed [22:0] acc2 = WNEG[b*NTAPS + 4*G2] ? acc1   - t2 : acc1   + t2;
+        wire signed [22:0] acc3 = WNEG[b*NTAPS + 4*G3] ? acc2   - t3 : acc2   + t3;
+        wire signed [22:0] acc4 = WNEG[b*NTAPS + 4*G4] ? acc3   - t4 : acc3   + t4;
+        wire signed [22:0] acc5 = WNEG[b*NTAPS + 4*G5] ? acc4   - t5 : acc4   + t5;
+        wire signed [22:0] acc6 = WNEG[b*NTAPS + 4*G6] ? acc5   - t6 : acc5   + t6;
+        wire signed [22:0] acc7 = WNEG[b*NTAPS + 4*G7] ? acc6   - t7 : acc6   + t7;
+        assign vec_c[b*23 +: 23] = acc7;
     end endgenerate
 
     // --- RSSI window ------------------------------------------------------------
