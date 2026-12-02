@@ -3,11 +3,12 @@
 One row per run: what to build (an `rtl/baseband.f` block, through
 `verification/rtl_sources.py`), which cocotb test module to run, the request
 `parameters` / `env` the bench needs, and -- for the negative rows -- the
-right-reason pattern a failing run's `error_message` must carry. The request
-documents (`manifests/requests/fv/`) are generated from this table by
-`make_requests.py`, the committed reports (`manifests/reports/fv/`) are
-validated against it by `check_reports.py`, and `run_suite.sh` regenerates
-them; this file is the one place the suite is declared.
+right-reason pattern and minimum match count shared with the Makefile's
+negative-control targets. The request documents (`manifests/requests/fv/`) are
+generated from this table by `make_requests.py`, the committed reports
+(`manifests/reports/fv/`) are validated against it by `check_reports.py`, and
+`run_suite.sh` regenerates them; this file is the one place the suite is
+declared.
 
 Run under the repo venv (`$(PYTHON)`): importing `run_mac` and `run_host`
 pulls in `cocotb_run`, so the cycle-budget and host-configuration tables
@@ -108,27 +109,30 @@ _BY_NAME = {b["name"]: b for b in POSITIVE}
 
 # One negative control per run of every group whose bench declares one, at the
 # same granularity the Makefile's own negative targets use (host: both
-# configurations; mac: every module at the 32 MHz target counts). `reason` is
-# the pattern a failing test's error_message must carry -- the same
-# right-reason rule `make test-*-negative` greps the log for.
-_NEGATIVE_ENV = {
-    "host": "HOST_NEGATIVE",
-    "le1m_tx": "LE1M_TX_NEGATIVE",
-    "le1m_rx": "LE1M_RX_NEGATIVE",
-    "oqpsk_tx": "OQPSK_NEGATIVE",
-    "oqpsk_rx": "OQPSK_NEGATIVE",
-    "mac": "MAC_NEGATIVE",
-    "top": "TOP_NEGATIVE",
-    "top_latency": "LATENCY_NEGATIVE",
+# configurations; mac: every module at the 32 MHz target counts). Each group's
+# `(env var, right-reason regex, min matches)` is declared once here and shared
+# between `check_reports.py` (distinct matching failed test records) and the
+# Makefile's `fv_negative_control` targets (`--negative-criteria`, matching
+# lines in the bench log).
+NEGATIVE_CRITERIA = {
+    "host": ("HOST_NEGATIVE", r"expected=", 1),
+    "le1m_tx": ("LE1M_TX_NEGATIVE", r"first mismatch.*field txdev.*expected=", 1),
+    "le1m_rx": ("LE1M_RX_NEGATIVE", r"first mismatch.*expected=", 1),
+    "oqpsk_tx": ("OQPSK_NEGATIVE", r"first mismatch.*expected=", 1),
+    "oqpsk_rx": ("OQPSK_NEGATIVE", r"first mismatch.*expected=", 1),
+    "mac": ("MAC_NEGATIVE", r"expected=", 1),
+    "top": ("TOP_NEGATIVE", r"expected=", 7),
+    "top_latency": ("LATENCY_NEGATIVE", r"expected=", 1),
 }
 
-def _negative_env_key(name):
-    """Which *_NEGATIVE variable the bench of `name` reads."""
-    if name.startswith("top"):
-        return _NEGATIVE_ENV[name]
-    for group in ("le1m_rx", "le1m_tx", "oqpsk_tx", "oqpsk_rx", "host", "mac"):
-        if name.startswith(group):
-            return _NEGATIVE_ENV[group]
+
+def _negative_group(name):
+    """Which negative-control group `name` belongs to."""
+    if name in NEGATIVE_CRITERIA:
+        return name
+    for group in ("host", "mac"):
+        if name.startswith(group + "_"):
+            return group
     raise KeyError(name)
 
 
@@ -147,12 +151,13 @@ def _has_negative(b):
     return any(name == f"mac_{m}_32mhz" for m in _MAC_NEGATIVE_MODULES)
 
 
-NEGATIVE = [
-    dict(name=f"{b['name']}.negative", base=b["name"],
-         env={_negative_env_key(b["name"]): "1"},
-         reason=r"expected=")
-    for b in POSITIVE if _has_negative(b)
-]
+def _negative_row(b):
+    env_key, reason, min_matches = NEGATIVE_CRITERIA[_negative_group(b["name"])]
+    return dict(name=f"{b['name']}.negative", base=b["name"],
+                env={env_key: "1"}, reason=reason, min_matches=min_matches)
+
+
+NEGATIVE = [_negative_row(b) for b in POSITIVE if _has_negative(b)]
 
 
 def request(bench, extra_env=None):
@@ -182,3 +187,21 @@ def request(bench, extra_env=None):
 
 def positive_by_name(name):
     return _BY_NAME[name]
+
+
+def main(argv):
+    if len(argv) == 2 and argv[0] == "--negative-criteria":
+        group = argv[1]
+        if group not in NEGATIVE_CRITERIA:
+            print(f"ERROR: unknown negative control {group!r}", file=sys.stderr)
+            return 2
+        _, reason, min_matches = NEGATIVE_CRITERIA[group]
+        print(f"{min_matches} {reason}")
+        return 0
+    print(f"usage: {Path(__file__).name} --negative-criteria <group>",
+          file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
