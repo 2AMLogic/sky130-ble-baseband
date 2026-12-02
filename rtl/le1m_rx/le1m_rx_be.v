@@ -57,7 +57,8 @@ module le1m_rx_be #(
     wire [HIST_W*19-1:0]     hist;
     wire                     found, found_flush;
     wire [31:0]              found_t;
-    wire signed [31:0]       found_corr, found_sumv;
+    wire [24:0]              found_corr;
+    wire signed [24:0]       found_sumv;
     wire [19:0]              found_w;
     le1m_rx_sync #(.HIST_W(HIST_W)) u_sync (
         .clk(clk), .rst_n(rst_n), .in_valid(int_v), .in_s(int_s), .in_mag(int_mag),
