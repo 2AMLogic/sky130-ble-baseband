@@ -35,7 +35,6 @@ command or a sample lands on is part of the measurement. Every wait raises
 on timeout.
 """
 
-import random
 import sys
 from pathlib import Path
 
@@ -46,10 +45,12 @@ from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, FallingEdge, RisingEdge
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "sim" / "channel"), str(ROOT / "sim" / "model")]
+sys.path[:0] = [str(ROOT / "sim" / "channel"), str(ROOT / "sim" / "model"),
+                str(ROOT / "verification")]
 import cm_a  # noqa: E402
 import le1m_tx  # noqa: E402
 import packet  # noqa: E402
+from rx_common import strobe_samples  # noqa: E402
 
 CTRL, CMD, STATE = 0x000, 0x004, 0x008
 INT_RAW, INT_ENABLE = 0x040, 0x044
@@ -201,26 +202,12 @@ class Env:
         return got
 
     async def drive(self, iq, flags=None, seed=1):
-        """One rx_valid per sample on a 4-clk grid, +/-1 clk jitter (frontend-interface 2.1)."""
-        d = self.dut
-        rng = random.Random(seed)
-        sat = None if flags is None else [int(f) & 1 for f in flags]
-        await FallingEdge(d.clk)
-        clk = 0
-        for n in range(len(iq)):
-            due = max(4 * n + rng.choice((-1, 0, 0, 1)), clk)
-            while clk < due:
-                d.rx_valid.value = 0
-                await FallingEdge(d.clk)
-                clk += 1
-            d.rx_valid.value = 1
-            self.sample_cycle.append(self.cycle + 1)
-            d.rx_i.value = int(iq[n][0])
-            d.rx_q.value = int(iq[n][1])
-            d.rx_sat.value = 0 if sat is None else sat[n]
-            await FallingEdge(d.clk)
-            clk += 1
-        d.rx_valid.value = 0
+        """One rx_valid per sample on a 4-clk grid, +/-1 clk jitter (frontend-interface 2.1),
+        through the block benches' `rx_common.strobe_samples`; each strobe is timestamped
+        into `sample_cycle` where it is raised. `flags` omitted: rx_sat is 0 throughout."""
+        sat = [0] * len(iq) if flags is None else flags
+        await strobe_samples(self.dut, iq, sat, seed,
+                             on_strobe=lambda: self.sample_cycle.append(self.cycle + 1))
 
 
 def expect(name, got, exp):
