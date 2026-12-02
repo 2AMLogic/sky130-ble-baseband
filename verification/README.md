@@ -41,8 +41,9 @@ Individual steps: `make test`, `make test-negative`, `make test-le1m-rx`,
 - `test-top` drives `baseband_top` (every sub-block, `rtl/baseband.f`) through its
   pins only: APB for registers and FIFOs, `rx_i`/`rx_q`/`rx_valid` for samples,
   `tx_dev`/`tx_valid` for the modulator words, and a front-end model for
-  `fe_ready`. Seven tests: LE 1M TX and RX, 15.4 TX and RX, the 15.4 automatic ACK
-  and the LE timed response. Every stimulus and expected value comes from the
+  `fe_ready`. Eight tests: LE 1M TX and RX, 15.4 TX and RX, the 15.4 automatic ACK,
+  the LE timed response and the 15.4 TX FIFO flush (underflow abort, the
+  last-octet boundary and recovery). Every stimulus and expected value comes from the
   models (`sim/model/le1m_tx.py`, `oqpsk_tx.py`, the CM-A channel model, the
   15.4 loopback), none is hand-written. It prints `MEASURED` lines with the
   end-of-packet to rx_end / first-TX-word latencies that set `L_DIG_CYCLES`

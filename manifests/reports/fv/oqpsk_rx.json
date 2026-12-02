@@ -13,19 +13,19 @@
       "name": "replay_matches_model",
       "status": "passed",
       "sim_time_ns": 6355140.0,
-      "real_time_s": 119.45752620697021
+      "real_time_s": 80.70817852020264
     },
     {
       "name": "committed_golden_loopback",
       "status": "passed",
       "sim_time_ns": 286340.0,
-      "real_time_s": 5.512306451797485
+      "real_time_s": 3.448961019515991
     },
     {
       "name": "back_to_back_strobes",
       "status": "passed",
       "sim_time_ns": 58180.0,
-      "real_time_s": 2.041123151779175
+      "real_time_s": 1.4667632579803467
     }
   ],
   "coverage": null,
@@ -38,12 +38,12 @@
     "results_xml": {
       "path": "flow/build/fv/oqpsk_rx/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:657183abcbbfeeb8a44387bcb29bceaf0d7c3db7c097bddcfa2251fdff9cfd2a"
+      "sha256": "sha256:03e86269ca7868a5b6753335ba56300d400431ca35a4a13a3858da66741d2dde"
     },
     "test_log": {
       "path": "flow/build/fv/oqpsk_rx/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:060e2a6bcf1e2b68db5b8ff6844040d5dee266044d079f055905f8b2448fe27c"
+      "sha256": "sha256:c215211f209c08ff73139fff1c09cb93a74b93f80f6c61a37c17951c1b56a4ff"
     },
     "build_log": {
       "path": "flow/build/fv/oqpsk_rx/build_icarus.log",
