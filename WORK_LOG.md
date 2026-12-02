@@ -7,6 +7,8 @@ triage role. Newest first.
 
 ### 2026-12-02
 
+- **PR #290**: perf(le1m_rx): drop 614 redundant flops and the duplicate x1639 multiply in le1m_rx_pkt
+- **Issue #288** (closed): Drop 614 redundant flip-flops (tb_buf, e_* shadows, crc_rx, pdu_end, a_r) and duplicate *1639 multiplier in le1m_rx_pkt
 - **PR #280**: perf(oqpsk): share despreader sums and narrow timing history
 - **Issue #277** (closed): Share 4-tap sums, drop negated 8..15 correlators, and collapse cv1/cv2 in oqpsk_rx_corr and oqpsk_rx_pkt
 - **PR #276**: perf(le1m_rx): narrow metric widths and drop hx/metrics copies
