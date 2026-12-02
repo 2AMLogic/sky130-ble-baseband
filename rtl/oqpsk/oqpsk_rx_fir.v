@@ -26,17 +26,22 @@ module oqpsk_rx_fir (
     reg signed [7:0] out_i_r, out_q_r;
     reg        [7:0] out_mag_r;
 
-    // symmetric pairs x[n-k] + x[n-4+k], each in [-256, 254], and the centre
-    // tap x[n-2], all sign-extended to the accumulator width; weight 6 = 4 + 2
-    wire signed [11:0] pi0 = {{4{in_i[7]}}, in_i} + {{4{hi3[7]}}, hi3};
-    wire signed [11:0] pi1 = {{4{hi0[7]}},  hi0}  + {{4{hi2[7]}}, hi2};
+    // Add each symmetric pair in 9 bits (range -256 to 254).
+    wire signed [8:0] pi0 = in_i + hi3;
+    wire signed [8:0] pi1 = hi0 + hi2;
+    wire signed [8:0] pq0 = in_q + hq3;
+    wire signed [8:0] pq1 = hq0 + hq2;
+
+    // Sign-extend the pair sums and centre tap before shifting and weighting.
+    wire signed [11:0] pi0e = {{3{pi0[8]}}, pi0};
+    wire signed [11:0] pi1e = {{3{pi1[8]}}, pi1};
     wire signed [11:0] hi1e = {{4{hi1[7]}}, hi1};
-    wire signed [11:0] pq0 = {{4{in_q[7]}}, in_q} + {{4{hq3[7]}}, hq3};
-    wire signed [11:0] pq1 = {{4{hq0[7]}},  hq0}  + {{4{hq2[7]}}, hq2};
+    wire signed [11:0] pq0e = {{3{pq0[8]}}, pq0};
+    wire signed [11:0] pq1e = {{3{pq1[8]}}, pq1};
     wire signed [11:0] hq1e = {{4{hq1[7]}}, hq1};
 
-    wire signed [11:0] acc_i = 12'sd8 + pi0 + (pi1 << 2) + ((hi1e << 2) + (hi1e << 1));
-    wire signed [11:0] acc_q = 12'sd8 + pq0 + (pq1 << 2) + ((hq1e << 2) + (hq1e << 1));
+    wire signed [11:0] acc_i = 12'sd8 + pi0e + (pi1e << 2) + ((hi1e << 2) + (hi1e << 1));
+    wire signed [11:0] acc_q = 12'sd8 + pq0e + (pq1e << 2) + ((hq1e << 2) + (hq1e << 1));
 
     // acc >>> 4, in [-128, 127]; the bits below never reach the output
     wire signed [7:0] rnd_i = acc_i[11:4];

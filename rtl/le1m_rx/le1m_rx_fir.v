@@ -25,28 +25,38 @@ module le1m_rx_fir (
     reg signed [7:0] out_i_r, out_q_r;
     reg        [7:0] out_mag_r;
 
-    // symmetric pairs x[n-k] + x[n-10+k], each in [-256, 254], and the centre
-    // tap x[n-5], all sign-extended to the accumulator width; weights 9 = 8+1,
-    // 22 = 16 + 8 - 2, 24 = 16 + 8
-    wire signed [14:0] pi0 = {{7{in_i[7]}}, in_i} + {{7{hi9[7]}}, hi9};
-    wire signed [14:0] pi1 = {{7{hi0[7]}},  hi0}  + {{7{hi8[7]}},  hi8};
-    wire signed [14:0] pi2 = {{7{hi1[7]}},  hi1}  + {{7{hi7[7]}},  hi7};
-    wire signed [14:0] pi3 = {{7{hi2[7]}},  hi2}  + {{7{hi6[7]}},  hi6};
-    wire signed [14:0] pi4 = {{7{hi3[7]}},  hi3}  + {{7{hi5[7]}},  hi5};
+    // Add each symmetric pair in 9 bits (range -256 to 254).
+    wire signed [8:0] pi0 = in_i + hi9;
+    wire signed [8:0] pi1 = hi0 + hi8;
+    wire signed [8:0] pi2 = hi1 + hi7;
+    wire signed [8:0] pi3 = hi2 + hi6;
+    wire signed [8:0] pi4 = hi3 + hi5;
+    wire signed [8:0] pq0 = in_q + hq9;
+    wire signed [8:0] pq1 = hq0 + hq8;
+    wire signed [8:0] pq2 = hq1 + hq7;
+    wire signed [8:0] pq3 = hq2 + hq6;
+    wire signed [8:0] pq4 = hq3 + hq5;
+
+    // Sign-extend the pair sums and centre tap before shifting and weighting.
+    wire signed [14:0] pi0e = {{6{pi0[8]}}, pi0};
+    wire signed [14:0] pi1e = {{6{pi1[8]}}, pi1};
+    wire signed [14:0] pi2e = {{6{pi2[8]}}, pi2};
+    wire signed [14:0] pi3e = {{6{pi3[8]}}, pi3};
+    wire signed [14:0] pi4e = {{6{pi4[8]}}, pi4};
     wire signed [14:0] hi4e = {{7{hi4[7]}}, hi4};
-    wire signed [14:0] pq0 = {{7{in_q[7]}}, in_q} + {{7{hq9[7]}}, hq9};
-    wire signed [14:0] pq1 = {{7{hq0[7]}},  hq0}  + {{7{hq8[7]}},  hq8};
-    wire signed [14:0] pq2 = {{7{hq1[7]}},  hq1}  + {{7{hq7[7]}},  hq7};
-    wire signed [14:0] pq3 = {{7{hq2[7]}},  hq2}  + {{7{hq6[7]}},  hq6};
-    wire signed [14:0] pq4 = {{7{hq3[7]}},  hq3}  + {{7{hq5[7]}},  hq5};
+    wire signed [14:0] pq0e = {{6{pq0[8]}}, pq0};
+    wire signed [14:0] pq1e = {{6{pq1[8]}}, pq1};
+    wire signed [14:0] pq2e = {{6{pq2[8]}}, pq2};
+    wire signed [14:0] pq3e = {{6{pq3[8]}}, pq3};
+    wire signed [14:0] pq4e = {{6{pq4[8]}}, pq4};
     wire signed [14:0] hq4e = {{7{hq4[7]}}, hq4};
 
     wire signed [14:0] acc_i = 15'sd64
-        + pi0 + (pi1 << 2) + ((pi2 << 3) + pi2) + (pi3 << 4)
-        + ((pi4 << 4) + (pi4 << 3) - (pi4 << 1)) + ((hi4e << 4) + (hi4e << 3));
+        + pi0e + (pi1e << 2) + ((pi2e << 3) + pi2e) + (pi3e << 4)
+        + ((pi4e << 4) + (pi4e << 3) - (pi4e << 1)) + ((hi4e << 4) + (hi4e << 3));
     wire signed [14:0] acc_q = 15'sd64
-        + pq0 + (pq1 << 2) + ((pq2 << 3) + pq2) + (pq3 << 4)
-        + ((pq4 << 4) + (pq4 << 3) - (pq4 << 1)) + ((hq4e << 4) + (hq4e << 3));
+        + pq0e + (pq1e << 2) + ((pq2e << 3) + pq2e) + (pq3e << 4)
+        + ((pq4e << 4) + (pq4e << 3) - (pq4e << 1)) + ((hq4e << 4) + (hq4e << 3));
 
     // acc >>> 7, in [-128, 127]; the bits below never reach the output
     wire signed [7:0] rnd_i = acc_i[14:7];
