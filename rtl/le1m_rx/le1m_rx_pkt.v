@@ -152,22 +152,15 @@ module le1m_rx_pkt #(
     wire        off_over = (off_raw > HOFF_MAX);
     wire [HOFF_W-1:0] off = off_over ? HOFF_MAX[HOFF_W-1:0] : off_raw[HOFF_W-1:0];
 
-    // the three samples of a symbol: constant-offset 19-bit slices of hist,
-    // one of k = 0 .. HOFF_MAX, picked by off
-    reg signed [18:0] sp_c, s0_c, sm_c;
-    integer k;
-    always @* begin
-        sp_c = hist[0*19 +: 19];
-        s0_c = hist[2*19 +: 19];
-        sm_c = hist[4*19 +: 19];
-        for (k = HOFF_MAX; k > 0; k = k - 1) begin
-            if (off == k[HOFF_W-1:0]) begin
-                sp_c = hist[k*19 +: 19];
-                s0_c = hist[(k+2)*19 +: 19];
-                sm_c = hist[(k+4)*19 +: 19];
-            end
-        end
-    end
+    // the three samples of a symbol: one 57-bit word per legal offset k,
+    // three constant 19-bit slices of hist; the word at index off is picked
+    wire [56:0] windows [0:HOFF_MAX];
+    genvar k;
+    generate for (k = 0; k <= HOFF_MAX; k = k + 1) begin : gen_window
+        assign windows[k] = {hist[(k+4)*19 +: 19], hist[(k+2)*19 +: 19], hist[k*19 +: 19]};
+    end endgenerate
+    wire signed [18:0] sp_c, s0_c, sm_c;
+    assign {sm_c, s0_c, sp_c} = windows[off];
 
     // amplitude amp ~ corr / 40; offset estimate at sync: round-half-up on
     // the magnitude of dk0, sign restored. dk0 is signed throughout (psum is
