@@ -103,7 +103,7 @@ module oqpsk_rx (
 
     wire              c_valid;
     wire [31:0]       c_n;
-    wire [16*23-1:0]  c_vec;
+    wire [8*23-1:0]  c_vec;
     wire [3:0]        c_best;
     wire              c_ok;
     wire [16:0]       c_rsum;
