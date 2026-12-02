@@ -6,7 +6,7 @@ Direction lives in the hand-written roadmap: [ROADMAP.md](ROADMAP.md).
 The body below is a snapshot of GitHub label state as of the last merged docs-maintenance PR — it may lag live labels until the next one merges. The `_Generated:` stamp at the top of the generated region dates the snapshot.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-02T14:07:11Z (snapshot; compare against live labels)_
+_Generated: 2026-12-02T15:37:32Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -31,8 +31,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#281**: Narrow le1m_rx_cordic pipeline, use 3-mul Gauss in le1m_rx_disc, and fold symmetric taps in both RX FIRs
-- **#285**: Shrink oqpsk_rx_sync history, fold le1m_gauss/le1m_frame, share PHY-exclusive regs in bb_rx_adapt, and drop duplicate sum in rx_moving_sum
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -45,14 +44,16 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#279**: Drop 125-octet tbuf copy buffer and constant ACK flops in bb_tx_path by streaming oqpsk_tx from host_fifo
+- **#281**: Narrow le1m_rx_cordic pipeline, use 3-mul Gauss in le1m_rx_disc, and fold symmetric taps in both RX FIRs
+- **#285**: Shrink oqpsk_rx_sync history, fold le1m_gauss/le1m_frame, share PHY-exclusive regs in bb_rx_adapt, and drop duplicate sum in rx_moving_sum
 - **#287**: Share one PHY-exclusive le1m_rx_disc and le1m_rx_cordic front end across LE 1M and 802.15.4 RX in baseband_top
-- **#288**: Drop 614 redundant flip-flops (tb_buf, e_* shadows, crc_rx, pdu_end, a_r) and duplicate *1639 multiplier in le1m_rx_pkt
+- **#292**: Share the RX sample driver between block replay and top-level latency benches
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#283**: perf(bb_tx_path): stream 802.15.4 host TX from the FIFO, abort on mid-frame flush
 
 ## Approved (Awaiting Merge)
 
@@ -84,10 +85,10 @@ _None._
 | Operator merge-risk holds | 1 |
 | Very important | 1 |
 | Important | 3 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
-| In Progress (`loom:building`) | 3 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| In Progress (`loom:building`) | 5 |
 | Held, no other bucket | 11 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
 | Curated | 4 |
 | Architect / Hermit proposals | 0 |
