@@ -32,8 +32,8 @@ module le1m_rx_sync #(
     output reg                found,           // one-cycle pulse
     output reg                found_flush,     // found was forced by flush (follows `found`)
     output reg         [31:0] found_t,         // sync sample index (last access-address symbol)
-    output reg signed [31:0]  found_corr,
-    output reg signed [31:0]  found_sumv,      // sum of the 40 taps at the winner
+    output wire signed [31:0] found_corr,
+    output wire signed [31:0] found_sumv,      // sum of the 40 taps at the winner
     output reg         [19:0] found_w          // RSSI window sum ending at found_t
 );
     localparam SPAN  = 312;                    // 8 * 39
@@ -73,47 +73,66 @@ module le1m_rx_sync #(
     // --- metric stage (cycle after the shift) ------------------------------
     // Evaluated from the shifted history one cycle after the strobe, so the
     // result belongs to sample n_cnt-1 even if the next strobe is already due.
+    // Exact ranges for arbitrary 19-bit signed in_s in [-2^18, 2^18 - 1]:
+    //   sum8_c   in [-2^21, 2^21 - 8]               -> signed [21:0]
+    //   d_c      in [-2^18, 2^18 - 1]               -> signed [18:0] (floor div 8)
+    //   met_sumv in [-40*2^18, 40*(2^18 - 1)]       -> signed [24:0]
+    //   w_c      in [-(2^19 - 1), +(2^19 - 1)]      -> signed [19:0] (-w_c exact)
+    //   abs_w_c  in [0, 2^19 - 1]                   -> [18:0]
+    //   met_corr in [-40*(2^19 - 1), 40*(2^19 - 1)] -> signed [25:0]
+    //   met_mag  in [0, 40*(2^19 - 1)]              -> [24:0]
     reg               strobe_d;
     reg               m_valid;
-    reg signed [31:0] m_corr, m_sumv;
+    reg signed [25:0] m_corr;
+    reg signed [24:0] m_sumv;
     reg        [19:0] m_w;
     reg        [31:0] m_t;
     reg               m_ok;
 
-    // sign-extended history word idx of a packed history vector
-    function signed [31:0] hx(input [DEPTH*19-1:0] v, input integer idx);
-        hx = {{13{v[idx*19+18]}}, v[idx*19 +: 19]};
-    endfunction
-
-    // {sumv, mag, corr} of the 40 taps ending at the newest sample
-    function [95:0] metrics(input [DEPTH*19-1:0] v);
-        integer           jj;
-        reg signed [31:0] sum8, sumv, d, w, corr, mag;
-        begin
-            sum8 = 0;
-            sumv = 0;
-            for (jj = 0; jj < 40; jj = jj + 1) begin
-                sumv = sumv + hx(v, SPAN - 8*jj);
-                if (jj < 8) sum8 = sum8 + hx(v, SPAN - 8*jj);
-            end
-            d    = sum8 >>> 3;
-            corr = 0;
-            mag  = 0;
-            for (jj = 0; jj < 40; jj = jj + 1) begin
-                w    = hx(v, SPAN - 8*jj) - d;
-                corr = pat[jj] ? corr + w : corr - w;
-                mag  = mag + ((w < 0) ? -w : w);
-            end
-            metrics = {sumv, mag, corr};
-        end
-    endfunction
-
     // Combinational view of the shifted history; only the registered results
     // below are used sequentially, so the clocked block has no blocking writes.
-    wire [95:0]        met = metrics(hv);
-    wire signed [31:0] met_corr = met[31:0];
-    wire signed [31:0] met_mag  = met[63:32];
-    wire signed [31:0] met_sumv = met[95:64];
+    reg signed [18:0] tap_c;
+    reg signed [21:0] sum8_c;
+    reg signed [18:0] d_c;
+    reg signed [24:0] met_sumv;
+    reg signed [19:0] w_c, nw_c, sw_c;
+    reg        [18:0] abs_w_c;
+    reg signed [25:0] met_corr;
+    reg        [24:0] met_mag;
+    integer           jj;
+
+    always @* begin
+        sum8_c = 22'sd0;
+        for (jj = 0; jj < 8; jj = jj + 1) begin
+            tap_c  = hv[(SPAN - 8*jj)*19 +: 19];
+            sum8_c = sum8_c + $signed({{3{tap_c[18]}}, tap_c});
+        end
+
+        d_c = sum8_c[21:3];
+
+        met_sumv = $signed({{3{sum8_c[21]}}, sum8_c});
+        for (jj = 8; jj < 40; jj = jj + 1) begin
+            tap_c    = hv[(SPAN - 8*jj)*19 +: 19];
+            met_sumv = met_sumv + $signed({{6{tap_c[18]}}, tap_c});
+        end
+
+        met_corr = 26'sd0;
+        met_mag  = 25'd0;
+        for (jj = 0; jj < 40; jj = jj + 1) begin
+            tap_c    = hv[(SPAN - 8*jj)*19 +: 19];
+            w_c      = $signed({tap_c[18], tap_c}) - $signed({d_c[18], d_c});
+            nw_c     = -w_c;
+            abs_w_c  = w_c[19] ? nw_c[18:0] : w_c[18:0];
+            sw_c     = pat[jj] ? w_c : nw_c;
+            met_corr = met_corr + $signed({{6{sw_c[19]}}, sw_c});
+            met_mag  = met_mag  + {6'd0, abs_w_c};
+        end
+    end
+
+    // met_corr >= 163840 guarantees met_corr > 0 (sign bit 0), so 8*met_corr
+    // and 7*met_mag = 8*met_mag - met_mag are exact in 28-bit unsigned.
+    wire [27:0] corr8_u = {met_corr[24:0], 3'b000};
+    wire [27:0] mag7_u  = {met_mag, 3'b000} - {3'b000, met_mag};
 
     always @(posedge clk) begin
         strobe_d <= rst_n & in_valid;
@@ -125,17 +144,21 @@ module le1m_rx_sync #(
             m_w     <= wsum;
             m_t     <= n_cnt - 32'd1;
             m_ok    <= (n_cnt >= DEPTH)
-                       && (met_corr >= 32'sd163840)
-                       && ((met_corr <<< 3) >= 7 * met_mag);
+                       && (met_corr >= 26'sd163840)
+                       && (corr8_u >= mag7_u);
         end
     end
 
     // --- search / candidate window ----------------------------------------
     reg [1:0]         state;
     reg [2:0]         acnt;                    // candidates seen so far, minus one
-    reg signed [31:0] b_corr, b_sumv;
+    reg signed [25:0] b_corr, found_corr_r;
+    reg signed [24:0] b_sumv, found_sumv_r;
     reg        [19:0] b_w;
     reg        [31:0] b_t;
+
+    assign found_corr = $signed({{6{found_corr_r[25]}}, found_corr_r});
+    assign found_sumv = $signed({{7{found_sumv_r[24]}}, found_sumv_r});
 
     wire upd = m_corr > b_corr;
 
@@ -165,21 +188,21 @@ module le1m_rx_sync #(
                         end
                         acnt <= acnt + 3'd1;
                         if (acnt == 3'd6) begin           // eighth candidate
-                            found      <= 1'b1;
-                            found_t    <= upd ? m_t : b_t;
-                            found_corr <= upd ? m_corr : b_corr;
-                            found_sumv <= upd ? m_sumv : b_sumv;
-                            found_w    <= upd ? m_w : b_w;
-                            state      <= S_HOLD;
+                            found        <= 1'b1;
+                            found_t      <= upd ? m_t : b_t;
+                            found_corr_r <= upd ? m_corr : b_corr;
+                            found_sumv_r <= upd ? m_sumv : b_sumv;
+                            found_w      <= upd ? m_w : b_w;
+                            state        <= S_HOLD;
                         end
                     end else if (flush) begin
-                        found       <= 1'b1;
-                        found_flush <= 1'b1;
-                        found_t     <= b_t;
-                        found_corr  <= b_corr;
-                        found_sumv  <= b_sumv;
-                        found_w     <= b_w;
-                        state       <= S_HOLD;
+                        found        <= 1'b1;
+                        found_flush  <= 1'b1;
+                        found_t      <= b_t;
+                        found_corr_r <= b_corr;
+                        found_sumv_r <= b_sumv;
+                        found_w      <= b_w;
+                        state        <= S_HOLD;
                     end
                 end
                 default: if (pkt_done) state <= S_SEARCH;   // S_HOLD
