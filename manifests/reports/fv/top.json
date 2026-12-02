@@ -13,43 +13,43 @@
       "name": "top_le1m_tx",
       "status": "passed",
       "sim_time_ns": 51125.0,
-      "real_time_s": 0.8247663974761963
+      "real_time_s": 0.4220285415649414
     },
     {
       "name": "top_oqpsk_tx",
       "status": "passed",
       "sim_time_ns": 268025.0,
-      "real_time_s": 3.8705973625183105
+      "real_time_s": 2.162895441055298
     },
     {
       "name": "top_le1m_rx",
       "status": "passed",
       "sim_time_ns": 120135.0,
-      "real_time_s": 2.1565184593200684
+      "real_time_s": 1.2292697429656982
     },
     {
       "name": "top_oqpsk_rx",
       "status": "passed",
       "sim_time_ns": 281125.0,
-      "real_time_s": 6.243250370025635
+      "real_time_s": 3.753289222717285
     },
     {
       "name": "top_oqpsk_auto_ack",
       "status": "passed",
       "sim_time_ns": 402185.0,
-      "real_time_s": 7.372874975204468
+      "real_time_s": 4.5358827114105225
     },
     {
       "name": "top_oqpsk_filter_reject_dropped",
       "status": "passed",
       "sim_time_ns": 532845.0,
-      "real_time_s": 11.176100492477417
+      "real_time_s": 7.1797099113464355
     },
     {
       "name": "top_le1m_response",
       "status": "passed",
       "sim_time_ns": 168985.0,
-      "real_time_s": 2.502018451690674
+      "real_time_s": 1.4549040794372559
     }
   ],
   "coverage": null,
@@ -62,12 +62,12 @@
     "results_xml": {
       "path": "flow/build/fv/top/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:c319c21b8cc7bbadfc96e1ad63e70f736d834f5ecc138de3c17d1d1b7b131ab0"
+      "sha256": "sha256:6fea106b665bfcfa456ea92d619c470f1d5e83d3000cc40546dd721dab24479f"
     },
     "test_log": {
       "path": "flow/build/fv/top/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:d2bb1a3d7fcdeace2b4478d411c2fdcf7038bcc404a6b9a3bc103fdd0d307950"
+      "sha256": "sha256:559e5f102dfd3ca44f940b5fcc9bb5695b1ed5ef1fb7046ae87fe8ca4872dbc2"
     },
     "build_log": {
       "path": "flow/build/fv/top/build_icarus.log",

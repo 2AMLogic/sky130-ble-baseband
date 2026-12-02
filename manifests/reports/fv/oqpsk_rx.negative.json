@@ -13,7 +13,7 @@
       "name": "replay_matches_model",
       "status": "failed",
       "sim_time_ns": 112240.0,
-      "real_time_s": 2.2358312606811523,
+      "real_time_s": 1.1428816318511963,
       "error_type": "AssertionError",
       "error_message": "loopback_psdu3: first mismatch at record group 17 (sample 1830, field octet): rtl=['b7'] expected=['b6'] (rtl 38 records, model 38)"
     },
@@ -21,13 +21,13 @@
       "name": "committed_golden_loopback",
       "status": "passed",
       "sim_time_ns": 286340.0,
-      "real_time_s": 5.371151685714722
+      "real_time_s": 3.1671807765960693
     },
     {
       "name": "back_to_back_strobes",
       "status": "passed",
       "sim_time_ns": 58180.0,
-      "real_time_s": 1.919346809387207
+      "real_time_s": 1.274104356765747
     }
   ],
   "coverage": null,
@@ -40,12 +40,12 @@
     "results_xml": {
       "path": "flow/build/fv/oqpsk_rx.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:d5584bcbae1dea0c41fa9c4de5447cd06bfb78318864b1ad29fa08e4673a3921"
+      "sha256": "sha256:aefa206e7f41c9be7c17ebc6f69c881f7573b06ea7b2e8c9728453355b672b8a"
     },
     "test_log": {
       "path": "flow/build/fv/oqpsk_rx.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:1842e3cd7c6ef42d7f66205da91834f4aa274edd1803c516d577fb8b2babef59"
+      "sha256": "sha256:578195d594837e339ae1a51aa26b359ec62363badc21358943ad097d3d62c82b"
     },
     "build_log": {
       "path": "flow/build/fv/oqpsk_rx.negative/build_icarus.log",

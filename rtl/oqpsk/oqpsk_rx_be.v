@@ -50,22 +50,24 @@ module oqpsk_rx_be (
 
     wire              c_valid;
     wire [31:0]       c_n;
-    wire [8*23-1:0]  c_vec;
+    wire [22:0]       c_corr0;
+    wire [1:0]        c_prev_step;
     wire [3:0]        c_best;
     wire              c_ok;
     wire [16:0]       c_rsum;
     oqpsk_rx_corr #(.SIDE_W(9)) u_corr (
         .clk(clk), .rst_n(rst_n), .in_valid(int_v), .in_g(int_g), .in_mag(int_mag),
-        .o_valid(c_valid), .o_n(c_n), .o_vec(c_vec), .o_best(c_best), .o_ok(c_ok), .o_rsum(c_rsum));
+        .o_valid(c_valid), .o_n(c_n), .o_corr0(c_corr0), .o_prev_step(c_prev_step),
+        .o_best(c_best), .o_ok(c_ok), .o_rsum(c_rsum));
 
     wire found;
     oqpsk_rx_sync u_sync (
         .clk(clk), .rst_n(rst_n), .c_valid(c_valid), .c_best(c_best), .c_ok(c_ok),
-        .c_corr0($signed(c_vec[22:0])), .found(found));
+        .c_corr0($signed(c_corr0)), .found(found));
 
     oqpsk_rx_pkt u_pkt (
         .clk(clk), .rst_n(rst_n),
-        .c_valid(c_valid), .c_n(c_n), .c_vec(c_vec), .c_best(c_best), .c_rsum(c_rsum),
+        .c_valid(c_valid), .c_n(c_n), .c_prev_step(c_prev_step), .c_best(c_best), .c_rsum(c_rsum),
         .found(found), .flush(rx_flush),
         .ev_valid(ev_valid), .ev_kind(ev_kind), .ev_index(ev_index), .ev_value(ev_value),
         .pkt_done(pkt_done), .pkt_synced(pkt_synced), .pkt_crc_ok(pkt_crc_ok),
