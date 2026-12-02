@@ -93,11 +93,11 @@
       },
       {
         "file": "manifests/reports/fv/top.json",
-        "content_hash": "sha256:c8af650eb1da7abe7edba745b3e3c6d1e89bab0c1df038e1590ab0bdc4c7266f"
+        "content_hash": "sha256:c1bf316ac823be10d53bc4df7335152dbbb82e91e41e5d75ef573e8a7b38c16c"
       },
       {
         "file": "manifests/reports/fv/top_latency.json",
-        "content_hash": "sha256:26593fcebc8156cd0dd2d45b3d1d88e55af55fef1a6e41589035cc32e12ac14b"
+        "content_hash": "sha256:87707b8ce83e00368910a63c6905ca9ed489599f75f9765133c455602cc6b0f7"
       }
     ]
   }

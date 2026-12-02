@@ -199,3 +199,15 @@ strobe (`resp_tx_req` / `ack_tx_req` / `cmd_tx_start`) to the first
 `tx_valid` word — is exactly the `L_tx` reference point 0010 ratifies,
 and the measurement, recorded numbers and verdicts above are untouched.
 
+
+## 2026-12-02 — 15.4 host-TX streaming (issue #279), simulated at RTL level, 32 MHz
+
+`bb_tx_path` no longer copies the 802.15.4 payload into a buffer before
+starting the modulator; octets stream from the TX FIFO head. The host-TX
+`L_tx` for the 18-octet payload, measured by `make test-top-latency`
+(same bench, same reference point as above), is now **25** clk; the 45
+in the table above is the pre-change record and is left intact. All
+component maxima and spreads remain inside the section 3 bounds
+(15.4 `L_dig` 42 / 43, unchanged; LE rows unchanged). The first emitted
+word is aligned to `tx_tick`, so the exact figure can move with the
+sample-grid phase.
