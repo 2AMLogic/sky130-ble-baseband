@@ -6,12 +6,12 @@ Direction lives in the hand-written roadmap: [ROADMAP.md](ROADMAP.md).
 The body below is a snapshot of GitHub label state as of the last merged docs-maintenance PR — it may lag live labels until the next one merges. The `_Generated:` stamp at the top of the generated region dates the snapshot.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-01T05:28:24Z (snapshot; compare against live labels)_
+_Generated: 2026-12-02T08:16:36Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#267**: chore(loom): resync installed Loom to v0.20.70 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -42,7 +42,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-_None._
+- **#265**: test(le1m_rx): no bench case reaches a negative pattern_sum access address
 
 ## PRs Awaiting Review
 
@@ -54,7 +54,7 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-_None._
+- **#267**: chore(loom): resync installed Loom to v0.20.70 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -63,7 +63,7 @@ Issues carrying `loom:curated`.
 - **#5**: Track the gap to T1 (klayout-tools design-evidence-tiers.md) *(curated)*
 - **#52**: T1 item 1f: baseband top, real synthesis script, committed sky130_fd_sc_hd netlist, item-1 attestation *(curated)* *(held)*
 - **#72**: baseband_top flat synthesis does not complete in 45 min (blocks item 1 netlist) *(curated)* *(held)*
-- **#242**: Guide docs-maintenance tick hand-rendered the WORK_PLAN plan-body region instead of calling render_plan_body *(curated)*
+- **#265**: test(le1m_rx): no bench case reaches a negative pattern_sum access address *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -77,14 +77,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 1 |
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 0 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 11 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 0 |
+| Approved PRs awaiting merge | 1 |
 | Curated | 4 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
