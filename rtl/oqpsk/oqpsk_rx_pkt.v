@@ -6,9 +6,11 @@
 // decided every 128 correlator indices, at index t: argmax over the 16
 // correlators (lowest index on ties) at t, then t moves by -1 / +1 for the
 // next symbol if the neighbour of the decided correlator strictly beats it
-// (the model's timing step). The decision needs index t+1, so it is taken in
-// the cycle the result for t+1 arrives; a capture that ends first stops the
-// loop, exactly as the model's `t + 1 >= ncorr` break.
+// (the model's timing step; `c_prev_step` is oqpsk_rx_corr's step for that
+// decided correlator, two's complement -1 / +1 / 0, valid with c_valid). The
+// decision needs index t+1, so it is taken in the cycle the result for t+1
+// arrives; a capture that ends first stops the loop, exactly as the model's
+// `t + 1 >= ncorr` break.
 //
 // Symbols 0 and 1 are the PHR (length = 7 bits, reserved bit ignored); then
 // 2*length symbols, two per octet, low nibble first. The FCS is checked by
@@ -35,7 +37,7 @@ module oqpsk_rx_pkt (
 
     input  wire               c_valid,
     input  wire [31:0]        c_n,
-    input  wire [8*23-1:0]   c_vec,
+    input  wire [1:0]         c_prev_step,    // timing step of the previous result's winner
     input  wire [3:0]         c_best,
     input  wire [16:0]        c_rsum,
     input  wire               found,
@@ -67,8 +69,6 @@ module oqpsk_rx_pkt (
 
     reg [1:0]  state;
     reg [7:0]  dly;
-    reg [8*23-1:0] prev_vec;        // previous valid result, before the winner at t is known
-    reg signed [22:0] va_r, vb_r;   // winner's base scores at t-1 and t
     reg [3:0]  best1;               // argmax at t
     reg [8:0]  symcnt;              // symbols decided so far
     reg [8:0]  nsym;                // 2 + 2*length once known
@@ -79,12 +79,7 @@ module oqpsk_rx_pkt (
 
     // --- the decision --------------------------------------------------------
     wire [3:0] m = best1;
-    wire signed [22:0] vc = c_vec[m[2:0]*23 +: 23];
-    // Symbols 8..15 negate all three scores. Reverse their comparisons,
-    // retaining the early neighbour's priority if both neighbours tie.
-    wire step_dn = m[3] ? (va_r < vb_r && va_r <= vc) : (va_r > vb_r && va_r >= vc);
-    wire step_up = !step_dn && (m[3] ? vc < vb_r : vc > vb_r);
-    wire [1:0] step = step_dn ? 2'b11 : step_up ? 2'b01 : 2'b00;     // two's complement -1, +1, 0
+    wire [1:0] step = c_prev_step;
 
     wire        decide = c_valid && (state == P_DEC) && (dly == 8'd0);
     wire [6:0]  len_n  = {m[2:0], psym};                              // valid when symcnt == 1
@@ -119,9 +114,6 @@ module oqpsk_rx_pkt (
         if (!rst_n) begin
             state      <= P_IDLE;
             dly        <= 8'd0;
-            prev_vec   <= {8*23{1'b0}};
-            va_r       <= 23'sd0;
-            vb_r       <= 23'sd0;
             best1      <= 4'd0;
             symcnt     <= 9'd0;
             nsym       <= 9'd2;
@@ -137,9 +129,6 @@ module oqpsk_rx_pkt (
             ph         <= 5'd0;
         end else begin
             if (c_valid) begin
-                va_r     <= prev_vec[c_best[2:0]*23 +: 23];
-                vb_r     <= c_vec[c_best[2:0]*23 +: 23];
-                prev_vec <= c_vec;
                 best1    <= c_best;
                 if (state == P_DEC && dly != 8'd0) dly <= dly - 8'd1;
             end
