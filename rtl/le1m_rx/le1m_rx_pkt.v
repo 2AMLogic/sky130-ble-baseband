@@ -65,8 +65,7 @@ module le1m_rx_pkt #(
     // acquisition result
     reg signed [31:0] corr_r, sumv_r;
     reg        [19:0] w_r;
-    reg signed [26:0] a_r;                      // |a_r| <= 53,706,752 < 2^26
-    reg signed [26:0] amp;                      // in [1, 53,706,752]
+    reg signed [26:0] amp;                      // raw ~ corr / 40 in P_I1, clamped to [1, 53,706,752] in P_I2
     reg        [4:0]  inv_a;
     reg        [2:0]  dcnt;
     reg        [16:0] rem;                      // loaded with 65536, only decremented
@@ -75,11 +74,13 @@ module le1m_rx_pkt #(
     reg [31:0]        t;
     reg signed [31:0] d;
     reg signed [31:0] tacc;
-    reg [11:0]        sym, want, pdu_end;
+    reg [11:0]        sym, want;
     reg [6:0]         len_r;           // header bits 8..14; bit 15 is used as it is decoded
-    reg [23:0]        crc_r, crc_rx;
+    reg [23:0]        crc_r;
+    reg               crc_match;      // still-1 while the received CRC bits track crc_r
     reg [6:0]         lfsr;
-    reg [31:0]        tb_buf [0:15];
+    reg [31:0]        tb_base;         // sample index of boundary kk while P_TRL walks it
+    reg [31:0]        step_sh;         // last 16 timing steps, 2-bit signed each, newest in [1:0]
     reg [11:0]        kk;
     reg               flushed;
 
@@ -87,10 +88,7 @@ module le1m_rx_pkt #(
     reg signed [18:0] s0, sp, sm;
 
     // emission registers
-    reg [31:0] e_tpre, e_tnew;
-    reg [11:0] e_k;
-    reg        e_b, e_tbf, e_step, e_cfo, e_done;
-    reg [23:0] e_dval;
+    reg        e_b;
 
     // ---- combinational helpers -------------------------------------------
     function signed [7:0] pattern_sum(input [31:0] aa);   // sum of the +/-1 pattern
@@ -130,13 +128,23 @@ module le1m_rx_pkt #(
     wire signed [31:0] tacc_n  = up_step ? tacc_p - TIMING_THRESHOLD
                                : dn_step ? tacc_p + TIMING_THRESHOLD : tacc_p;
     wire [31:0]        t_new   = up_step ? tn + 32'd1 : dn_step ? tn - 32'd1 : tn;
+    wire [1:0]         step_c  = up_step ? 2'b01 : dn_step ? 2'b11 : 2'b00;
     wire signed [31:0] amp_x   = {{5{amp[26]}}, amp};
     wire signed [31:0] d_new   = d + ((v - (b0 ? amp_x : -amp_x)) >>> 6);
     wire [11:0]        sym_n   = sym + 12'd1;
     wire [11:0]        len_pdu = 12'd16 + {1'b0, b, len_r, 3'b000};   // 16 + 8*length at sym 15
     wire [11:0]        want_n  = (sym == 12'd15) ? len_pdu + 12'd24 : want;
-    wire [11:0]        pdu_n   = (sym == 12'd15) ? len_pdu : pdu_end;
     wire               crc_fb  = crc_r[23] ^ b;
+    wire               in_pdu  = (sym < 12'd16) || (sym + 12'd24 < want);
+
+    // emission values, from the registers as P_CALC left them (valid in P_EM_*)
+    wire [31:0]        t_pre    = t - {{30{step_sh[1]}}, step_sh[1:0]};
+    wire [11:0]        sym_prev = sym - 12'd1;
+    wire        [23:0] d_clip   = clip24(d);
+
+    // P_TRL: boundary kk sits in tb_base; the step taken at kk moves to kk+1
+    wire [4:0]         trl_bit  = {sym[3:0] - kk[3:0] - 4'd1, 1'b0};
+    wire [1:0]         trl_step = step_sh[trl_bit +: 2];
 
     // readiness: s[tn+2] has arrived  <=>  n_cnt - 1 >= tn + 2
     wire        rdy      = (n_cnt >= tn + TIMING_SPAN + 32'd1);
@@ -161,16 +169,18 @@ module le1m_rx_pkt #(
         end
     end
 
-    // amplitude a_r ~ corr / 40; offset estimate at sync: round-half-up on
+    // amplitude amp ~ corr / 40; offset estimate at sync: round-half-up on
     // the magnitude of dk0, sign restored. dk0 is signed throughout (psum is
-    // negative for an access address with fewer than 16 one-bits), |dk0| < 2^33
-    wire signed [42:0] a_mul   = {{11{corr_r[31]}}, corr_r} * 43'sd1639 + 43'sd32768;
-    wire signed [33:0] dk0     = $signed({{2{sumv_r[31]}}, sumv_r}) - a_r * psum;
-    wire        [32:0] abs_dk0 = dk0[33] ? -dk0[32:0] : dk0[32:0];
-    wire        [42:0] dk_prod = {10'd0, abs_dk0} * 43'd1639 + 43'd32768;
-    wire signed [27:0] dk_round = dk0[33] ? -$signed({1'b0, dk_prod[42:16]})
-                                          :  $signed({1'b0, dk_prod[42:16]});
-    wire        _unused   = &{1'b0, a_mul[15:0], dk_prod[15:0], prod[11:0]};
+    // negative for an access address with fewer than 16 one-bits), |dk0| < 2^33.
+    // P_I1 and P_I2 sit in disjoint cycles, so one * 1639 + 32768 serves both.
+    wire signed [33:0] dk0      = $signed({{2{sumv_r[31]}}, sumv_r}) - amp * psum;
+    wire        [32:0] abs_dk0  = dk0[33] ? -dk0[32:0] : dk0[32:0];
+    wire signed [33:0] mul_in   = (state == P_I1) ? {{2{corr_r[31]}}, corr_r}
+                                                  : $signed({1'b0, abs_dk0});
+    wire signed [43:0] mul_out  = {{10{mul_in[33]}}, mul_in} * 44'sd1639 + 44'sd32768;
+    wire signed [27:0] dk_round = dk0[33] ? -$signed({1'b0, mul_out[42:16]})
+                                          :  $signed({1'b0, mul_out[42:16]});
+    wire        _unused   = &{1'b0, mul_out[43], mul_out[15:0], prod[11:0]};
 
     // RSSI: (window sum * 205 + 2^15) >> 16
     /* verilator lint_off UNUSEDSIGNAL */
@@ -200,11 +210,11 @@ module le1m_rx_pkt #(
                     state   <= P_I1;
                 end
                 P_I1: begin
-                    a_r   <= a_mul[42:16];                                // ~ corr / 40
+                    amp   <= mul_out[42:16];                                // ~ corr / 40
                     state <= P_I2;
                 end
                 P_I2: begin
-                    amp <= (a_r < 27'sd1) ? 27'sd1 : a_r;
+                    amp <= (amp < 27'sd1) ? 27'sd1 : amp;
                     d   <= {{4{dk_round[27]}}, dk_round};
                     state <= P_I3;
                 end
@@ -231,20 +241,19 @@ module le1m_rx_pkt #(
                     state    <= P_EV_CFO;
                 end
                 P_EV_CFO: begin
-                    ev_valid <= 1'b1;
-                    ev_kind  <= K_CFO;
-                    ev_index <= t;
-                    ev_value <= clip24(d);
-                    sym      <= 12'd0;
-                    tacc     <= 32'sd0;
-                    want     <= 12'd16;
-                    pdu_end  <= 12'd16;
-                    len_r    <= 7'd0;
-                    crc_r    <= crc_init;
-                    crc_rx   <= 24'd0;
-                    lfsr     <= {1'b1, chan[5:0]};
-                    agc_hold <= 1'b1;
-                    state    <= P_WAIT;
+                    ev_valid   <= 1'b1;
+                    ev_kind    <= K_CFO;
+                    ev_index   <= t;
+                    ev_value   <= d_clip;
+                    sym        <= 12'd0;
+                    tacc       <= 32'sd0;
+                    want       <= 12'd16;
+                    len_r      <= 7'd0;
+                    crc_r      <= crc_init;
+                    crc_match  <= 1'b1;
+                    lfsr       <= {1'b1, chan[5:0]};
+                    agc_hold   <= 1'b1;
+                    state      <= P_WAIT;
                 end
                 P_WAIT: begin
                     if (rdy) begin
@@ -258,74 +267,70 @@ module le1m_rx_pkt #(
                     end
                 end
                 P_CALC: begin
-                    tb_buf[sym[3:0]] <= tn;
-                    e_tpre <= tn;
-                    e_tnew <= t_new;
-                    e_k    <= sym;
+                    if (sym == 12'd16)      tb_base <= tn;
+                    else if (sym >= 12'd32) tb_base <= tb_base + SPS + {{30{step_sh[31]}}, step_sh[31:30]};
+                    step_sh <= {step_sh[29:0], step_c};
                     e_b    <= b;
-                    e_tbf  <= (sym < 12'd16);
-                    e_step <= up_step | dn_step;
-                    e_cfo  <= (sym_n[4:0] == 5'd0);
-                    e_dval <= clip24(d_new);
-                    e_done <= (sym_n == want_n);
                     t      <= t_new;
                     tacc   <= tacc_n;
                     d      <= d_new;
                     sym    <= sym_n;
                     want   <= want_n;
-                    pdu_end <= pdu_n;
                     if (sym >= 12'd8 && sym < 12'd15) len_r[sym[2:0]] <= b;
-                    if (sym < pdu_end)      crc_r  <= {crc_r[22:0], 1'b0} ^ (crc_fb ? CRC_POLY : 24'd0);
-                    else if (sym < want)    crc_rx <= {crc_rx[22:0], b};
+                    if (in_pdu)             crc_r  <= {crc_r[22:0], 1'b0} ^ (crc_fb ? CRC_POLY : 24'd0);
+                    else if (sym < want) begin
+                        crc_r <= {crc_r[22:0], 1'b0};
+                        if (crc_r[23] != b) crc_match <= 1'b0;
+                    end
                     lfsr <= {1'b0, lfsr[6:1]} ^ (lfsr[0] ? 7'h44 : 7'h00);
                     state <= P_EM_BIT;
                 end
                 P_EM_BIT: begin
                     ev_valid <= 1'b1;
                     ev_kind  <= K_BIT;
-                    ev_index <= e_tpre;
+                    ev_index <= t_pre;
                     ev_value <= {23'd0, e_b};
                     state    <= P_EM_TBF;
                 end
                 P_EM_TBF: begin
-                    if (e_tbf) begin
+                    if (sym <= 12'd16) begin
                         ev_valid <= 1'b1;
                         ev_kind  <= K_TBOUND;
-                        ev_index <= e_tpre;
-                        ev_value <= {12'd0, e_k};
+                        ev_index <= t_pre;
+                        ev_value <= {12'd0, sym_prev};
                     end
                     state <= P_EM_TBS;
                 end
                 P_EM_TBS: begin
-                    if (e_step) begin
+                    if (step_sh[1:0] != 2'b00) begin
                         ev_valid <= 1'b1;
                         ev_kind  <= K_TBOUND;
-                        ev_index <= e_tnew;
-                        ev_value <= {12'd0, e_k};
+                        ev_index <= t;
+                        ev_value <= {12'd0, sym_prev};
                     end
                     state <= P_EM_CFO;
                 end
                 P_EM_CFO: begin
-                    if (e_cfo) begin
+                    if (sym[4:0] == 5'd0) begin
                         ev_valid <= 1'b1;
                         ev_kind  <= K_CFO;
-                        ev_index <= e_tnew;
-                        ev_value <= e_dval;
+                        ev_index <= t;
+                        ev_value <= d_clip;
                     end
-                    state <= e_done ? P_EM_CRC : P_WAIT;
+                    state <= (sym == want) ? P_EM_CRC : P_WAIT;
                 end
                 P_EM_CRC: begin
                     ev_valid <= 1'b1;
                     ev_kind  <= K_CRC;
-                    ev_index <= e_tpre;
-                    ev_value <= {23'd0, crc_r == crc_rx};
-                    crc_ok   <= (crc_r == crc_rx);
+                    ev_index <= t_pre;
+                    ev_value <= {23'd0, crc_match};
+                    crc_ok   <= crc_match;
                     state    <= P_EM_RSSI;
                 end
                 P_EM_RSSI: begin
                     ev_valid   <= 1'b1;
                     ev_kind    <= K_RSSI;
-                    ev_index   <= e_tpre;
+                    ev_index   <= t_pre;
                     ev_value   <= {15'd0, rssi_lin};
                     rssi_valid <= 1'b1;
                     state      <= P_TRL_INIT;
@@ -338,9 +343,10 @@ module le1m_rx_pkt #(
                     if (kk < sym) begin
                         ev_valid <= 1'b1;
                         ev_kind  <= K_TBOUND;
-                        ev_index <= tb_buf[kk[3:0]];
+                        ev_index <= tb_base;
                         ev_value <= {12'd0, kk};
                         kk       <= kk + 12'd1;
+                        tb_base  <= tb_base + SPS + {{30{trl_step[1]}}, trl_step};
                     end else begin
                         state <= P_FIN;
                     end

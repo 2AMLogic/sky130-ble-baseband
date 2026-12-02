@@ -9,6 +9,7 @@
     "../../../rtl/oqpsk/oqpsk_rx_corr.v",
     "../../../rtl/oqpsk/oqpsk_rx_sync.v",
     "../../../rtl/oqpsk/oqpsk_rx_pkt.v",
+    "../../../rtl/oqpsk/oqpsk_rx_be.v",
     "../../../rtl/oqpsk/oqpsk_rx.v"
   ],
   "hdl_toplevel": "oqpsk_rx",
