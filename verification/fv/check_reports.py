@@ -100,21 +100,26 @@ def main(argv):
             problems.append(f"{path}: status is {rep.get('status')!r}, expected "
                             f"'fail' (negative control detected nothing)")
         tests = rep.get("tests")
-        failures = ([t.get("error_message") for t in tests
+        failures = ([t for t in tests
                      if isinstance(t, dict) and t.get("status") == "failed"]
                     if isinstance(tests, list) else [])
-        matches = sum(1 for m in failures
-                      if isinstance(m, str) and re.search(neg["reason"], m))
+        matching_names = set()
+        for test in failures:
+            name = test.get("name")
+            message = test.get("error_message")
+            if (isinstance(name, str) and name and isinstance(message, str)
+                    and re.search(neg["reason"], message)):
+                matching_names.add(name)
         min_matches = neg["min_matches"]
         if not failures:
             problems.append(f"{path}: no failed test recorded")
-        elif matches < min_matches:
+        elif len(matching_names) < min_matches:
             if min_matches == 1:
                 problems.append(f"{path}: failed for the wrong reason; no "
                                 f"error_message matches {neg['reason']!r}")
             else:
                 problems.append(
-                    f"{path}: failed for the wrong reason; {matches} of "
+                    f"{path}: failed for the wrong reason; {len(matching_names)} of "
                     f"{min_matches} required failed tests match "
                     f"{neg['reason']!r}")
     expected = ({f"{b['name']}.json" for b in suite.POSITIVE}

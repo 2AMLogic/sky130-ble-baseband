@@ -217,6 +217,17 @@ def test_top_negative_counts_distinct_failed_test_records(report_dir, capsys):
             f"failed for the wrong reason; 1 of 7") in r.stderr
 
 
+def test_top_negative_counts_duplicate_test_name_once(report_dir, capsys):
+    name = "top.negative.json"
+    report = json.loads((COMMITTED / name).read_text())
+    report["tests"] = [report["tests"][0]] * report["test_count"]
+    r = run_checker(capsys, report_dir, {name: json.dumps(report)})
+
+    assert r.returncode == 1
+    assert (f"ERROR: {report_dir / name}: "
+            f"failed for the wrong reason; 1 of 7") in r.stderr
+
+
 def test_le1m_tx_negative_requires_txdev_field_mismatch(report_dir, capsys):
     """LE 1M TX requires a mismatch in the `txdev` field, not just any
     `first mismatch ... expected=` report."""
