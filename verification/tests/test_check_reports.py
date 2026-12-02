@@ -199,13 +199,13 @@ def test_top_negative_requires_all_seven_matching_failures(report_dir, capsys):
     assert r.returncode == 1
     assert "Traceback" not in r.stderr
     assert (f"ERROR: {report_dir / 'top.negative.json'}: "
-            f"failed for the wrong reason; 1 of 7") in r.stderr
+            f"failed for the wrong reason; 1 of 8") in r.stderr
 
 
 def test_top_negative_counts_distinct_failed_test_records(report_dir, capsys):
     """Repeating `expected=` seven times inside one failed test's error_message
     still counts as one matching failed test record, not seven."""
-    repeated = " ".join(f"expected={i}" for i in range(7))
+    repeated = " ".join(f"expected={i}" for i in range(8))
     r = run_checker(
         capsys, report_dir,
         {"top.negative.json": _top_report_with_one_failure(repeated)},
@@ -214,7 +214,7 @@ def test_top_negative_counts_distinct_failed_test_records(report_dir, capsys):
     assert r.returncode == 1
     assert "Traceback" not in r.stderr
     assert (f"ERROR: {report_dir / 'top.negative.json'}: "
-            f"failed for the wrong reason; 1 of 7") in r.stderr
+            f"failed for the wrong reason; 1 of 8") in r.stderr
 
 
 def test_top_negative_counts_duplicate_test_name_once(report_dir, capsys):
@@ -225,7 +225,7 @@ def test_top_negative_counts_duplicate_test_name_once(report_dir, capsys):
 
     assert r.returncode == 1
     assert (f"ERROR: {report_dir / name}: "
-            f"failed for the wrong reason; 1 of 7") in r.stderr
+            f"failed for the wrong reason; 1 of 8") in r.stderr
 
 
 def test_le1m_tx_negative_requires_txdev_field_mismatch(report_dir, capsys):
