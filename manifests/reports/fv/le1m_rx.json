@@ -13,13 +13,13 @@
       "name": "replay_matches_model",
       "status": "passed",
       "sim_time_ns": 4125130.0,
-      "real_time_s": 103.54369759559631
+      "real_time_s": 99.09315943717957
     },
     {
       "name": "dewhitening_recovers_the_pdu",
       "status": "passed",
       "sim_time_ns": 352680.0,
-      "real_time_s": 8.714133739471436
+      "real_time_s": 8.145180463790894
     }
   ],
   "coverage": null,
@@ -32,12 +32,12 @@
     "results_xml": {
       "path": "flow/build/fv/le1m_rx/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:906f206f82eef1649e47abc65e3ac52bad7a52789f3d8a0a699847bdbfb6596b"
+      "sha256": "sha256:b7fdfba64f2df5aef0eced95be57f335475372462d6d4551f730c0dce4202a77"
     },
     "test_log": {
       "path": "flow/build/fv/le1m_rx/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:ea607f5aabd9c9ca24f9028800edeb10df1a305b94c4503293bc3e46947ae527"
+      "sha256": "sha256:e796d021b2267b3f11474dae7543382ddb5ad412eaed4f7480b99f336ef1982f"
     },
     "build_log": {
       "path": "flow/build/fv/le1m_rx/build_icarus.log",

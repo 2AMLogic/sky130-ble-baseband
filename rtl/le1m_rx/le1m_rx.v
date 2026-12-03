@@ -77,8 +77,8 @@ module le1m_rx (
     wire              fir_v;
     wire signed [8:0] fir_i, fir_q;
     wire        [8:0] fir_mag;
-    le1m_rx_fir u_fir (
-        .clk(clk), .rst_n(rst_n), .in_valid(rx_valid), .in_i(rx_i), .in_q(rx_q),
+    rx_fir #(.MODE(0)) u_fir (
+        .clk(clk), .rst_n(rst_n), .in_valid(rx_valid), .in_i(rx_i), .in_q(rx_q), .phy(1'b0),
         .out_valid(fir_v), .out_i(fir_i), .out_q(fir_q), .out_mag(fir_mag));
 
     wire               dsc_v;
