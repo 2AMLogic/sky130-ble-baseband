@@ -111,8 +111,9 @@ test-le1m-rx-negative: check-tools
 
 # 802.15.4 O-QPSK RTL (rtl/oqpsk): TX words and RX trace taps replayed through
 # cocotb + Icarus against sim/model/oqpsk_{tx,rx}.py by sample index (decision
-# 0007), including the committed golden traces. The RX top shares three LE 1M
-# stages; the `# block: oqpsk_rx` section of rtl/baseband.f names them.
+# 0007), including the committed golden traces. The RX top shares four LE 1M RX
+# stages (the channel FIR, discriminator, CORDIC and moving sum); the
+# `# block: oqpsk_rx` section of rtl/baseband.f names them.
 test-oqpsk: check-tools
 	$(PYTHON) verification/oqpsk/run_oqpsk.py $(CURDIR)/$(OQPSK)/sim
 
