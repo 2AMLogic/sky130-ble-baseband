@@ -61,12 +61,13 @@ python3 sim/sweep/ber_sweep.py --merge sim/results/<date>-<sha>/shards   # write
 `--merge` recomputes `rows` with the same `row_summary` (the BER driver's verdict rule,
 passed into the shared merge in `sweep_common.py`) and orders points by grid index, so a
 merge equals a non-sharded run at the same caps. It exits non-zero,
-naming the row or file, on a missing, duplicate or partial row; on shards that
-disagree on seed, run index, mode, stop rule, SHA or SHA provenance; and on a
-`-dirty` SHA or a `--quick` shard, so run shards from a committed tree. Use the
-same `--seed`, `--run-index` and caps for every shard (the defaults are
-unchanged). The shards are submitted as Spot batch jobs of the job kind in
-2AMLogic/2am#6381; see that reference for submission, not this repo.
+naming the row, point or file, on a missing, duplicate or partial row -- a point
+repeated inside one shard included, since each grid point is checked exactly
+once; on shards that disagree on seed, run index, mode, stop rule, SHA or SHA
+provenance; and on a `-dirty` SHA or a `--quick` shard, so run shards from a
+committed tree. Use the same `--seed`, `--run-index` and caps for every shard
+(the defaults are unchanged). The shards are submitted as Spot batch jobs of the
+job kind in 2AMLogic/2am#6381; see that reference for submission, not this repo.
 
 **`sim_git_sha` on a runner with no repo git root.** That job kind ships the tree
 as a `git archive` tarball and makes a *throwaway* git root on the instance, so

@@ -367,7 +367,9 @@ def merge_shards(shard_dir, *, full_grid, build_report):
     recomputes ``rows`` with that driver's own verdict rule.
 
     Refuses (MergeError naming the row where there is one) on a missing,
-    duplicate or partial row; on a shard missing a required field (``mode``,
+    duplicate or partial row -- the points, sorted by grid index, must match
+    the enumerated grid one for one, so a point repeated inside one shard is
+    refused as well; on a shard missing a required field (``mode``,
     ``base_seed``, ``stop_rule`` with its ``min_errors`` / ``packet_cap`` /
     ``max_length_packet_cap``, ``sim_git_sha``, ``prng`` or ``points``); on
     shards that disagree on seed / run index / stop rule / SHA / SHA
@@ -417,19 +419,25 @@ def merge_shards(shard_dir, *, full_grid, build_report):
                 raise MergeError(f"duplicate row {row}: in {owner[row]} and {n}")
             owner[row] = n
         points.extend(rep["points"])
-    want = {}
-    for idx, (row, *_rest) in enumerate(full_grid()):
-        want.setdefault(row, set()).add(idx)
-    for row in want:
-        have = {p["point_index"] for p in points if p["row_id"] == row}
+    want = [(idx, row) for idx, (row, *_rest) in enumerate(full_grid())]
+    grid_rows = dict.fromkeys(row for _, row in want)
+    for row in grid_rows:
         if row not in owner:
             raise MergeError(f"missing row {row}")
-        if have != want[row]:
-            raise MergeError(f"row {row}: point indices {sorted(have)} != expected {sorted(want[row])}")
     for row in owner:
-        if row not in want:
+        if row not in grid_rows:
             raise MergeError(f"unexpected row {row}")
     points.sort(key=lambda p: p["point_index"])
+    for p, (idx, row) in zip(points, want):
+        if (p["point_index"], p["row_id"]) != (idx, row):
+            raise MergeError(f"point index {p['point_index']} (row {p['row_id']}): "
+                             f"expected index {idx} (row {row})")
+    if len(points) > len(want):
+        p = points[len(want)]
+        raise MergeError(f"unexpected point index {p['point_index']} (row {p['row_id']})")
+    if len(points) < len(want):
+        idx, row = want[len(points)]
+        raise MergeError(f"missing point index {idx} (row {row})")
     sr = first["stop_rule"]
     args = argparse.Namespace(quick=False, seed=first["base_seed"], min_errors=sr["min_errors"],
                               packet_cap=sr["packet_cap"],
