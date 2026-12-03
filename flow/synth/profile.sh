@@ -107,19 +107,22 @@ if [ "$NOABC" -eq 1 ] && [ "$ROUTE" != plain ] && [ "$ROUTE" != noabc ]; then
 fi
 if [ "$NOABC" -eq 1 ]; then ROUTE=noabc; fi
 
-# route -> yosys command after the file reads (<m>, <LIB> substituted at call
-# time; the file reads themselves are READS, built once below)
-PRE_READ="hierarchy -check -top <m>; "
+# route -> yosys command after the file reads, as printf formats that
+# pre_cmd / map_cmd fill from their <module> and <liberty> arguments, so both
+# reach yosys literally: a `${v//<LIB>/$LIB}` fill read an `&` in the path as
+# the placeholder itself (Bash 5.2 patsub_replacement, issue #329). The file
+# reads themselves are READS, built once below.
+PRE_FMT='hierarchy -check -top %s'
 case "$ROUTE" in
-  plain)        MAP_CMD='synth -top <m>' ;;
-  noabc)        MAP_CMD='synth -top <m> -noabc' ;;
-  noabc_map)    MAP_CMD='synth -top <m> -noabc; dfflibmap -liberty <LIB>; abc -liberty <LIB>' ;;
-  noabc_mapfast) MAP_CMD='synth -top <m> -noabc; dfflibmap -liberty <LIB>; abc -fast -liberty <LIB>' ;;
-  noabc_abc9)   MAP_CMD='synth -top <m> -abc9' ;;
-  noabc_minmap) MAP_CMD='synth -top <m> -noabc; dfflibmap -liberty <LIB>; abc -liberty <LIB> -script +strash;,map' ;;
+  plain)        MAP_FMT='synth -top %s' ;;
+  noabc)        MAP_FMT='synth -top %s -noabc' ;;
+  noabc_map)    MAP_FMT='synth -top %s -noabc; dfflibmap -liberty %s; abc -liberty %s' ;;
+  noabc_mapfast) MAP_FMT='synth -top %s -noabc; dfflibmap -liberty %s; abc -fast -liberty %s' ;;
+  noabc_abc9)   MAP_FMT='synth -top %s -abc9' ;;
+  noabc_minmap) MAP_FMT='synth -top %s -noabc; dfflibmap -liberty %s; abc -liberty %s -script +strash;,map' ;;
 esac
 if [ "$ROUTE" = noabc_abc9 ]; then
-  PRE_READ="read_liberty -lib <LIB>; hierarchy -check -top <m>; "
+  PRE_FMT='read_liberty -lib %s; hierarchy -check -top %s'
 fi
 
 # Liberty: resolve like the Makefile (flow/versions.mk, CIEL_HOME/PDK_ROOT
@@ -170,10 +173,22 @@ else
   mods=$(for f in $files; do basename "$f" .v; done)
 fi
 
+pre_cmd() { # <module> <liberty> -> the commands before the mapping
+  if [ "$ROUTE" = noabc_abc9 ]; then printf "$PRE_FMT" "$2" "$1"
+  else printf "$PRE_FMT" "$1"; fi
+}
+
+map_cmd() { # <module> <liberty> -> the route's mapping commands
+  local m=$1 lib=$2
+  case "$ROUTE" in
+    noabc_map|noabc_mapfast|noabc_minmap) printf "$MAP_FMT" "$m" "$lib" "$lib" ;;
+    *) printf "$MAP_FMT" "$m" ;;
+  esac
+}
+
 read_cmd() { # <module> -> full yosys -p string for the selected route
-  local m=$1 pre=$PRE_READ map=$MAP_CMD
-  pre=${pre//<m>/$m}; pre=${pre//<LIB>/$LIB}; map=${map//<m>/$m}; map=${map//<LIB>/$LIB}
-  printf '%s%s %s' "$READS" "${pre%"${pre##*[! ]}"}" "$map"
+  local m=$1
+  printf '%s%s; %s' "$READS" "$(pre_cmd "$m" "$LIB")" "$(map_cmd "$m" "$LIB")"
 }
 
 run_yosys() { # log tl [wrapper argv ...] -> one bounded yosys run of $CMDBUF
@@ -373,7 +388,7 @@ done
   echo "  \"command\": \"$(case $ROUTE in
     plain) echo 'synth -top <module> (generic, no -flatten, no liberty)' ;;
     noabc) echo 'synth -top <module> -noabc (generic, no -flatten, no liberty)' ;;
-    *) echo "$MAP_CMD" | sed 's/<m>/<module>/g; s/<LIB>/<liberty>/g' ;;
+    *) map_cmd '<module>' '<liberty>' ;;
   esac)\","
   echo "  \"timeout_s\": $TMO,"
   echo "  \"noabc\": $([ "$ROUTE" = noabc ] && echo true || echo false),"
