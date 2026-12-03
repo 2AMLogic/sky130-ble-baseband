@@ -382,6 +382,57 @@ def test_merge_refuses_duplicate_row(tiny, tmp_path, capsys):
     _assert_merge_refused(d, tmp_path / "o.json", capsys, "duplicate row le1m_cfo")
 
 
+def _rewrite_shard(path, points):
+    rep = json.loads(path.read_text())
+    rep["points"] = points
+    path.write_text(json.dumps(rep, indent=1, sort_keys=True) + "\n")
+
+
+@pytest.mark.parametrize("index", ["92", None, 92.0, True])
+def test_merge_refuses_non_integer_point_index(tiny, tmp_path, capsys, index):
+    d = _copy(tiny[1], tmp_path)
+    path = d / "negative_control.json"
+    points = json.loads(path.read_text())["points"]
+    points[0]["point_index"] = index
+    _rewrite_shard(path, points)
+    _assert_merge_refused(d, tmp_path / "o.json", capsys,
+                          f"row negative_control: expected integer point index, got {index!r}")
+
+
+def test_merge_refuses_a_point_repeated_within_one_shard(tiny, tmp_path, capsys):
+    """Issue #319: a second copy of one point inside a complete single-row
+    shard. The per-row index *set* could not see it -- two copies pass the same
+    check as one -- so the repeat reached both the point list and the row
+    summary, where a graded point counted twice. Each grid point is checked
+    exactly once, and the refusal names the repeated point's index and row."""
+    d = _copy(tiny[1], tmp_path)
+    rep = json.loads((d / "le1m_cfo.json").read_text())
+    rep["points"].append(next(p for p in rep["points"] if p["point_index"] == 14))
+    _rewrite_shard(d / "le1m_cfo.json", rep["points"])
+    _assert_merge_refused(d, tmp_path / "o.json", capsys, "point index 14 (row le1m_cfo)")
+
+
+def test_merge_refuses_a_point_dropped_from_one_shard(tiny, tmp_path, capsys):
+    """The partial-row refusal beside #319: a shard missing one of its points
+    is refused, naming the missing grid point rather than passing on a length."""
+    d = _copy(tiny[1], tmp_path)
+    rep = json.loads((d / "le1m_cfo.json").read_text())
+    _rewrite_shard(d / "le1m_cfo.json", [p for p in rep["points"] if p["point_index"] != 14])
+    _assert_merge_refused(d, tmp_path / "o.json", capsys, "expected index 14 (row le1m_cfo)")
+
+
+def test_merge_orders_reversed_shards_like_the_single_run(tiny, tmp_path):
+    """Issue #319: validation compares the points sorted by grid index, so a
+    shard stored out of index order stays valid and merges to the same bytes."""
+    d = _copy(tiny[1], tmp_path)
+    for f in d.iterdir():
+        rep = json.loads(f.read_text())
+        _rewrite_shard(f, list(reversed(rep["points"])))
+    out = tmp_path / "ber.json"
+    assert ber_sweep.main(["--merge", str(d), "--out", str(out)]) == 0
+    assert out.read_bytes() == tiny[0].read_bytes()
+
+
 def test_merge_refuses_seed_mismatch(tiny, tmp_path, capsys):
     d = _copy(tiny[1], tmp_path)
     _rewrite(d / "le1m_clock.json", base_seed=2)

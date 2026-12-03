@@ -10,11 +10,11 @@
 //   bb_rx_adapt     receiver trace taps -> octets, descriptor, filters
 //   bb_tx_path      FIFO / ACK frame -> le1m_tx or oqpsk_tx
 //   mac_*           T_IFS response, auto-ACK, ACK wait, trigger
-//   le1m_rx_fir, oqpsk_rx_fir, le1m_rx_disc, le1m_rx_cordic, le1m_rx_be, oqpsk_rx_be
+//   rx_fir, le1m_rx_disc, le1m_rx_cordic, le1m_rx_be, oqpsk_rx_be
 //                        the two receivers, stage by stage rather than through
-//                        the standalone le1m_rx / oqpsk_rx: the discriminator and
-//                        CORDIC are one pair shared by the PHYs (they never run
-//                        together); only the selected PHY gets samples
+//                        the standalone le1m_rx / oqpsk_rx: the FIR, discriminator
+//                        and CORDIC are one chain shared by the PHYs (they never
+//                        run together); only the selected PHY gets samples
 //
 // CLK_MHZ is the clock in MHz (32 target, 16 fallback); the lower-MAC counts are
 // derived from it. The L_DIG counts are the measured L_rx + L_tx of this
@@ -151,23 +151,21 @@ module baseband_top #(
     wire [31:0] le_ev_i, oq_ev_i;       // sample indices: trace only
     wire [23:0] le_ev_val, oq_ev_val;
 
-    // fe_phy changes in S_IDLE with rx_run low. Each capture starts with the
-    // selected FIR, backend and shared integrator reset. The backend counters
-    // qualify history taps once their samples belong to this capture.
-    wire              le_fir_v, oq_fir_v;
-    wire signed [8:0] le_fir_i, le_fir_q, oq_fir_i, oq_fir_q;
-    wire        [8:0] le_fir_mag, oq_fir_mag;
-    le1m_rx_fir u_le_fir (
-        .clk(clk), .rst_n(le_rst), .in_valid(rxv & ~phy), .in_i(rx_i), .in_q(rx_q),
-        .out_valid(le_fir_v), .out_i(le_fir_i), .out_q(le_fir_q), .out_mag(le_fir_mag));
-    oqpsk_rx_fir u_oq_fir (
-        .clk(clk), .rst_n(oq_rst), .in_valid(rxv & phy), .in_i(rx_i), .in_q(rx_q),
-        .out_valid(oq_fir_v), .out_i(oq_fir_i), .out_q(oq_fir_q), .out_mag(oq_fir_mag));
-
-    wire              fir_v   = phy ? oq_fir_v   : le_fir_v;
-    wire signed [8:0] fir_i   = phy ? oq_fir_i   : le_fir_i;
-    wire signed [8:0] fir_q   = phy ? oq_fir_q   : le_fir_q;
-    wire        [8:0] fir_mag = phy ? oq_fir_mag : le_fir_mag;
+    // One receiver front end, not two. The standalone le1m_rx and oqpsk_rx each
+    // instantiate their own FIR (rx_fir at MODE 0 and MODE 1) plus le1m_rx_disc
+    // and le1m_rx_cordic, but the PHYs are exclusive (fe_phy only changes in
+    // S_IDLE, where rx_run is low), so here one rx_fir at MODE 2 -- the FIR of
+    // the selected PHY over one history -- feeds one shared discriminator +
+    // CORDIC, all reset with the capture. During an LE capture rx_rst equals
+    // le_rst and the 15.4 backend sits in reset; during a 15.4 capture rx_rst
+    // equals oq_rst and the LE one does. Every stage therefore sees the inputs
+    // and reset edges the standalone wrapper gives it, cycle for cycle.
+    wire              fir_v;
+    wire signed [8:0] fir_i, fir_q;
+    wire        [8:0] fir_mag;
+    rx_fir #(.MODE(2)) u_rx_fir (
+        .clk(clk), .rst_n(rx_rst), .in_valid(rxv), .in_i(rx_i), .in_q(rx_q), .phy(phy),
+        .out_valid(fir_v), .out_i(fir_i), .out_q(fir_q), .out_mag(fir_mag));
 
     wire               dsc_v;
     wire signed [18:0] dsc_re, dsc_im;

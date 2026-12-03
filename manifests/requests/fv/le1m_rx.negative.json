@@ -2,7 +2,7 @@
   "schema": "klt.functional_verification.request/1",
   "engine": "icarus",
   "sources": [
-    "../../../rtl/le1m_rx/le1m_rx_fir.v",
+    "../../../rtl/le1m_rx/rx_fir.v",
     "../../../rtl/le1m_rx/le1m_rx_disc.v",
     "../../../rtl/le1m_rx/le1m_rx_cordic.v",
     "../../../rtl/le1m_rx/rx_moving_sum.v",

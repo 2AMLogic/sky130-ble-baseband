@@ -12,8 +12,22 @@
 //   rx_i/rx_q -> FIR -> products -> CORDIC angle -> 4-sample chip sum
 //             -> 16 correlators x 31 taps -> preamble/SFD search -> packet engine
 //
-// The standalone wrapper owns its integrator and integrated-sample history.
-// baseband_top shares these stages across PHYs and drives the same backend.
+// Everything after the integrated-sample history is `oqpsk_rx_be` (rtl/oqpsk/oqpsk_rx_be.v): the
+// same backend baseband_top instantiates beside the one discriminator and
+// CORDIC it shares with the LE 1M receiver, so this standalone wrapper and the
+// integrated top wire the stages identically.
+//
+// The channel FIR is the shared rx_fir (rtl/le1m_rx/rx_fir.v) at MODE 1, where
+// the LE 1M chain uses MODE 0: one module for the two PHYs' symmetric folded
+// channel filters and their RSSI magnitude. The discriminator products and the
+// CORDIC are the LE 1M receiver's modules, instantiated unchanged
+// (rtl/le1m_rx/le1m_rx_disc.v, le1m_rx_cordic.v): the
+// model shares le1m_rx.discriminate between the two PHYs. The chip integrator
+// is the shared rx_moving_sum (rtl/le1m_rx/rx_moving_sum.v), at N=4 where the
+// LE 1M chain uses N=8: the model's le1m_rx.integrate is the same sliding
+// sum at either window length. The standalone wrapper owns its integrator
+// and integrated-sample history (rx_sample_hist); baseband_top shares both
+// across PHYs and drives the same backend. Everything after the chip sum is new.
 //
 // One packet per capture, as the model: after the SFD the engine decodes one
 // packet (or runs to rx_flush), then stays quiet until rst_n.
@@ -72,8 +86,8 @@ module oqpsk_rx (
     wire              fir_v;
     wire signed [8:0] fir_i, fir_q;
     wire        [8:0] fir_mag;
-    oqpsk_rx_fir u_fir (
-        .clk(clk), .rst_n(rst_n), .in_valid(rx_valid), .in_i(rx_i), .in_q(rx_q),
+    rx_fir #(.MODE(1)) u_fir (
+        .clk(clk), .rst_n(rst_n), .in_valid(rx_valid), .in_i(rx_i), .in_q(rx_q), .phy(1'b1),
         .out_valid(fir_v), .out_i(fir_i), .out_q(fir_q), .out_mag(fir_mag));
 
     wire               dsc_v;
