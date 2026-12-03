@@ -19,8 +19,8 @@ module le1m_rx_pkt #(
     input  wire                 found,
     input  wire                 found_flush,
     input  wire [31:0]          found_t,
-    input  wire signed [31:0]   found_corr,
-    input  wire signed [31:0]   found_sumv,
+    input  wire [24:0]          found_corr,
+    input  wire signed [24:0]   found_sumv,
     input  wire [19:0]          found_w,
     input  wire [31:0]          n_cnt,
     input  wire [HIST_W*19-1:0] hist,
@@ -56,24 +56,26 @@ module le1m_rx_pkt #(
     localparam [23:0] CRC_POLY = 24'h00065B;
     localparam [31:0] SPS = 32'd8;
     localparam [31:0] TIMING_SPAN = 32'd2;
-    localparam signed [31:0] TIMING_THRESHOLD = 32'sd48;
+    localparam signed [23:0] TIMING_THRESHOLD = 24'sd48;
     localparam [31:0] HOFF_MAX = HIST_W - 5;    // largest offset with offset+4 in the window
     localparam        HOFF_W  = $clog2(HIST_W);  // holds every clamped offset 0 .. HOFF_MAX
 
     reg [4:0] state;
 
-    // acquisition result
-    reg signed [31:0] corr_r, sumv_r;
+    // acquisition result: found_corr in [163840, 20971480], so amp ~ corr / 40
+    // sits in [4098, 524479] < 2^20 (strictly >= 4098, never < 1)
+    reg        [24:0] corr_r;
+    reg signed [24:0] sumv_r;
     reg        [19:0] w_r;
-    reg signed [26:0] amp;                      // raw ~ corr / 40 in P_I1, clamped to [1, 53,706,752] in P_I2
+    reg        [19:0] amp;
     reg        [4:0]  inv_a;
     reg        [2:0]  dcnt;
     reg        [16:0] rem;                      // loaded with 65536, only decremented
 
     // packet state
     reg [31:0]        t;
-    reg signed [31:0] d;
-    reg signed [31:0] tacc;
+    reg signed [20:0] d;                        // invariant in [-786623, +786622]
+    reg signed [23:0] tacc;                     // <= 2080 symbols * 3969 < 2^23
     reg [11:0]        sym, want;
     reg [6:0]         len_r;           // header bits 8..14; bit 15 is used as it is decoded
     reg [23:0]        crc_r;
@@ -91,56 +93,63 @@ module le1m_rx_pkt #(
     reg        e_b;
 
     // ---- combinational helpers -------------------------------------------
-    function signed [7:0] pattern_sum(input [31:0] aa);   // sum of the +/-1 pattern
-        integer ii, pc;
+    function [3:0] pc8(input [7:0] x);
+        reg [1:0] a0, a1, a2, a3;
+        reg [2:0] b0, b1;
         begin
-            pc = 4;                                        // preamble 0x55 / 0xAA: four ones
-            for (ii = 0; ii < 32; ii = ii + 1) pc = pc + {31'd0, aa[ii]};
-            pattern_sum = pc[7:0] + pc[7:0] - 8'd40;
+            a0 = {1'b0, x[0]} + {1'b0, x[1]};
+            a1 = {1'b0, x[2]} + {1'b0, x[3]};
+            a2 = {1'b0, x[4]} + {1'b0, x[5]};
+            a3 = {1'b0, x[6]} + {1'b0, x[7]};
+            b0 = {1'b0, a0} + {1'b0, a1};
+            b1 = {1'b0, a2} + {1'b0, a3};
+            pc8 = {1'b0, b0} + {1'b0, b1};
         end
     endfunction
 
-    function [23:0] clip24(input signed [31:0] x);
-        begin
-            if (x > 32'sd8388607)        clip24 = 24'h7FFFFF;
-            else if (x < -32'sd8388608)  clip24 = 24'h800000;
-            else                         clip24 = x[23:0];
-        end
-    endfunction
-
-    wire signed [7:0] psum = pattern_sum(access_address);
+    // pattern_sum = 2 * (popcount(access_address) - 16); half_psum in [-16, +16]
+    wire [5:0] pc_aa = ({2'd0, pc8(access_address[7:0])}   + {2'd0, pc8(access_address[15:8])})
+                     + ({2'd0, pc8(access_address[23:16])} + {2'd0, pc8(access_address[31:24])});
+    wire signed [5:0] half_psum = $signed(pc_aa - 6'd16);
 
     // symbol arithmetic (valid in P_CALC)
-    wire [31:0]        tn      = t + SPS;
-    wire signed [31:0] s0x     = {{13{s0[18]}}, s0};
-    wire signed [31:0] spx     = {{13{sp[18]}}, sp};
-    wire signed [31:0] smx     = {{13{sm[18]}}, sm};
-    wire signed [31:0] v       = s0x - d;
-    wire               b0      = (v > 0);
-    wire               b       = b0 ^ (dewhiten_en & lfsr[0]);
-    wire signed [31:0] spd     = spx - d;
-    wire signed [31:0] smd     = smx - d;
-    wire signed [31:0] e_err   = ((spd < 0) ? -spd : spd) - ((smd < 0) ? -smd : smd);
-    wire signed [36:0] prod    = e_err * $signed({1'b0, inv_a});    // |e_err * inv_a| < 2^36; only prod[36:12] is used
-    wire signed [31:0] tacc_p  = tacc + {{7{prod[36]}}, prod[36:12]};
-    wire               up_step = (tacc_p >= TIMING_THRESHOLD);
-    wire               dn_step = (tacc_p <= -TIMING_THRESHOLD);
-    wire signed [31:0] tacc_n  = up_step ? tacc_p - TIMING_THRESHOLD
-                               : dn_step ? tacc_p + TIMING_THRESHOLD : tacc_p;
-    wire [31:0]        t_new   = up_step ? tn + 32'd1 : dn_step ? tn - 32'd1 : tn;
-    wire [1:0]         step_c  = up_step ? 2'b01 : dn_step ? 2'b11 : 2'b00;
-    wire signed [31:0] amp_x   = {{5{amp[26]}}, amp};
-    wire signed [31:0] d_new   = d + ((v - (b0 ? amp_x : -amp_x)) >>> 6);
-    wire [11:0]        sym_n   = sym + 12'd1;
-    wire [11:0]        len_pdu = 12'd16 + {1'b0, b, len_r, 3'b000};   // 16 + 8*length at sym 15
-    wire [11:0]        want_n  = (sym == 12'd15) ? len_pdu + 12'd24 : want;
-    wire               crc_fb  = crc_r[23] ^ b;
-    wire               in_pdu  = (sym < 12'd16) || (sym + 12'd24 < want);
+    // Reverse triangle inequality: ||sp - d| - |sm - d|| <= |sp - sm| <= 2^19 - 1.
+    wire [31:0]        tn       = t + SPS;
+    wire signed [21:0] s0x      = {{3{s0[18]}}, s0};
+    wire signed [21:0] spx      = {{3{sp[18]}}, sp};
+    wire signed [21:0] smx      = {{3{sm[18]}}, sm};
+    wire signed [21:0] dx       = {d[20], d};
+    wire signed [21:0] v        = s0x - dx;
+    wire               b0       = (v > 0);
+    wire               b        = b0 ^ (dewhiten_en & lfsr[0]);
+    wire signed [21:0] spd      = spx - dx;
+    wire signed [21:0] smd      = smx - dx;
+    wire        [20:0] abs_spd  = spd[21] ? -spd[20:0] : spd[20:0];
+    wire        [20:0] abs_smd  = smd[21] ? -smd[20:0] : smd[20:0];
+    wire signed [21:0] e_diff   = $signed({1'b0, abs_spd}) - $signed({1'b0, abs_smd});
+    wire signed [19:0] e_err    = e_diff[19:0];
+    wire signed [25:0] prod     = e_err * $signed({1'b0, inv_a});    // |e_err * inv_a| < 2^25; only prod[25:12] is used
+    wire signed [23:0] tacc_p   = tacc + {{10{prod[25]}}, prod[25:12]};
+    wire               up_step  = (tacc_p >= TIMING_THRESHOLD);
+    wire               dn_step  = (tacc_p <= -TIMING_THRESHOLD);
+    wire signed [23:0] tacc_n   = up_step ? tacc_p - TIMING_THRESHOLD
+                                : dn_step ? tacc_p + TIMING_THRESHOLD : tacc_p;
+    wire [31:0]        t_new    = up_step ? tn + 32'd1 : dn_step ? tn - 32'd1 : tn;
+    wire [1:0]         step_c   = up_step ? 2'b01 : dn_step ? 2'b11 : 2'b00;
+    wire signed [21:0] amp_x    = $signed({2'd0, amp});
+    wire signed [21:0] d_err    = v - (b0 ? amp_x : -amp_x);
+    wire signed [20:0] d_new    = d + {{5{d_err[21]}}, d_err[21:6]};
+    wire [11:0]        sym_n    = sym + 12'd1;
+    wire [11:0]        len_pdu  = 12'd16 + {1'b0, b, len_r, 3'b000};   // 16 + 8*length at sym 15
+    wire [11:0]        want_n   = (sym == 12'd15) ? len_pdu + 12'd24 : want;
+    wire               crc_fb   = crc_r[23] ^ b;
+    wire               in_pdu   = (sym < 12'd16) || (sym + 12'd24 < want);
 
     // emission values, from the registers as P_CALC left them (valid in P_EM_*)
+    // |d| < 2^20 << 2^23 - 1, so 24-bit saturation never clips
     wire [31:0]        t_pre    = t - {{30{step_sh[1]}}, step_sh[1:0]};
     wire [11:0]        sym_prev = sym - 12'd1;
-    wire        [23:0] d_clip   = clip24(d);
+    wire        [23:0] d_clip   = {{3{d[20]}}, d};
 
     // P_TRL: boundary kk sits in tb_base; the step taken at kk moves to kk+1
     wire [4:0]         trl_bit  = {sym[3:0] - kk[3:0] - 4'd1, 1'b0};
@@ -152,35 +161,28 @@ module le1m_rx_pkt #(
     wire        off_over = (off_raw > HOFF_MAX);
     wire [HOFF_W-1:0] off = off_over ? HOFF_MAX[HOFF_W-1:0] : off_raw[HOFF_W-1:0];
 
-    // the three samples of a symbol: constant-offset 19-bit slices of hist,
-    // one of k = 0 .. HOFF_MAX, picked by off
-    reg signed [18:0] sp_c, s0_c, sm_c;
-    integer k;
-    always @* begin
-        sp_c = hist[0*19 +: 19];
-        s0_c = hist[2*19 +: 19];
-        sm_c = hist[4*19 +: 19];
-        for (k = HOFF_MAX; k > 0; k = k - 1) begin
-            if (off == k[HOFF_W-1:0]) begin
-                sp_c = hist[k*19 +: 19];
-                s0_c = hist[(k+2)*19 +: 19];
-                sm_c = hist[(k+4)*19 +: 19];
-            end
-        end
-    end
+    // the three samples of a symbol: one 57-bit word per legal offset k,
+    // three constant 19-bit slices of hist; the word at index off is picked
+    wire [56:0] windows [0:HOFF_MAX];
+    genvar k;
+    generate for (k = 0; k <= HOFF_MAX; k = k + 1) begin : gen_window
+        assign windows[k] = {hist[(k+4)*19 +: 19], hist[(k+2)*19 +: 19], hist[k*19 +: 19]};
+    end endgenerate
+    wire signed [18:0] sp_c, s0_c, sm_c;
+    assign {sm_c, s0_c, sp_c} = windows[off];
 
     // amplitude amp ~ corr / 40; offset estimate at sync: round-half-up on
-    // the magnitude of dk0, sign restored. dk0 is signed throughout (psum is
-    // negative for an access address with fewer than 16 one-bits), |dk0| < 2^33.
+    // the magnitude of dk0, sign restored. dk0 is signed throughout (half_psum
+    // is negative for an access address with fewer than 16 one-bits), |dk0| < 2^25.
     // P_I1 and P_I2 sit in disjoint cycles, so one * 1639 + 32768 serves both.
-    wire signed [33:0] dk0      = $signed({{2{sumv_r[31]}}, sumv_r}) - amp * psum;
-    wire        [32:0] abs_dk0  = dk0[33] ? -dk0[32:0] : dk0[32:0];
-    wire signed [33:0] mul_in   = (state == P_I1) ? {{2{corr_r[31]}}, corr_r}
-                                                  : $signed({1'b0, abs_dk0});
-    wire signed [43:0] mul_out  = {{10{mul_in[33]}}, mul_in} * 44'sd1639 + 44'sd32768;
-    wire signed [27:0] dk_round = dk0[33] ? -$signed({1'b0, mul_out[42:16]})
-                                          :  $signed({1'b0, mul_out[42:16]});
-    wire        _unused   = &{1'b0, mul_out[43], mul_out[15:0], prod[11:0]};
+    wire signed [24:0] amp_hpsum = $signed({1'b0, amp}) * half_psum;
+    wire signed [25:0] dk0       = $signed({sumv_r[24], sumv_r}) - $signed({amp_hpsum, 1'b0});
+    wire        [24:0] abs_dk0   = dk0[25] ? -dk0[24:0] : dk0[24:0];
+    wire        [24:0] mul_in    = (state == P_I1) ? corr_r : abs_dk0;
+    wire        [35:0] mul_out   = {11'd0, mul_in} * 36'd1639 + 36'd32768;
+    wire signed [20:0] dk_round  = dk0[25] ? -$signed({1'b0, mul_out[35:16]})
+                                           :  $signed({1'b0, mul_out[35:16]});
+    wire        _unused   = &{1'b0, d_err[5:0], e_diff[21:20], mul_out[15:0], prod[11:0]};
 
     // RSSI: (window sum * 205 + 2^15) >> 16
     /* verilator lint_off UNUSEDSIGNAL */
@@ -210,12 +212,11 @@ module le1m_rx_pkt #(
                     state   <= P_I1;
                 end
                 P_I1: begin
-                    amp   <= mul_out[42:16];                                // ~ corr / 40
+                    amp   <= mul_out[35:16];                                // ~ corr / 40
                     state <= P_I2;
                 end
                 P_I2: begin
-                    amp <= (amp < 27'sd1) ? 27'sd1 : amp;
-                    d   <= {{4{dk_round[27]}}, dk_round};
+                    d     <= dk_round;
                     state <= P_I3;
                 end
                 P_I3: begin
@@ -226,7 +227,7 @@ module le1m_rx_pkt #(
                     state    <= P_DIV;
                 end
                 P_DIV: begin                                   // inv_a = floor(65536 / amp), 5 bits
-                    if (!(|amp[26:17]) && ({4'd0, rem} >= ({4'd0, amp[16:0]} << dcnt))) begin
+                    if (!(|amp[19:17]) && ({4'd0, rem} >= ({4'd0, amp[16:0]} << dcnt))) begin
                         rem        <= rem - (amp[16:0] << dcnt);
                         inv_a[dcnt] <= 1'b1;
                     end
@@ -246,7 +247,7 @@ module le1m_rx_pkt #(
                     ev_index   <= t;
                     ev_value   <= d_clip;
                     sym        <= 12'd0;
-                    tacc       <= 32'sd0;
+                    tacc       <= 24'sd0;
                     want       <= 12'd16;
                     len_r      <= 7'd0;
                     crc_r      <= crc_init;

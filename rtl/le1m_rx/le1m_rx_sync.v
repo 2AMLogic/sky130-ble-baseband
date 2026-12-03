@@ -36,8 +36,8 @@ module le1m_rx_sync #(
     output reg                found,           // one-cycle pulse
     output reg                found_flush,     // found was forced by flush (follows `found`)
     output reg         [31:0] found_t,         // sync sample index (last access-address symbol)
-    output wire signed [31:0] found_corr,
-    output wire signed [31:0] found_sumv,      // sum of the 40 taps at the winner
+    output wire        [24:0] found_corr,
+    output wire signed [24:0] found_sumv,      // sum of the 40 taps at the winner
     output reg         [19:0] found_w          // RSSI window sum ending at found_t
 );
     localparam RW    = 320;                    // RSSI window, samples
@@ -64,6 +64,8 @@ module le1m_rx_sync #(
     wire [8:0]  mag_old = (n_cnt >= RW) ? magmem[wp] : 9'd0;
     wire [19:0] wsum_next = wsum + {11'd0, in_mag} - {11'd0, mag_old};
 
+    // Beyond the packet window, only every eighth history word feeds a sync tap.
+    wire _unused_history = &{1'b0, hv};
     assign hist = hv[HIST_W*19-1:0];
 
     always @(posedge clk) begin
@@ -98,45 +100,102 @@ module le1m_rx_sync #(
     reg        [31:0] m_t;
     reg               m_ok;
 
-    // Combinational view of the shifted history; only the registered results
-    // below are used sequentially, so the clocked block has no blocking writes.
-    reg signed [18:0] tap_c;
-    reg signed [21:0] sum8_c;
-    reg signed [18:0] d_c;
-    reg signed [24:0] met_sumv;
-    reg signed [19:0] w_c, nw_c, sw_c;
-    reg        [18:0] abs_w_c;
-    reg signed [25:0] met_corr;
-    reg        [24:0] met_mag;
-    integer           jj;
-
-    always @* begin
-        sum8_c = 22'sd0;
-        for (jj = 0; jj < 8; jj = jj + 1) begin
-            tap_c  = hv[(SPAN - 8*jj)*19 +: 19];
-            sum8_c = sum8_c + $signed({{3{tap_c[18]}}, tap_c});
+    // Combinational view of the shifted history. Using -x = ~x + 1, each tap
+    // needs only bitwise XOR (ab_1c, sw_1c) with no carry-propagating negators
+    // or muxes; the forty +1 carry-ins collapse into two 6-bit popcounts added
+    // once into 6-deep balanced binary adder trees.
+    function [3:0] pc8(input [7:0] x);
+        reg [1:0] a0, a1, a2, a3;
+        reg [2:0] b0, b1;
+        begin
+            a0 = {1'b0, x[0]} + {1'b0, x[1]};
+            a1 = {1'b0, x[2]} + {1'b0, x[3]};
+            a2 = {1'b0, x[4]} + {1'b0, x[5]};
+            a3 = {1'b0, x[6]} + {1'b0, x[7]};
+            b0 = {1'b0, a0} + {1'b0, a1};
+            b1 = {1'b0, a2} + {1'b0, a3};
+            pc8 = {1'b0, b0} + {1'b0, b1};
         end
+    endfunction
 
-        d_c = sum8_c[21:3];
+    wire signed [18:0] tap [0:39];
+    wire signed [19:0] s1  [0:19];
+    wire signed [20:0] s2  [0:9];
+    wire signed [21:0] s3  [0:4];
 
-        met_sumv = $signed({{3{sum8_c[21]}}, sum8_c});
-        for (jj = 8; jj < 40; jj = jj + 1) begin
-            tap_c    = hv[(SPAN - 8*jj)*19 +: 19];
-            met_sumv = met_sumv + $signed({{6{tap_c[18]}}, tap_c});
+    genvar g;
+    generate
+        for (g = 0; g < 40; g = g + 1) begin : g_tap
+            assign tap[g] = hv[(SPAN - 8*g)*19 +: 19];
         end
-
-        met_corr = 26'sd0;
-        met_mag  = 25'd0;
-        for (jj = 0; jj < 40; jj = jj + 1) begin
-            tap_c    = hv[(SPAN - 8*jj)*19 +: 19];
-            w_c      = $signed({tap_c[18], tap_c}) - $signed({d_c[18], d_c});
-            nw_c     = -w_c;
-            abs_w_c  = w_c[19] ? nw_c[18:0] : w_c[18:0];
-            sw_c     = pat[jj] ? w_c : nw_c;
-            met_corr = met_corr + $signed({{6{sw_c[19]}}, sw_c});
-            met_mag  = met_mag  + {6'd0, abs_w_c};
+        for (g = 0; g < 20; g = g + 1) begin : g_s1
+            assign s1[g] = $signed({tap[2*g][18], tap[2*g]}) + $signed({tap[2*g+1][18], tap[2*g+1]});
         end
-    end
+        for (g = 0; g < 10; g = g + 1) begin : g_s2
+            assign s2[g] = $signed({s1[2*g][19], s1[2*g]}) + $signed({s1[2*g+1][19], s1[2*g+1]});
+        end
+        for (g = 0; g < 5; g = g + 1) begin : g_s3
+            assign s3[g] = $signed({s2[2*g][20], s2[2*g]}) + $signed({s2[2*g+1][20], s2[2*g+1]});
+        end
+    endgenerate
+
+    wire signed [21:0] sum8_c   = s3[0];
+    wire signed [18:0] d_c      = sum8_c[21:3];
+    wire signed [22:0] s4_a     = $signed({s3[1][21], s3[1]}) + $signed({s3[2][21], s3[2]});
+    wire signed [22:0] s4_b     = $signed({s3[3][21], s3[3]}) + $signed({s3[4][21], s3[4]});
+    wire signed [23:0] s5_ab    = $signed({s4_a[22], s4_a}) + $signed({s4_b[22], s4_b});
+    wire signed [24:0] met_sumv = $signed({s5_ab[23], s5_ab}) + $signed({{3{sum8_c[21]}}, sum8_c});
+
+    wire signed [19:0] w_c   [0:39];
+    wire        [39:0] w_sgn;
+    wire        [18:0] ab_1c [0:39];
+    wire signed [19:0] sw_1c [0:39];
+    wire        [19:0] m1    [0:19];
+    wire        [20:0] m2    [0:9];
+    wire        [21:0] m3    [0:4];
+    wire signed [20:0] c1    [0:19];
+    wire signed [21:0] c2    [0:9];
+    wire signed [22:0] c3    [0:4];
+
+    generate
+        for (g = 0; g < 40; g = g + 1) begin : g_w
+            assign w_c[g]   = $signed({tap[g][18], tap[g]}) - $signed({d_c[18], d_c});
+            assign w_sgn[g] = w_c[g][19];
+            assign ab_1c[g] = w_c[g][18:0] ^ {19{w_c[g][19]}};
+            assign sw_1c[g] = w_c[g] ^ {20{~pat[g]}};
+        end
+        for (g = 0; g < 20; g = g + 1) begin : g_mc1
+            assign m1[g] = {1'b0, ab_1c[2*g]} + {1'b0, ab_1c[2*g+1]};
+            assign c1[g] = $signed({sw_1c[2*g][19], sw_1c[2*g]}) + $signed({sw_1c[2*g+1][19], sw_1c[2*g+1]});
+        end
+        for (g = 0; g < 10; g = g + 1) begin : g_mc2
+            assign m2[g] = {1'b0, m1[2*g]} + {1'b0, m1[2*g+1]};
+            assign c2[g] = $signed({c1[2*g][20], c1[2*g]}) + $signed({c1[2*g+1][20], c1[2*g+1]});
+        end
+        for (g = 0; g < 5; g = g + 1) begin : g_mc3
+            assign m3[g] = {1'b0, m2[2*g]} + {1'b0, m2[2*g+1]};
+            assign c3[g] = $signed({c2[2*g][21], c2[2*g]}) + $signed({c2[2*g+1][21], c2[2*g+1]});
+        end
+    endgenerate
+
+    wire [5:0] sgn_ones  = (({2'd0, pc8(w_sgn[7:0])}   + {2'd0, pc8(w_sgn[15:8])})
+                          + ({2'd0, pc8(w_sgn[23:16])} + {2'd0, pc8(w_sgn[31:24])}))
+                          + {2'd0, pc8(w_sgn[39:32])};
+    wire [5:0] pat_zeros = 6'd4
+                          + (({2'd0, pc8(~access_address[7:0])}   + {2'd0, pc8(~access_address[15:8])})
+                           + ({2'd0, pc8(~access_address[23:16])} + {2'd0, pc8(~access_address[31:24])}));
+
+    wire [22:0] m4_0    = {1'b0, m3[0]} + {1'b0, m3[1]};
+    wire [22:0] m4_1    = {1'b0, m3[2]} + {1'b0, m3[3]};
+    wire [22:0] m4_2    = {1'b0, m3[4]} + {17'd0, sgn_ones};
+    wire [23:0] m5_0    = {1'b0, m4_0}  + {1'b0, m4_1};
+    wire [24:0] met_mag = {1'b0, m5_0}  + {2'd0, m4_2};
+
+    wire signed [23:0] c4_0     = $signed({c3[0][22], c3[0]}) + $signed({c3[1][22], c3[1]});
+    wire signed [23:0] c4_1     = $signed({c3[2][22], c3[2]}) + $signed({c3[3][22], c3[3]});
+    wire signed [23:0] c4_2     = $signed({c3[4][22], c3[4]}) + $signed({18'd0, pat_zeros});
+    wire signed [24:0] c5_0     = $signed({c4_0[23], c4_0})   + $signed({c4_1[23], c4_1});
+    wire signed [25:0] met_corr = $signed({c5_0[24], c5_0})   + $signed({{2{c4_2[23]}}, c4_2});
 
     // met_corr >= 163840 guarantees met_corr > 0 (sign bit 0), so 8*met_corr
     // and 7*met_mag = 8*met_mag - met_mag are exact in 28-bit unsigned.
@@ -159,15 +218,18 @@ module le1m_rx_sync #(
     end
 
     // --- search / candidate window ----------------------------------------
+    // m_ok requires met_corr >= 163840 > 0 and upd only accepts strictly larger
+    // correlations, so every winner sits in [163840, 20971480] < 2^25.
     reg [1:0]         state;
     reg [2:0]         acnt;                    // candidates seen so far, minus one
-    reg signed [25:0] b_corr, found_corr_r;
+    reg signed [25:0] b_corr;
+    reg        [24:0] found_corr_r;
     reg signed [24:0] b_sumv, found_sumv_r;
     reg        [19:0] b_w;
     reg        [31:0] b_t;
 
-    assign found_corr = $signed({{6{found_corr_r[25]}}, found_corr_r});
-    assign found_sumv = $signed({{7{found_sumv_r[24]}}, found_sumv_r});
+    assign found_corr = found_corr_r;
+    assign found_sumv = found_sumv_r;
 
     wire upd = m_corr > b_corr;
 
@@ -199,7 +261,7 @@ module le1m_rx_sync #(
                         if (acnt == 3'd6) begin           // eighth candidate
                             found        <= 1'b1;
                             found_t      <= upd ? m_t : b_t;
-                            found_corr_r <= upd ? m_corr : b_corr;
+                            found_corr_r <= upd ? m_corr[24:0] : b_corr[24:0];
                             found_sumv_r <= upd ? m_sumv : b_sumv;
                             found_w      <= upd ? m_w : b_w;
                             state        <= S_HOLD;
@@ -208,7 +270,7 @@ module le1m_rx_sync #(
                         found        <= 1'b1;
                         found_flush  <= 1'b1;
                         found_t      <= b_t;
-                        found_corr_r <= b_corr;
+                        found_corr_r <= b_corr[24:0];
                         found_sumv_r <= b_sumv;
                         found_w      <= b_w;
                         state        <= S_HOLD;

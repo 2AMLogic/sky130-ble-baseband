@@ -112,8 +112,7 @@ _BY_NAME = {b["name"]: b for b in POSITIVE}
 # configurations; mac: every module at the 32 MHz target counts). Each group's
 # `(env var, right-reason regex, min matches)` is declared once here and shared
 # between `check_reports.py` (distinct matching failed test records) and the
-# Makefile's `fv_negative_control` targets (`--negative-criteria`, matching
-# lines in the bench log).
+# live Make targets (per-test failures for top, log matches for the other groups).
 NEGATIVE_CRITERIA = {
     "host": ("HOST_NEGATIVE", r"expected=", 1),
     "le1m_tx": ("LE1M_TX_NEGATIVE", r"first mismatch.*field txdev.*expected=", 1),
@@ -121,7 +120,7 @@ NEGATIVE_CRITERIA = {
     "oqpsk_tx": ("OQPSK_NEGATIVE", r"first mismatch.*expected=", 1),
     "oqpsk_rx": ("OQPSK_NEGATIVE", r"first mismatch.*expected=", 1),
     "mac": ("MAC_NEGATIVE", r"expected=", 1),
-    "top": ("TOP_NEGATIVE", r"expected=", 9),
+    "top": ("TOP_NEGATIVE", r"expected=", 10),
     "top_latency": ("LATENCY_NEGATIVE", r"expected=", 1),
 }
 

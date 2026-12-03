@@ -15,8 +15,10 @@ The shared harness (registers, `Env`, `expect`, `check_words`, `configure`,
 test_latency.py.
 
 Covered: LE 1M and 15.4 TX and RX through the top, the STATE register, interrupt
-bits, descriptor length / flags, fe_* handshake. Not covered here: BER / PER (no
-claim is made), AGC (placeholder), back-to-back packets, the 16 MHz fallback.
+bits, descriptor length / flags, fe_* handshake, the LE own-address filter on
+SCAN_REQ / CONNECT_IND (AdvA and RxAdd; accept, and reject with FIFO rollback).
+Not covered here: BER / PER (no claim is made), AGC (placeholder), back-to-back
+packets, the 16 MHz fallback.
 TOP_NEGATIVE=1 perturbs one expected value per test (message carries `expected=`).
 """
 
@@ -34,7 +36,7 @@ import oqpsk_tx  # noqa: E402
 from top_env import (ACK_SENT, CMD, CMD_TX, CMD_TX_FLUSH, DESC_COUNT, DESC_INFO, GOLDEN_LE_PDU,  # noqa: E402
                      GOLDEN_OQ_PAYLOAD, INT_ENABLE, INT_RAW, RESP_SENT, RESPONSE_PDU,
                      RX_BAD, RX_LEVEL, RX_OK, RX_SYNC, STATE, TIMING_CTRL, TX_DONE,
-                     TX_ERR, TX_LEVEL, Env, check_words, configure, expect,
+                     TX_DATA, TX_ERR, TX_LENGTH, TX_LEVEL, Env, check_words, configure, expect,
                      frame_154, le1m_air_packet)
 
 NEGATIVE = os.environ.get("TOP_NEGATIVE") == "1"
@@ -120,6 +122,29 @@ async def top_oqpsk_tx(dut):
     mon.cancel()
     expect("busy launches seen", rec["launches"], 2)
     expect("busy low clocks inside launched frames", rec["gaps"], 0)
+
+    # Complete an ACK-requesting TX with an over-the-air ACK so the next
+    # host launch sees the previous request bit without an intervening reset.
+    await env.wr(INT_RAW, TX_DONE | TX_ERR)
+    await env.load_tx(bytes.fromhex("21 00 5a"))
+    await env.wr(CMD, CMD_TX)
+    expect("ACK-requesting TX outcome", await wait_outcome(env), TX_DONE)
+    expect("ACK wait after requesting frame", int(dut.ackwait_busy.value), 1)
+    await env.wait_state(1)
+    ack = oqpsk_tx.with_fcs(bytes.fromhex("02 00 5a"))
+    await env.drive(oqpsk_tx.modulate(oqpsk_tx.tx_dev_words(ack)))
+    await env.wait_state(0)
+    expect("ACK wait after receiving ACK", int(dut.ackwait_busy.value), 0)
+
+    # A queued octet with FC bit 5 set exposes an unconditional FIFO peek:
+    # an empty frame must neither request an ACK nor consume this octet.
+    await env.wr(INT_RAW, TX_DONE | TX_ERR)
+    await env.wr(TX_DATA, 0x20)
+    await env.wr(TX_LENGTH, 0)
+    await env.wr(CMD, CMD_TX)
+    expect("zero-length TX outcome", await wait_outcome(env), TX_DONE)
+    expect("ACK wait after zero-length frame", int(dut.ackwait_busy.value), 0)
+    expect("TX_LEVEL after zero-length frame", await env.rd(TX_LEVEL), 1)
 
 
 async def wait_outcome(env, limit=300):
@@ -372,6 +397,62 @@ async def top_oqpsk_filter_reject_dropped(dut):
     if NEGATIVE:
         exp[0] ^= 0x01
     expect("accept: RX_DATA octets", got.hex(), bytes(exp).hex())
+
+
+@cocotb.test()
+async def top_le1m_addr_filter(dut):
+    """SCAN_REQ and CONNECT_IND are accepted only when AdvA -- PDU octets 8..13, after
+    ScanA / InitA -- equals OWN_ADDR and RxAdd equals the own address type. Anything
+    else is CRC-good but rejected: rolled back out of the RX FIFO, no descriptor.
+    TxAdd is 0 on every packet, never the own type, so a filter fed TxAdd instead of
+    RxAdd rejects the packets this bench expects accepted."""
+    env = Env(dut)
+    await env.start()
+    me, peer, me_type = 0xC0FFEE123456, 0x1A2B3C4D5E6F, 1
+    await configure(env, 0, 37, whiten=37, own_addr=me, own_addr_type=me_type)
+    await env.wr(INT_ENABLE, RX_SYNC | RX_OK | RX_BAD)
+    a_me, a_peer = me.to_bytes(6, "little"), peer.to_bytes(6, "little")
+
+    def scan_req(scan_a, adv_a, rxadd=me_type):
+        return 0x03 | (rxadd << 7), scan_a + adv_a
+
+    def connect_ind(init_a, adv_a, rxadd=me_type):
+        return 0x05 | (rxadd << 7), init_a + adv_a + bytes(range(0x10, 0x26))
+
+    async def receive(pdu_spec, seed):
+        header0, payload = pdu_spec
+        out, pdu = le1m_air_packet(seed, len(payload), header0=header0, payload=payload)
+        await env.start_rx(clear_int=RX_SYNC | RX_OK | RX_BAD)
+        await env.drive(out.iq, out.flags, seed=seed)
+        await env.wait_int(RX_OK | RX_BAD, 400)
+        return await env.rd(INT_RAW), pdu
+
+    async def accepted(name, pdu_spec, seed):
+        raw, pdu = await receive(pdu_spec, seed)
+        expect(f"{name}: INT_RAW", raw & (RX_SYNC | RX_OK | RX_BAD), RX_SYNC | RX_OK)
+        expect(f"{name}: descriptors", await env.rd(DESC_COUNT), 1)
+        info = await env.rd(DESC_INFO)
+        expect(f"{name}: length", info & 0x1FF, len(pdu))
+        expect(f"{name}: crc_ok", (info >> 16) & 1, 1)
+        expect(f"{name}: addr_match", (info >> 18) & 1, 1)
+        expect(f"{name}: RX_LEVEL", await env.rd(RX_LEVEL), len(pdu))
+        got = await env.drain_rx(len(pdu), pop_desc=True)
+        exp = bytearray(pdu)
+        if NEGATIVE:
+            exp[0] ^= 0x01
+        expect(f"{name}: RX_DATA octets", got.hex(), bytes(exp).hex())
+
+    async def rejected(name, pdu_spec, seed):
+        raw, _pdu = await receive(pdu_spec, seed)
+        expect(f"{name}: INT_RAW", raw & (RX_SYNC | RX_OK | RX_BAD), RX_SYNC | RX_BAD)
+        expect(f"{name}: descriptors", await env.rd(DESC_COUNT), 0)
+        expect(f"{name}: RX_LEVEL", await env.rd(RX_LEVEL), 0)
+
+    await accepted("scan_req", scan_req(a_peer, a_me), 20)
+    await rejected("scan_req swapped ScanA/AdvA", scan_req(a_me, a_peer), 21)
+    await rejected("scan_req RxAdd", scan_req(a_peer, a_me, rxadd=me_type ^ 1), 22)
+    await accepted("connect_ind", connect_ind(a_peer, a_me), 23)
+    await rejected("connect_ind swapped InitA/AdvA", connect_ind(a_me, a_peer), 24)
 
 
 @cocotb.test()

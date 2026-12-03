@@ -16,8 +16,9 @@ scripts: no real Yosys is ever launched.
 - TIMEV: GNU time absent -> peak_rss_kb null and no time wrapper; present ->
   peak_rss_kb read from the `time -v` report, `time` directly around
   `timeout`, status passing through
-- parse_stat: generic `$_DFF*` / `$_DLATCH*` always count, liberty
-  `df*` / `edf*` / `sdf*` / `dl*` only under the named liberty's prefix
+- stat counting: generic `$_DFF*` / `$_DLATCH*` always count, liberty
+  `df*` / `edf*` / `sdf*` / `dl*` only under the named liberty's prefix,
+  hierarchy resets restart the count, and absent cell totals report null
 - `-d`: diag.json case A (probe env reaches yosys), case B (kept input.blif
   size + sha), case C (one yosys-abc session: ok / timeout / error / no
   genlib / skipped) and the `_tmp_yosys-abc-*` cleanup, which leaves any other
@@ -33,7 +34,6 @@ Every other row runs the script byte for byte.
 import hashlib
 import json
 import os
-import re
 import subprocess
 from pathlib import Path
 
@@ -221,21 +221,6 @@ def read_lines(tmp_path, name):
     return p.read_text().splitlines() if p.exists() else []
 
 
-def parse_stat_on(tmp_path, stat_text, libpfx):
-    """profile.sh's own parse_stat (lifted out of the script text: sourcing the
-    script would run it) over `stat_text` under liberty prefix `libpfx` ->
-    "cells flops"."""
-    fn = re.search(r"^parse_stat\(\) \{.*?^\}\n", SCRIPT.read_text(), re.S | re.M)
-    assert fn, "parse_stat() { ... } no longer laid out at column 0"
-    stat_file = tmp_path / "direct.stat"
-    stat_file.write_text(stat_text)
-    r = subprocess.run(["bash", "-c", fn.group(0) + '\nLIBPFX="$1"; parse_stat "$2"',
-                        "bash", libpfx, str(stat_file)],
-                       capture_output=True, text=True, timeout=60)
-    assert r.returncode == 0, r.stderr
-    return r.stdout.strip()
-
-
 def without_wall(row):
     return {k: v for k, v in row.items() if k != "wall_s"}
 
@@ -368,21 +353,37 @@ def test_bad_route_and_n_with_route_exit_2_before_any_run(tmp_path):
     assert not (tmp_path / "out").exists()
 
 
-@pytest.mark.parametrize("libpfx, expected", [
-    ("", f"46726 {GENERIC_FLOPS}"),                               # generic flops only
-    ("sky130_fd_sc_hd", f"46726 {GENERIC_FLOPS + SKY130_FLOPS}"),  # + df/edf/sdf/dl
-    ("otherlib", f"46726 {GENERIC_FLOPS + 10}"),       # another liberty: no sky130 cells
-])
-def test_parse_stat_counts_liberty_flops_only_under_their_prefix(tmp_path, libpfx, expected):
-    assert parse_stat_on(tmp_path, STAT, libpfx) == expected
+def test_alternate_liberty_prefix_counts_only_its_own_flops(tmp_path):
+    script, env = make_tree(tmp_path)
+    otherlib = "lib/otherlib__tt_025C_1v80.lib"
+    (tmp_path / otherlib).write_text("library(otherlib) {\n  cell (dfxtp_1) { }\n}\n")
+    r = run(script, env, "-r", "noabc_minmap", "-L", otherlib, "-o", "out", "mod_ok")
+    assert r.returncode == 0, r.stderr
+    row = load(tmp_path, "out/profile.json")["rows"][0]
+    # another liberty: generic + otherlib flops only, no sky130 cells
+    assert (row["status"], row["cells"], row["flops"]) == ("ok", 46726, GENERIC_FLOPS + 10)
 
 
-def test_parse_stat_null_cells_and_reset_per_hierarchy(tmp_path):
-    # no `cells` line -> null; each `=== design hierarchy ===` restarts the count
-    stat = ("=== a ===\n    10 cells\n       3   $_DFF_P_\n"
-            "=== design hierarchy ===\n=== b ===\n       4   $_DFF_P_\n")
-    assert parse_stat_on(tmp_path, stat, "") == "null 4"
-    assert parse_stat_on(tmp_path, "", "") == "null 0"
+@pytest.mark.parametrize(
+    "stat_text, expected_flops",
+    [
+        # no `cells` line -> null; each `=== design hierarchy ===` restarts the count
+        (("=== a ===\n    10 cells\n       3   $_DFF_P_\n"
+          "=== design hierarchy ===\n=== b ===\n       4   $_DFF_P_\n"),
+         4),
+        ("", 0),
+    ],
+    ids=["hierarchy-reset-no-cells", "empty-stat"],
+)
+def test_stat_null_cells_and_reset_per_hierarchy(tmp_path, stat_text, expected_flops):
+    script, env = make_tree(tmp_path)
+    stat_file = tmp_path / "custom.stat"
+    stat_file.write_text(stat_text)
+    r = run(script, env, "-o", "out", "mod_ok", stub={"STUB_STAT": str(stat_file)})
+    assert r.returncode == 0, r.stderr
+    row = load(tmp_path, "out/profile.json")["rows"][0]
+    assert (row["status"], row["cells"], row["flops"]) == ("ok", None, expected_flops)
+    assert row["cells"] is None and type(row["flops"]) is int
 
 
 def test_diag_cases_ok_with_time_and_cleanup(tmp_path):

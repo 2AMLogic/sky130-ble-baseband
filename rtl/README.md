@@ -108,7 +108,8 @@ for the stride-4 magnitude sum.
   with the last two octets.
 - Written for bit-exactness, not area: the 16 x 31 correlator sums are one
   combinational expression per strobe over a span of 120 samples, and the
-  320-deep RSSI window and the 385-deep preamble history are plain registers.
+  320-sample RSSI window uses plain registers. The preamble detector looks for
+  four accepted symbol-0 matches spaced 128 correlator indices apart.
   Area, Fmax and synthesis are items 1f/5.
 - **Not claimed**: nothing about error rate, offset or drift tolerance (the model
   claims none either; `sim/model/README.md` "Not established"), the 4 Msps
