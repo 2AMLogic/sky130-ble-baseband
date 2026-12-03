@@ -206,7 +206,7 @@
         "role": "testbench",
         "path": "verification/top/test_top.py",
         "passed": true,
-        "content_hash": "sha256:0ce91f4c145a3a96ecb28604eee8494d3c7f1004288af7e0e0a63e649f0f00fb"
+        "content_hash": "sha256:028c1fdb3a2d80b8ab3b29ea230917891b6d2f6a783932ae7a5c8a38f022f919"
       },
       {
         "check": "present",

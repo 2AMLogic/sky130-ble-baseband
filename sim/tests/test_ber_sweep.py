@@ -362,37 +362,40 @@ def test_merge_equals_single_run(tiny, tmp_path):
     assert out.read_bytes() == whole.read_bytes()
 
 
+def _assert_merge_refused(shards, out, capsys, *expected_fragments):
+    assert ber_sweep.main(["--merge", str(shards), "--out", str(out)]) == 1
+    err = capsys.readouterr().err
+    for fragment in expected_fragments:
+        assert fragment in err
+    assert not out.exists()
+
+
 def test_merge_refuses_missing_row(tiny, tmp_path, capsys):
     d = _copy(tiny[1], tmp_path)
     (d / "negative_control.json").unlink()
-    assert ber_sweep.main(["--merge", str(d), "--out", str(tmp_path / "o.json")]) == 1
-    assert "negative_control" in capsys.readouterr().err and not (tmp_path / "o.json").exists()
+    _assert_merge_refused(d, tmp_path / "o.json", capsys, "negative_control")
 
 
 def test_merge_refuses_duplicate_row(tiny, tmp_path, capsys):
     d = _copy(tiny[1], tmp_path)
     (d / "copy.json").write_bytes((d / "le1m_cfo.json").read_bytes())
-    assert ber_sweep.main(["--merge", str(d), "--out", str(tmp_path / "o.json")]) == 1
-    assert "duplicate row le1m_cfo" in capsys.readouterr().err
+    _assert_merge_refused(d, tmp_path / "o.json", capsys, "duplicate row le1m_cfo")
 
 
 def test_merge_refuses_seed_mismatch(tiny, tmp_path, capsys):
     d = _copy(tiny[1], tmp_path)
     _rewrite(d / "le1m_clock.json", base_seed=2)
-    assert ber_sweep.main(["--merge", str(d), "--out", str(tmp_path / "o.json")]) == 1
-    assert "base_seed" in capsys.readouterr().err
+    _assert_merge_refused(d, tmp_path / "o.json", capsys, "base_seed")
 
 
 def test_merge_refuses_dirty_and_quick_shards(tiny, tmp_path, capsys):
     d = _copy(tiny[1], tmp_path)
     _rewrite(d / "le1m_drift.json", sim_git_sha=CLEAN_SHA + "-dirty")
-    assert ber_sweep.main(["--merge", str(d), "--out", str(tmp_path / "o.json")]) == 1
-    assert "le1m_drift.json" in capsys.readouterr().err
+    _assert_merge_refused(d, tmp_path / "o.json", capsys, "le1m_drift.json")
     (tmp_path / "x").mkdir()
     d2 = _copy(tiny[1], tmp_path / "x")
     _rewrite(d2 / "le1m_drift.json", mode="quick")
-    assert ber_sweep.main(["--merge", str(d2), "--out", str(tmp_path / "o.json")]) == 1
-    assert "mode" in capsys.readouterr().err
+    _assert_merge_refused(d2, tmp_path / "o.json", capsys, "mode")
 
 
 # ------------------------------------- an asserted sim_git_sha (batch sharding)
@@ -435,9 +438,7 @@ def test_merge_refuses_mixed_sha_provenance(tiny, tmp_path, capsys):
     for f in d.iterdir():
         _rewrite(f, sim_git_sha_source=ber_sweep.SHA_ASSERTED)
     _rewrite(d / "le1m_clock.json", sim_git_sha_source=ber_sweep.SHA_DERIVED)
-    assert ber_sweep.main(["--merge", str(d), "--out", str(tmp_path / "o.json")]) == 1
-    assert "sim_git_sha_source" in capsys.readouterr().err
-    assert not (tmp_path / "o.json").exists()
+    _assert_merge_refused(d, tmp_path / "o.json", capsys, "sim_git_sha_source")
 
 
 def test_merge_carries_sha_provenance_through(tiny, tmp_path):
@@ -465,9 +466,7 @@ def test_merge_records_the_shards_numpy_not_the_merging_hosts(tiny, tmp_path):
 def test_merge_refuses_mixed_numpy_versions(tiny, tmp_path, capsys):
     d = _copy(tiny[1], tmp_path)
     _rewrite(d / "le1m_clock.json", prng={"family": "PCG64", "numpy_version": "0.0.1"})
-    assert ber_sweep.main(["--merge", str(d), "--out", str(tmp_path / "o.json")]) == 1
-    assert "prng" in capsys.readouterr().err
-    assert not (tmp_path / "o.json").exists()
+    _assert_merge_refused(d, tmp_path / "o.json", capsys, "prng")
 
 
 # ---------------------------------- shard-shape validation in the merge (#143)
@@ -483,10 +482,7 @@ def test_merge_refuses_a_shard_missing_a_required_key(tiny, tmp_path, capsys, ke
     d = _copy(tiny[1], tmp_path)
     for f in d.iterdir():
         _drop(f, key)
-    assert ber_sweep.main(["--merge", str(d), "--out", str(tmp_path / "o.json")]) == 1
-    err = capsys.readouterr().err
-    assert key in err and ".json" in err
-    assert not (tmp_path / "o.json").exists()
+    _assert_merge_refused(d, tmp_path / "o.json", capsys, key, ".json")
 
 
 def test_merge_carries_a_falsy_shard_prng_through_verbatim(tiny, tmp_path):
@@ -507,17 +503,13 @@ def test_merge_refuses_a_null_shard_prng(tiny, tmp_path, capsys):
     d = _copy(tiny[1], tmp_path)
     for f in d.iterdir():
         _rewrite(f, prng=None)
-    assert ber_sweep.main(["--merge", str(d), "--out", str(tmp_path / "o.json")]) == 1
-    assert "prng" in capsys.readouterr().err
-    assert not (tmp_path / "o.json").exists()
+    _assert_merge_refused(d, tmp_path / "o.json", capsys, "prng")
 
 
 def test_merge_refuses_prng_present_in_only_some_shards(tiny, tmp_path, capsys):
     d = _copy(tiny[1], tmp_path)
     _drop(d / "le1m_clock.json", "prng")
-    assert ber_sweep.main(["--merge", str(d), "--out", str(tmp_path / "o.json")]) == 1
-    assert "prng" in capsys.readouterr().err
-    assert not (tmp_path / "o.json").exists()
+    _assert_merge_refused(d, tmp_path / "o.json", capsys, "prng")
 
 
 def test_merge_refuses_a_partial_stop_rule(tiny, tmp_path, capsys):
@@ -527,10 +519,7 @@ def test_merge_refuses_a_partial_stop_rule(tiny, tmp_path, capsys):
     d = _copy(tiny[1], tmp_path)
     for f in d.iterdir():
         _rewrite(f, stop_rule={"packet_cap": 2, "max_length_packet_cap": 2})
-    assert ber_sweep.main(["--merge", str(d), "--out", str(tmp_path / "o.json")]) == 1
-    err = capsys.readouterr().err
-    assert "min_errors" in err and ".json" in err
-    assert not (tmp_path / "o.json").exists()
+    _assert_merge_refused(d, tmp_path / "o.json", capsys, "min_errors", ".json")
 
 
 @pytest.mark.parametrize("text", ["42", "[1, 2]", "null"])
@@ -539,10 +528,7 @@ def test_merge_refuses_a_non_object_shard(tiny, tmp_path, capsys, text):
     MergeError naming the file, not an uncaught AttributeError (issue #219)."""
     d = _copy(tiny[1], tmp_path)
     (d / "le1m_clock.json").write_text(text)
-    assert ber_sweep.main(["--merge", str(d), "--out", str(tmp_path / "o.json")]) == 1
-    err = capsys.readouterr().err
-    assert "le1m_clock.json" in err and "not an object" in err
-    assert not (tmp_path / "o.json").exists()
+    _assert_merge_refused(d, tmp_path / "o.json", capsys, "le1m_clock.json", "not an object")
 
 
 @pytest.mark.parametrize("value", [42, [1, 2], True])
@@ -550,10 +536,7 @@ def test_merge_refuses_a_non_object_stop_rule(tiny, tmp_path, capsys, value):
     d = _copy(tiny[1], tmp_path)
     for f in d.iterdir():
         _rewrite(f, stop_rule=value)
-    assert ber_sweep.main(["--merge", str(d), "--out", str(tmp_path / "o.json")]) == 1
-    err = capsys.readouterr().err
-    assert ".json" in err and "stop_rule" in err and "not an object" in err
-    assert not (tmp_path / "o.json").exists()
+    _assert_merge_refused(d, tmp_path / "o.json", capsys, ".json", "stop_rule", "not an object")
 
 
 # ------------------------------------------- the committed full-sweep evidence

@@ -36,7 +36,7 @@ import oqpsk_tx  # noqa: E402
 from top_env import (ACK_SENT, CMD, CMD_TX, CMD_TX_FLUSH, DESC_COUNT, DESC_INFO, GOLDEN_LE_PDU,  # noqa: E402
                      GOLDEN_OQ_PAYLOAD, INT_ENABLE, INT_RAW, RESP_SENT, RESPONSE_PDU,
                      RX_BAD, RX_LEVEL, RX_OK, RX_SYNC, STATE, TIMING_CTRL, TX_DONE,
-                     TX_ERR, TX_LEVEL, Env, check_words, configure, expect,
+                     TX_DATA, TX_ERR, TX_LENGTH, TX_LEVEL, Env, check_words, configure, expect,
                      frame_154, le1m_air_packet)
 
 NEGATIVE = os.environ.get("TOP_NEGATIVE") == "1"
@@ -122,6 +122,29 @@ async def top_oqpsk_tx(dut):
     mon.cancel()
     expect("busy launches seen", rec["launches"], 2)
     expect("busy low clocks inside launched frames", rec["gaps"], 0)
+
+    # Complete an ACK-requesting TX with an over-the-air ACK so the next
+    # host launch sees the previous request bit without an intervening reset.
+    await env.wr(INT_RAW, TX_DONE | TX_ERR)
+    await env.load_tx(bytes.fromhex("21 00 5a"))
+    await env.wr(CMD, CMD_TX)
+    expect("ACK-requesting TX outcome", await wait_outcome(env), TX_DONE)
+    expect("ACK wait after requesting frame", int(dut.ackwait_busy.value), 1)
+    await env.wait_state(1)
+    ack = oqpsk_tx.with_fcs(bytes.fromhex("02 00 5a"))
+    await env.drive(oqpsk_tx.modulate(oqpsk_tx.tx_dev_words(ack)))
+    await env.wait_state(0)
+    expect("ACK wait after receiving ACK", int(dut.ackwait_busy.value), 0)
+
+    # A queued octet with FC bit 5 set exposes an unconditional FIFO peek:
+    # an empty frame must neither request an ACK nor consume this octet.
+    await env.wr(INT_RAW, TX_DONE | TX_ERR)
+    await env.wr(TX_DATA, 0x20)
+    await env.wr(TX_LENGTH, 0)
+    await env.wr(CMD, CMD_TX)
+    expect("zero-length TX outcome", await wait_outcome(env), TX_DONE)
+    expect("ACK wait after zero-length frame", int(dut.ackwait_busy.value), 0)
+    expect("TX_LEVEL after zero-length frame", await env.rd(TX_LEVEL), 1)
 
 
 async def wait_outcome(env, limit=300):
