@@ -13,73 +13,73 @@
       "name": "top_le1m_tx",
       "status": "failed",
       "sim_time_ns": 51035.0,
-      "real_time_s": 0.8784091472625732,
+      "real_time_s": 1.1517565250396729,
       "error_type": "AssertionError",
-      "error_message": "tx_dev word 100: got=29 expected=30\nassert 29 == 30"
+      "error_message": "tx_dev word 100: got=29 expected=30"
     },
     {
       "name": "top_oqpsk_tx",
       "status": "failed",
       "sim_time_ns": 267545.0,
-      "real_time_s": 4.382481813430786,
+      "real_time_s": 4.7531208992004395,
       "error_type": "AssertionError",
-      "error_message": "tx_dev word 100: got=64 expected=65\nassert 64 == 65"
+      "error_message": "tx_dev word 100: got=64 expected=65"
     },
     {
       "name": "top_oqpsk_tx_underflow",
       "status": "failed",
       "sim_time_ns": 1247925.0,
-      "real_time_s": 24.01929998397827,
+      "real_time_s": 20.120575666427612,
       "error_type": "AssertionError",
-      "error_message": "tx_dev word 100: got=64 expected=65\nassert 64 == 65"
+      "error_message": "tx_dev word 100: got=64 expected=65"
     },
     {
       "name": "top_le1m_rx",
       "status": "failed",
       "sim_time_ns": 120075.0,
-      "real_time_s": 2.699787139892578,
+      "real_time_s": 2.4178366661071777,
       "error_type": "AssertionError",
-      "error_message": "le1m: RX_DATA octets: got='42148b4ae5f1a94106a0956a26afbccdafe562f90a94' expected='43148b4ae5f1a94106a0956a26afbccdafe562f90a94'\nassert '42148b4ae5f1a94106a0956a26afbccdafe562f90a94' == '43148b4ae5f1a94106a0956a26afbccdafe562f90a94'"
+      "error_message": "le1m: RX_DATA octets: got='42148b4ae5f1a94106a0956a26afbccdafe562f90a94' expected='43148b4ae5f1a94106a0956a26afbccdafe562f90a94'"
     },
     {
       "name": "top_oqpsk_rx",
       "status": "failed",
       "sim_time_ns": 281065.0,
-      "real_time_s": 7.263339519500732,
+      "real_time_s": 7.401435375213623,
       "error_type": "AssertionError",
-      "error_message": "oqpsk: RX_DATA octets: got='0102030405060708090a0b0c0d0e0f101112' expected='0002030405060708090a0b0c0d0e0f101112'\nassert '0102030405060708090a0b0c0d0e0f101112' == '0002030405060708090a0b0c0d0e0f101112'"
+      "error_message": "oqpsk: RX_DATA octets: got='0102030405060708090a0b0c0d0e0f101112' expected='0002030405060708090a0b0c0d0e0f101112'"
     },
     {
       "name": "top_oqpsk_auto_ack",
       "status": "failed",
       "sim_time_ns": 402125.0,
-      "real_time_s": 8.64719557762146,
+      "real_time_s": 9.070658445358276,
       "error_type": "AssertionError",
-      "error_message": "ACK tx_dev word 200: got=64 expected=65\nassert 64 == 65"
+      "error_message": "ACK tx_dev word 200: got=64 expected=65"
     },
     {
       "name": "top_oqpsk_filter_reject_dropped",
       "status": "failed",
       "sim_time_ns": 532845.0,
-      "real_time_s": 12.860931396484375,
+      "real_time_s": 14.937547445297241,
       "error_type": "AssertionError",
-      "error_message": "accept: RX_DATA octets: got='618822341242000100666f72206d65' expected='608822341242000100666f72206d65'\nassert '618822341242000100666f72206d65' == '608822341242000100666f72206d65'"
+      "error_message": "accept: RX_DATA octets: got='618822341242000100666f72206d65' expected='608822341242000100666f72206d65'"
     },
     {
       "name": "top_le1m_addr_filter",
       "status": "failed",
       "sim_time_ns": 99465.0,
-      "real_time_s": 1.8476519584655762,
+      "real_time_s": 2.5452022552490234,
       "error_type": "AssertionError",
-      "error_message": "scan_req: RX_DATA octets: got='830c6f5e4d3c2b1a563412eeffc0' expected='820c6f5e4d3c2b1a563412eeffc0'\nassert '830c6f5e4d3c2b1a563412eeffc0' == '820c6f5e4d3c2b1a563412eeffc0'"
+      "error_message": "scan_req: RX_DATA octets: got='830c6f5e4d3c2b1a563412eeffc0' expected='820c6f5e4d3c2b1a563412eeffc0'"
     },
     {
       "name": "top_le1m_response",
       "status": "failed",
       "sim_time_ns": 168705.0,
-      "real_time_s": 2.9540493488311768,
+      "real_time_s": 3.774944543838501,
       "error_type": "AssertionError",
-      "error_message": "response tx_dev word 100: got=29 expected=30\nassert 29 == 30"
+      "error_message": "response tx_dev word 100: got=29 expected=30"
     }
   ],
   "coverage": null,
@@ -92,12 +92,12 @@
     "results_xml": {
       "path": "flow/build/fv/top.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:797d44ddcbbe00355f4b52af4fe5daba7c53fc66f40f3455c3edd7398f913946"
+      "sha256": "sha256:98a48938e6fc9f04dcd3ebb9d878109872db64121040da1f09fe5a814867bb27"
     },
     "test_log": {
       "path": "flow/build/fv/top.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:ace112c3e172dba32106141f81e6767a8aa97f6f68dcc5fd116ea4dca2aa7f00"
+      "sha256": "sha256:1fa55edcb0094d6950bc2695736936816ac6bd656907b3661934279b3fdb8907"
     },
     "build_log": {
       "path": "flow/build/fv/top.negative/build_icarus.log",
