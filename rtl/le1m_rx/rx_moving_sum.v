@@ -20,7 +20,6 @@ module rx_moving_sum #(
     output reg  [SIDE_W-1:0]       out_side
 );
     reg signed [15:0]      fh [0:N-1]; // fh[0] = f[n-1] ... fh[N-1] = f[n-N]
-    reg signed [OUT_W-1:0] sum;
     wire signed [OUT_W-1:0] f_in     = {{OUT_W-16{in_f[15]}}, in_f};
     wire signed [15:0] departing;
     generate if (N_ALT > 0) begin : selectable
@@ -30,16 +29,15 @@ module rx_moving_sum #(
         assign departing = fh[N-1];
     end endgenerate
     wire signed [OUT_W-1:0] f_old    = {{OUT_W-16{departing[15]}}, departing};
-    wire signed [OUT_W-1:0] sum_next = sum + f_in - f_old;
+    wire signed [OUT_W-1:0] sum_next = out_sum + f_in - f_old;
     integer k;
 
     always @(posedge clk) begin
         out_valid <= 1'b0;
         if (!rst_n) begin
-            sum <= {OUT_W{1'b0}};
+            out_sum <= {OUT_W{1'b0}};
             for (k = 0; k < N; k = k + 1) fh[k] <= 16'sd0;
         end else if (in_valid) begin
-            sum       <= sum_next;
             out_sum   <= sum_next;
             out_valid <= 1'b1;
             out_side  <= in_side;
