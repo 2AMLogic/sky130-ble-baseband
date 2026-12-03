@@ -52,12 +52,15 @@ echo "== step 1: stall diagnostics (profile.sh -d), ${TMO}s cap per run"
 ./flow/synth/profile.sh -d -t "$TMO" -o "$OUT" $LEAVES || exit 1
 
 echo "== step 2: trial routes (profile.sh -r), ${TMO}s cap per run"
+merge_inputs=()
 for r in noabc_map noabc_mapfast noabc_abc9 noabc_minmap; do
   ./flow/synth/profile.sh -r "$r" -L "$LIB" -t "$TMO" -o "$OUT/routes/$r" $LEAVES || exit 1
+  merge_inputs+=("$OUT/routes/$r/profile.json")
 done
 
 # merge the per-route rows into one profile.json (rows carry their route)
-rows=$(jq -s 'map(.rows) | add' "$OUT"/routes/*/profile.json) \
+rows=$(printf '%s\n' "${merge_inputs[@]}" | LC_ALL=C sort | tr '\n' '\0' \
+         | xargs -0 jq -s 'map(.rows) | add') \
   || { echo "routes-batch: jq merge failed" >&2; exit 1; }
 {
   echo "{"
