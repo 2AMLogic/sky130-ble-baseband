@@ -23,6 +23,11 @@ scripts: no real Yosys is ever launched.
   size + sha), case C (one yosys-abc session: ok / timeout / error / no
   genlib / skipped) and the `_tmp_yosys-abc-*` cleanup, which leaves any other
   directory alone
+- `routes-batch.sh` (issue #325): the merged profile.json holds exactly the
+  rows of the four step-2 routes the batch ran, in route-name order, with the
+  route execution order and the per-route artifacts unchanged; a standalone
+  profile an earlier run left in a sibling `routes/<name>/` directory is not
+  merged and stays byte for byte intact
 
 The script resolves its repo root from its own location (so the copy is
 self-contained) and pins TIMEV to the literal `/usr/bin/time`, an absolute
@@ -41,6 +46,8 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "flow" / "synth" / "profile.sh"
+BATCH_SCRIPT = REPO_ROOT / "flow" / "synth" / "routes-batch.sh"
+ROUTES = ["noabc_map", "noabc_mapfast", "noabc_abc9", "noabc_minmap"]
 
 # Filelist: comment and blank lines are dropped, `# reuse:` is not a read.
 FILELIST = ("# block: ctl\n"
@@ -129,6 +136,7 @@ STUB_ABC = r'''#!/usr/bin/env bash
 # part-way through that step (what `timeout` reports for a killed run). Each
 # `time` reports 0.<n> s, n counting from the first call, so a step's wall_s
 # identifies the `time` attributed to it.
+[ "$1" = -q ] && { echo "UC Berkeley, ABC 1.01 (compiled stub)"; exit 0; }
 s=${2#source \"}; s=${s%\"}
 cat "$s" >> "$STUB_ABC_RECORD"
 n=0
@@ -161,9 +169,10 @@ exit $rc
 
 
 def make_tree(tmp_path, timev=None):
-    """A fixture repo: a copy of profile.sh under flow/synth/ (the script cd's
-    to its own grandparent and reads rtl/baseband.f there), the filelist, a
-    dummy liberty, the stat payload and the stub bin/ ahead of PATH.
+    """A fixture repo: copies of profile.sh and routes-batch.sh under
+    flow/synth/ (each script cd's to its own grandparent and reads
+    rtl/baseband.f there), the filelist, a dummy liberty, the stat payload and
+    the stub bin/ ahead of PATH.
     `timev=None` keeps the script byte for byte (the host's /usr/bin/time
     decides); "stub" / "missing" repoint its `TIMEV=/usr/bin/time` literal at
     bin/time / at a path that does not exist. Returns (script, env)."""
@@ -180,6 +189,10 @@ def make_tree(tmp_path, timev=None):
         text = text.replace(literal, f"TIMEV={target}\n")
     script = tmp_path / "flow" / "synth" / "profile.sh"
     script.write_text(text)
+    script.chmod(0o755)
+    batch = script.with_name("routes-batch.sh")
+    batch.write_text(BATCH_SCRIPT.read_text())
+    batch.chmod(0o755)
     (tmp_path / "rtl" / "baseband.f").write_text(FILELIST)
     (tmp_path / LIBERTY).write_text("library(sky130_fd_sc_hd) {\n  cell (dfxtp_1) { }\n}\n")
     (tmp_path / "stat.txt").write_text(STAT)
@@ -223,6 +236,21 @@ def read_lines(tmp_path, name):
 
 def without_wall(row):
     return {k: v for k, v in row.items() if k != "wall_s"}
+
+
+def without_measurements(row):
+    return {k: v for k, v in row.items() if k not in ("wall_s", "peak_rss_kb")}
+
+
+def run_batch(script, env, out, modules):
+    """routes-batch.sh from the fixture repo with its KEY=VALUE shard arguments:
+    `out` as ROUTES_OUT, `modules` as ROUTES_MODULES and the fixture liberty as
+    SYNTH_LIB (its default names flow/build/synth-batch-lib/, absent here)."""
+    return subprocess.run(
+        ["bash", str(script.with_name("routes-batch.sh")), f"ROUTES_OUT={out}",
+         f"ROUTES_MODULES={modules}", f"SYNTH_LIB={LIBERTY}"],
+        capture_output=True, text=True, timeout=120, cwd=script.parents[2], env=env,
+        check=False)
 
 
 def test_plain_default_sweep_rows_statuses_and_p_strings(tmp_path):
@@ -490,3 +518,51 @@ def test_diag_case_c_without_genlib_is_an_error_and_cleanup_stays_guarded(tmp_pa
     assert read_lines(tmp_path, "abc.record") == []
     # the cleanup is guarded on the abc pass's naming: this dir is left alone
     assert (tmp_path / "not_an_abc_dir/input.blif").exists()
+
+
+def test_routes_batch_merges_only_the_routes_it_ran(tmp_path):
+    script, env = make_tree(tmp_path)
+    leaves = ["mod_ok", "mod_tmo"]
+    merge_order = sorted(ROUTES)
+    r = run_batch(script, env, "rec", " ".join(leaves))
+    assert r.returncode == 0, r.stderr
+    assert r.stderr == ""
+    assert r.stdout == (
+        "== step 1: stall diagnostics (profile.sh -d), 300s cap per run\n"
+        "wrote rec/diag.json\n"
+        "== step 2: trial routes (profile.sh -r), 300s cap per run\n"
+        + "".join(f"wrote rec/routes/{route}/profile.json\n" for route in ROUTES)
+        + "wrote rec/profile.json\n")
+    meta = (tmp_path / "rec/run-meta.txt").read_text().splitlines()
+    assert "yosys: Yosys 0.67 (git sha1 STUB)" in meta
+    assert "yosys-abc: UC Berkeley, ABC 1.01 (compiled stub)" in meta
+    assert f"liberty: {LIBERTY}" in meta
+    clean = load(tmp_path, "rec/profile.json")
+    assert {k: v for k, v in clean.items() if k != "rows"} == {
+        "tool": "Yosys 0.67 (git sha1 STUB)", "timeout_s": 300, "liberty": LIBERTY,
+        "note": "issue 201 step-2 trial routes, sequential inside one repo-script "
+                "shard; cells/flops are mapped liberty counts for the noabc_map* "
+                "routes; cell counts are not timing claims"}
+    assert [(row["route"], row["module"], row["status"]) for row in clean["rows"]] == [
+        (route, m, status) for route in merge_order
+        for m, status in (("mod_ok", "ok"), ("mod_tmo", "timeout"))]
+    per_route = {route: load(tmp_path, f"rec/routes/{route}/profile.json")["rows"]
+                 for route in ROUTES}
+    assert [without_measurements(row) for row in clean["rows"]] == [
+        without_measurements(row) for route in merge_order for row in per_route[route]]
+
+    standalone = tmp_path / "rec/routes/noabc/profile.json"
+    r = run(script, env, "-n", "-o", "rec/routes/noabc", "mod_ok")
+    assert r.returncode == 0, r.stderr
+    assert [row["route"] for row in json.loads(standalone.read_text())["rows"]] == ["noabc"]
+    before = standalone.read_bytes()
+
+    r = run_batch(script, env, "rec", " ".join(leaves))
+    assert r.returncode == 0, r.stderr
+    assert r.stderr == ""
+    reused = load(tmp_path, "rec/profile.json")
+    assert [without_measurements(row) for row in reused["rows"]] == [
+        without_measurements(row) for row in clean["rows"]]
+    assert {k: v for k, v in reused.items() if k != "rows"} == {
+        k: v for k, v in clean.items() if k != "rows"}
+    assert standalone.read_bytes() == before
