@@ -28,6 +28,10 @@ scripts: no real Yosys is ever launched.
   route execution order and the per-route artifacts unchanged; a standalone
   profile an earlier run left in a sibling `routes/<name>/` directory is not
   merged and stays byte for byte intact
+- `routes-batch.sh` (issue #327): a literal newline in ROUTES_OUT still writes
+  the top-level profile.json with the same rows in the same (route, module)
+  order as an ordinary directory name, and the #325 stale-report exclusion
+  holds there too
 
 The script resolves its repo root from its own location (so the copy is
 self-contained) and pins TIMEV to the literal `/usr/bin/time`, an absolute
@@ -565,4 +569,43 @@ def test_routes_batch_merges_only_the_routes_it_ran(tmp_path):
         without_measurements(row) for row in clean["rows"]]
     assert {k: v for k, v in reused.items() if k != "rows"} == {
         k: v for k, v in clean.items() if k != "rows"}
+    assert standalone.read_bytes() == before
+
+
+def test_routes_batch_merges_with_a_newline_in_the_outdir(tmp_path):
+    script, env = make_tree(tmp_path)
+    leaves = ["mod_ok", "mod_tmo"]
+    expected = [(route, m) for route in sorted(ROUTES) for m in leaves]
+    r = run_batch(script, env, "rec", " ".join(leaves))
+    assert r.returncode == 0, r.stderr
+    ordinary = load(tmp_path, "rec/profile.json")
+    assert [(row["route"], row["module"]) for row in ordinary["rows"]] == expected
+
+    out = "rec\nname"
+    # a standalone profile an earlier run left beside the batch's routes
+    standalone = tmp_path / out / "routes/noabc/profile.json"
+    r = run(script, env, "-n", "-o", f"{out}/routes/noabc", "mod_ok")
+    assert r.returncode == 0, r.stderr
+    before = standalone.read_bytes()
+
+    r = run_batch(script, env, out, " ".join(leaves))
+    assert r.returncode == 0, r.stderr
+    assert r.stderr == ""
+    assert r.stdout == (
+        "== step 1: stall diagnostics (profile.sh -d), 300s cap per run\n"
+        f"wrote {out}/diag.json\n"
+        "== step 2: trial routes (profile.sh -r), 300s cap per run\n"
+        + "".join(f"wrote {out}/routes/{route}/profile.json\n" for route in ROUTES)
+        + f"wrote {out}/profile.json\n")
+    merged = load(tmp_path, f"{out}/profile.json")
+    assert [(row["route"], row["module"]) for row in merged["rows"]] == expected
+    # cells/flops are not compared across the two names: the stub yosys lifts
+    # the stat path out of the -p string with a line-based sed, so it replays
+    # no stat when the path holds a newline
+    per_route = {route: load(tmp_path, f"{out}/routes/{route}/profile.json")["rows"]
+                 for route in ROUTES}
+    assert [without_measurements(row) for row in merged["rows"]] == [
+        without_measurements(row) for route in sorted(ROUTES) for row in per_route[route]]
+    assert {k: v for k, v in merged.items() if k != "rows"} == {
+        k: v for k, v in ordinary.items() if k != "rows"}
     assert standalone.read_bytes() == before
