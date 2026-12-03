@@ -25,12 +25,16 @@
 // The chip table makes W[m+8] = -W[m]. Only scores 0..7 travel down the
 // pipeline; the minimum base score represents the best symbol in 8..15.
 module oqpsk_rx_corr #(
-    parameter SIDE_W = 9
+    parameter SIDE_W = 9,
+    parameter EXT_HIST = 0,
+    localparam HIST = 120,               // correlator window: g[n-120] .. g[n]
+    localparam HIST_G = HIST + 4         // departing sample of the stride-4 sum
 ) (
     input  wire                clk,
     input  wire                rst_n,
     input  wire                in_valid,
     input  wire signed [17:0]  in_g,
+    input  wire [HIST_G*18-1:0] ext_ghp,
     input  wire [SIDE_W-1:0]   in_mag,
 
     output reg                 o_valid,
@@ -42,8 +46,6 @@ module oqpsk_rx_corr #(
     output reg  [16:0]         o_rsum
 );
     localparam NTAPS    = 31;
-    localparam HIST     = 120;            // correlator window: g[n-120] .. g[n]
-    localparam HIST_G   = 124;            // sample history, four more for the sliding sum
     localparam RSSI_WIN = 320;
 
     // --- chip table (same as oqpsk_tx.v) and the weight matrix -----------------
@@ -79,7 +81,16 @@ module oqpsk_rx_corr #(
     // ghp has no reset: each field is written before it is read (the taps
     // from n = 120 on, the leaving sample from n = 124 on). The phase sums
     // and gfull do reset, so nothing of a capture outlives rst_n.
-    reg  [HIST_G*18-1:0] ghp;             // field d = g[n-1-d]
+    wire [HIST_G*18-1:0] ghp;             // field d = g[n-1-d]
+    // The correlator reads every fourth word of the sample-rate history.
+    wire _unused_between_taps = &{1'b0, ghp};
+    generate if (EXT_HIST) begin : external_history
+        assign ghp = ext_ghp;
+    end else begin : local_history
+        wire _unused_ext = &{1'b0, ext_ghp};
+        rx_sample_hist #(.DEPTH(HIST_G), .W(18)) u_hist (
+            .clk(clk), .in_valid(rst_n & in_valid), .in_sample(in_g), .hist(ghp));
+    end endgenerate
     reg  [31:0]          nin;             // index of the incoming sample
     reg  [21:0]          msum_pipe [0:3]; // msum(n-1) .. msum(n-4)
     reg                  gfull;           // sample n-124 has been accepted
@@ -190,7 +201,6 @@ module oqpsk_rx_corr #(
             msum_pipe[3] <= 22'd0;
             gfull <= 1'b0;
         end else if (in_valid) begin
-            ghp  <= {ghp[(HIST_G-1)*18-1:0], in_g};
             nin  <= nin + 32'd1;
             msum_pipe[0] <= msum_next;
             msum_pipe[1] <= msum_pipe[0];

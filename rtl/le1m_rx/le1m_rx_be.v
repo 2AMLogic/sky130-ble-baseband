@@ -1,11 +1,5 @@
-// LE 1M receive backend: everything after the CORDIC angle, extracted from
-// le1m_rx so baseband_top can share one discriminator and one CORDIC between
-// the LE 1M and 802.15.4 receivers. The two are PHY-exclusive there (fe_phy
-// only changes while no capture runs), so the second physical copy of those
-// two stages was idle area. The standalone le1m_rx composes
-// u_fir -> u_disc -> u_cordic -> u_be with this module unchanged in both uses.
-//
-//   angle -> 8-sample sum -> sync search -> packet engine
+// LE 1M receive backend. The synchronizer and packet engine consume the
+// 8-sample integrator output and its history.
 //
 // Trace taps (`ev_*`) and `rssi_lin` carry the 0007 records the model emits
 // (bit, sync, tbound, cfo, crc, rssi) with the model's sample index, as in
@@ -18,8 +12,8 @@ module le1m_rx_be #(
     input  wire              rst_n,           // active-low synchronous reset
 
     input  wire              in_valid,
-    input  wire signed [15:0] in_angle,       // CORDIC angle, full turn = 2^16
-    input  wire        [8:0] in_mag,          // sideband (RSSI magnitude), passed along
+    input  wire [313*19-1:0] hv,
+    input  wire        [8:0] in_mag,          // RSSI magnitude for this integrated sample
 
     // configuration (static while a packet is in flight)
     input  wire [31:0]       access_address,
@@ -46,13 +40,6 @@ module le1m_rx_be #(
     output wire [31:0]       ev_index,
     output wire [23:0]       ev_value
 );
-    wire               int_v;
-    wire signed [18:0] int_s;
-    wire        [8:0]  int_mag;
-    rx_moving_sum #(.N(8), .SIDE_W(9)) u_integ (
-        .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_f(in_angle), .in_side(in_mag),
-        .out_valid(int_v), .out_sum(int_s), .out_side(int_mag));
-
     wire [31:0]              n_cnt;
     wire [HIST_W*19-1:0]     hist;
     wire                     found, found_flush;
@@ -60,8 +47,8 @@ module le1m_rx_be #(
     wire [24:0]              found_corr;
     wire signed [24:0]       found_sumv;
     wire [19:0]              found_w;
-    le1m_rx_sync #(.HIST_W(HIST_W)) u_sync (
-        .clk(clk), .rst_n(rst_n), .in_valid(int_v), .in_s(int_s), .in_mag(int_mag),
+    le1m_rx_sync #(.HIST_W(HIST_W), .EXT_HIST(1)) u_sync (
+        .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_s(19'sd0), .ext_hv(hv), .in_mag(in_mag),
         .access_address(access_address), .flush(rx_flush), .pkt_done(pkt_done),
         .n_cnt(n_cnt), .hist(hist),
         .found(found), .found_flush(found_flush), .found_t(found_t),

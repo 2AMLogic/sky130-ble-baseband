@@ -41,19 +41,19 @@ Individual steps: `make test`, `make test-negative`, `make test-le1m-rx`,
 - `test-top` drives `baseband_top` (every sub-block, `rtl/baseband.f`) through its
   pins only: APB for registers and FIFOs, `rx_i`/`rx_q`/`rx_valid` for samples,
   `tx_dev`/`tx_valid` for the modulator words, and a front-end model for
-  `fe_ready`. Nine tests cover LE 1M TX and RX, 15.4 TX and RX, the 15.4 automatic
-  ACK, the LE timed response, and the 15.4 TX FIFO flush (underflow abort,
-  last-octet boundary and recovery). The two address-filter tests cover 15.4
-  PAN / short address and LE SCAN_REQ / CONNECT_IND. The LE test checks AdvA
-  against OWN_ADDR and RxAdd against the configured address type. A rejected
-  frame leaves no octets and no descriptor. Stimulus and expected values come from the
-  models (`sim/model/le1m_tx.py`, `oqpsk_tx.py`, the CM-A channel model, the
-  15.4 loopback), none is hand-written. It prints `MEASURED` lines with the
-  end-of-packet to rx_end / first-TX-word latencies that set `L_DIG_CYCLES`
-  (rtl/top/README.md). It makes no error-rate claim: the stimulus is noiseless
-  and at most a few packets per test. `test-top-negative` perturbs one expected
-  value in each test and fails unless every test is rejected with an `expected=`
-  report.
+  `fe_ready`. Ten tests cover LE 1M and 15.4 TX/RX, automatic ACK, timed LE
+  response, TX FIFO flush (underflow abort, last-octet boundary and recovery),
+  address filtering on both PHYs, and switching PHYs. The 15.4 filter checks
+  PAN and short address. The LE filter checks AdvA against OWN_ADDR and RxAdd
+  against the configured address type for SCAN_REQ and CONNECT_IND. A rejected
+  frame leaves no octets and no descriptor. The PHY-switch test receives three
+  packets (LE → 15.4 → LE) across idle transitions with global reset deasserted.
+  Stimulus and expected values come from the models (`sim/model/le1m_tx.py`,
+  `oqpsk_tx.py`, the CM-A channel model and the 15.4 loopback). The bench
+  prints `MEASURED` lines with the end-of-packet to rx_end / first-TX-word
+  latencies that set `L_DIG_CYCLES` (rtl/top/README.md). The stimulus is
+  noiseless. `test-top-negative` perturbs one expected value per test and
+  checks that all ten distinct tests fail with an `expected=` report.
 - `test-top-latency` (issue #122) measures L_rx, L_tx and L_dig and their spread
   in clk cycles at 32 MHz over a matrix of model-generated packets per PHY
   (LE 1M timed response on PDUs of 2 / 22 / 257 octets, 15.4 automatic ACK on

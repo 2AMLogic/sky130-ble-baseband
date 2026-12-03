@@ -205,12 +205,13 @@ def test_top_negative_requires_every_matching_failure(report_dir, capsys):
             f"failed for the wrong reason; 1 of {len(TOP_TEST_NAMES)} required") in r.stderr
 
 
-def test_top_negative_rejects_one_missing_failure(report_dir, capsys):
+@pytest.mark.parametrize("missing", ["top_le1m_addr_filter", "top_rx_phy_switch"])
+def test_top_negative_rejects_one_missing_failure(report_dir, capsys, missing):
     name = "top.negative.json"
     report = json.loads((COMMITTED / name).read_text())
     tests = {test["name"]: test for test in report["tests"]}
     assert tests.keys() == TOP_TEST_NAMES
-    test = tests["top_le1m_addr_filter"]
+    test = tests[missing]
     test["status"] = "passed"
     del test["error_message"], test["error_type"]
     report["passed_count"] += 1

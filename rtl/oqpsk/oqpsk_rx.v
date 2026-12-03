@@ -12,7 +12,7 @@
 //   rx_i/rx_q -> FIR -> products -> CORDIC angle -> 4-sample chip sum
 //             -> 16 correlators x 31 taps -> preamble/SFD search -> packet engine
 //
-// Everything after the CORDIC is `oqpsk_rx_be` (rtl/oqpsk/oqpsk_rx_be.v): the
+// Everything after the integrated-sample history is `oqpsk_rx_be` (rtl/oqpsk/oqpsk_rx_be.v): the
 // same backend baseband_top instantiates beside the one discriminator and
 // CORDIC it shares with the LE 1M receiver, so this standalone wrapper and the
 // integrated top wire the stages identically.
@@ -25,7 +25,9 @@
 // model shares le1m_rx.discriminate between the two PHYs. The chip integrator
 // is the shared rx_moving_sum (rtl/le1m_rx/rx_moving_sum.v), at N=4 where the
 // LE 1M chain uses N=8: the model's le1m_rx.integrate is the same sliding
-// sum at either window length. Everything after the chip sum is new.
+// sum at either window length. The standalone wrapper owns its integrator
+// and integrated-sample history (rx_sample_hist); baseband_top shares both
+// across PHYs and drives the same backend. Everything after the chip sum is new.
 //
 // One packet per capture, as the model: after the SFD the engine decodes one
 // packet (or runs to rx_flush), then stays quiet until rst_n.
@@ -102,11 +104,18 @@ module oqpsk_rx (
         .clk(clk), .rst_n(rst_n), .in_valid(dsc_v), .in_x(dsc_re), .in_y(dsc_im), .in_side(dsc_mag),
         .out_valid(cor_v), .out_angle(cor_angle), .out_side(cor_mag));
 
-    // the post-CORDIC stages (chip sum, despreader, sync search, packet engine)
-    // are oqpsk_rx_be, which baseband_top also instantiates beside the shared
-    // discriminator and CORDIC
+    wire               int_v;
+    wire signed [17:0] int_s;
+    wire        [8:0]  int_mag;
+    wire [124*18-1:0] ghp;
+    rx_moving_sum #(.N(4), .SIDE_W(9)) u_integ (
+        .clk(clk), .rst_n(rst_n), .use_alt(1'b0), .in_valid(cor_v), .in_f(cor_angle), .in_side(cor_mag),
+        .out_valid(int_v), .out_sum(int_s), .out_side(int_mag));
+    rx_sample_hist #(.DEPTH(124), .W(18)) u_hist (
+        .clk(clk), .in_valid(int_v), .in_sample(int_s), .hist(ghp));
+
     oqpsk_rx_be u_be (
-        .clk(clk), .rst_n(rst_n), .in_valid(cor_v), .in_angle(cor_angle), .in_mag(cor_mag),
+        .clk(clk), .rst_n(rst_n), .in_valid(int_v), .in_g(int_s), .ghp(ghp), .in_mag(int_mag),
         .rx_flush(rx_flush),
         .pkt_done(pkt_done), .pkt_synced(pkt_synced), .pkt_crc_ok(pkt_crc_ok),
         .agc_hold(agc_hold), .rssi_valid(rssi_valid), .rssi_lin(rssi_lin_w),

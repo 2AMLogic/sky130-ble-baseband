@@ -15,12 +15,16 @@
 // `flush` (end of capture, after the pipeline drained) closes a candidate
 // window early, the way the model clips it at the end of the stimulus.
 module le1m_rx_sync #(
-    parameter HIST_W = 44                      // samples exported to the packet engine
+    parameter HIST_W = 44,                     // samples exported to the packet engine
+    parameter EXT_HIST = 0,
+    localparam SPAN = 8 * 39,
+    localparam DEPTH = SPAN + 1
 ) (
     input  wire               clk,
     input  wire               rst_n,
     input  wire               in_valid,
     input  wire signed [18:0] in_s,
+    input  wire [DEPTH*19-1:0] ext_hv,
     input  wire        [8:0]  in_mag,          // filtered |I|,|Q| magnitude of the same sample
     input  wire        [31:0] access_address,
     input  wire               flush,
@@ -36,8 +40,6 @@ module le1m_rx_sync #(
     output wire signed [24:0] found_sumv,      // sum of the 40 taps at the winner
     output reg         [19:0] found_w          // RSSI window sum ending at found_t
 );
-    localparam SPAN  = 312;                    // 8 * 39
-    localparam DEPTH = SPAN + 1;
     localparam RW    = 320;                    // RSSI window, samples
 
     localparam S_SEARCH = 2'd0, S_ARG = 2'd1, S_HOLD = 2'd2;
@@ -46,7 +48,15 @@ module le1m_rx_sync #(
     wire [39:0] pat = {access_address, access_address[0] ? 8'h55 : 8'hAA};
 
     // --- history and RSSI window -----------------------------------------
-    reg [DEPTH*19-1:0] hv;                     // hv[j*19 +: 19] = s[n_cnt-1-j]
+    wire [DEPTH*19-1:0] hv;                    // hv[j*19 +: 19] = s[n_cnt-1-j]
+    generate if (EXT_HIST) begin : external_history
+        wire _unused_s = &{1'b0, in_s};
+        assign hv = ext_hv;
+    end else begin : local_history
+        wire _unused_ext = &{1'b0, ext_hv};
+        rx_sample_hist #(.DEPTH(DEPTH), .W(19)) u_hist (
+            .clk(clk), .in_valid(rst_n & in_valid), .in_sample(in_s), .hist(hv));
+    end endgenerate
     reg [8:0]  magmem [0:RW-1];
     reg [8:0]  wp;
     reg [19:0] wsum;
@@ -54,6 +64,8 @@ module le1m_rx_sync #(
     wire [8:0]  mag_old = (n_cnt >= RW) ? magmem[wp] : 9'd0;
     wire [19:0] wsum_next = wsum + {11'd0, in_mag} - {11'd0, mag_old};
 
+    // Beyond the packet window, only every eighth history word feeds a sync tap.
+    wire _unused_history = &{1'b0, hv};
     assign hist = hv[HIST_W*19-1:0];
 
     always @(posedge clk) begin
@@ -63,7 +75,6 @@ module le1m_rx_sync #(
             wsum  <= 20'd0;
         end else if (in_valid) begin
             n_cnt <= n_cnt + 32'd1;
-            hv    <= {hv[(DEPTH-1)*19-1:0], in_s};
             magmem[wp] <= in_mag;
             wp    <= (wp == RW - 1) ? 9'd0 : wp + 9'd1;
             wsum  <= wsum_next;

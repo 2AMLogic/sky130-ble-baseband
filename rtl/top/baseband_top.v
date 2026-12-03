@@ -181,8 +181,27 @@ module baseband_top #(
         .clk(clk), .rst_n(rx_rst), .in_valid(dsc_v), .in_x(dsc_re), .in_y(dsc_im), .in_side(dsc_mag),
         .out_valid(cor_v), .out_angle(cor_angle), .out_side(cor_mag));
 
+    localparam LE_DEPTH = 313, OQ_DEPTH = 124;
+    wire               int_v;
+    wire signed [18:0] int_s;
+    wire        [8:0]  int_mag;
+    wire [LE_DEPTH*19-1:0] rx_hist;
+    wire [OQ_DEPTH*18-1:0] oq_hist;
+    rx_moving_sum #(.N(8), .N_ALT(4), .SIDE_W(9)) u_rx_integ (
+        .clk(clk), .rst_n(rx_rst), .use_alt(phy), .in_valid(cor_v), .in_f(cor_angle), .in_side(cor_mag),
+        .out_valid(int_v), .out_sum(int_s), .out_side(int_mag));
+    rx_sample_hist #(.DEPTH(LE_DEPTH), .W(19)) u_rx_hist (
+        .clk(clk), .in_valid(int_v), .in_sample(int_s), .hist(rx_hist));
+
+    // Four signed 16-bit angles fit in 18 bits. Drop the sign extension
+    // from each word, including the departing tap at g[n-124].
+    genvar d;
+    for (d = 0; d < OQ_DEPTH; d = d + 1) begin : oq_history_words
+        assign oq_hist[d*18 +: 18] = rx_hist[d*19 +: 18];
+    end
+
     le1m_rx_be u_le_be (
-        .clk(clk), .rst_n(le_rst), .in_valid(cor_v & ~phy), .in_angle(cor_angle), .in_mag(cor_mag),
+        .clk(clk), .rst_n(le_rst), .in_valid(int_v & ~phy), .hv(rx_hist), .in_mag(int_mag),
         .access_address(cfg_access_addr), .crc_init(cfg_crc_init), .dewhiten_en(1'b1),
         .chan(cfg_whiten_ch), .rx_flush(rx_flush),
         .pkt_done(le_done), .pkt_crc_ok(le_crc_ok), .lag_overrun(le_lag),
@@ -190,7 +209,7 @@ module baseband_top #(
         .ev_valid(le_ev_v), .ev_kind(le_ev_k), .ev_index(le_ev_i), .ev_value(le_ev_val));
 
     oqpsk_rx_be u_oq_be (
-        .clk(clk), .rst_n(oq_rst), .in_valid(cor_v & phy), .in_angle(cor_angle), .in_mag(cor_mag),
+        .clk(clk), .rst_n(oq_rst), .in_valid(int_v & phy), .in_g(int_s[17:0]), .ghp(oq_hist), .in_mag(int_mag),
         .rx_flush(rx_flush),
         .pkt_done(oq_done), .pkt_synced(oq_synced), .pkt_crc_ok(oq_crc_ok),
         .agc_hold(oq_agc_hold), .rssi_valid(oq_rssi_v), .rssi_lin(oq_rssi_lin),

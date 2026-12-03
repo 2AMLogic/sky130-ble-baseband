@@ -6,6 +6,7 @@
     "../../../rtl/le1m_rx/le1m_rx_disc.v",
     "../../../rtl/le1m_rx/le1m_rx_cordic.v",
     "../../../rtl/le1m_rx/rx_moving_sum.v",
+    "../../../rtl/le1m_rx/rx_sample_hist.v",
     "../../../rtl/le1m_rx/le1m_rx_sync.v",
     "../../../rtl/le1m_rx/le1m_rx_pkt.v",
     "../../../rtl/le1m_rx/le1m_rx_be.v",

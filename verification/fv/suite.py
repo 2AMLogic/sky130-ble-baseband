@@ -120,7 +120,7 @@ NEGATIVE_CRITERIA = {
     "oqpsk_tx": ("OQPSK_NEGATIVE", r"first mismatch.*expected=", 1),
     "oqpsk_rx": ("OQPSK_NEGATIVE", r"first mismatch.*expected=", 1),
     "mac": ("MAC_NEGATIVE", r"expected=", 1),
-    "top": ("TOP_NEGATIVE", r"expected=", 9),
+    "top": ("TOP_NEGATIVE", r"expected=", 10),
     "top_latency": ("LATENCY_NEGATIVE", r"expected=", 1),
 }
 

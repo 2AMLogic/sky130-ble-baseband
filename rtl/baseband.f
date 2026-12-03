@@ -32,6 +32,7 @@ rtl/le1m_rx/rx_fir.v
 rtl/le1m_rx/le1m_rx_disc.v
 rtl/le1m_rx/le1m_rx_cordic.v
 rtl/le1m_rx/rx_moving_sum.v
+rtl/le1m_rx/rx_sample_hist.v
 rtl/le1m_rx/le1m_rx_sync.v
 rtl/le1m_rx/le1m_rx_pkt.v
 rtl/le1m_rx/le1m_rx_be.v
@@ -46,7 +47,7 @@ rtl/oqpsk/oqpsk_tx.v
 # le1m_rx.integrate is the same sliding sum at either window length), so they
 # are in its list but not re-declared. The post-CORDIC stages are its own
 # oqpsk_rx_be.
-# reuse: rtl/le1m_rx/rx_fir.v rtl/le1m_rx/le1m_rx_disc.v rtl/le1m_rx/le1m_rx_cordic.v rtl/le1m_rx/rx_moving_sum.v
+# reuse: rtl/le1m_rx/rx_fir.v rtl/le1m_rx/le1m_rx_disc.v rtl/le1m_rx/le1m_rx_cordic.v rtl/le1m_rx/rx_moving_sum.v rtl/le1m_rx/rx_sample_hist.v
 rtl/oqpsk/oqpsk_rx_corr.v
 rtl/oqpsk/oqpsk_rx_sync.v
 rtl/oqpsk/oqpsk_rx_pkt.v

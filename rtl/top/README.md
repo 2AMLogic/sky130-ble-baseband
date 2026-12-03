@@ -9,7 +9,7 @@ stay internal.
 
 | Module | Implements |
 |---|---|
-| `baseband_top` | pin-for-pin top; wires the blocks; selects the PHY; one `rx_fir` + `le1m_rx_disc` + `le1m_rx_cordic` chain shared by the two receivers (the PHYs never run together; the FIR takes the selected PHY's taps) between the front end and `le1m_rx_be` / `oqpsk_rx_be`; `rx_flush`; RSSI hold |
+| `baseband_top` | pin-for-pin top; wires the blocks; selects the PHY; one `rx_fir` + `le1m_rx_disc` + `le1m_rx_cordic` chain, one 8/4-sample `rx_moving_sum` and one 313 × 19 `rx_sample_hist` shared by the two receivers (the PHYs never run together; the FIR takes the selected PHY's taps) between the front end and `le1m_rx_be` / `oqpsk_rx_be`; `rx_flush`; RSSI hold |
 | `bb_ctrl` | host-interface 1 `STATE`, frontend-interface 4 sequencing (`fe_*`, 3-clk `fe_ready` hold-off), TX start check of host-interface 2 |
 | `bb_rx_adapt` | host-interface 2 RX FIFO / descriptor / overflow rows, 3 interrupts; decision 0006 rows 11, 13, 14 (frame fields into the filters) |
 | `bb_tx_path` | host-interface 2 TX FIFO to `le1m_tx` / `oqpsk_tx`; the automatic ACK frame (0006 row 11) |

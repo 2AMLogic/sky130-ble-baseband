@@ -263,9 +263,9 @@ async def top_oqpsk_tx_underflow(dut):
     await tx_case(env, GOLDEN_OQ_PAYLOAD, oqpsk_tx.tx_dev_words(oqpsk_tx.with_fcs(GOLDEN_OQ_PAYLOAD)))
 
 
-async def rx_case(env, iq, expected, phy, name):
+async def rx_case(env, iq, expected, phy, name, *, negative=NEGATIVE):
     await env.wr(INT_ENABLE, RX_SYNC | RX_OK | RX_BAD)
-    await env.start_rx(limit=200)
+    await env.start_rx(clear_int=RX_SYNC | RX_OK | RX_BAD, limit=200)
     expect(f"{name}: STATE while receiving", await env.rd(STATE), 1)   # 2nd read: same edge into drive()
     await env.drive(iq)
     await env.wait_int(RX_OK | RX_BAD, 400)
@@ -279,12 +279,11 @@ async def rx_case(env, iq, expected, phy, name):
     expect(f"{name}: descriptor truncated", (info >> 17) & 1, 0)
     expect(f"{name}: descriptor phy", (info >> 20) & 1, phy)
     expect(f"{name}: RX_LEVEL", await env.rd(RX_LEVEL), len(expected))
-    got = await env.drain_rx(len(expected), check_empty=False)
+    got = await env.drain_rx(len(expected), name, pop_desc=True)
     exp = bytearray(expected)
-    if NEGATIVE:
+    if negative:
         exp[0] ^= 0x01
     expect(f"{name}: RX_DATA octets", got.hex(), bytes(exp).hex())
-    expect(f"{name}: RX_LEVEL after drain", await env.rd(RX_LEVEL), 0)
     expect(f"{name}: STATE after RX", await env.rd(STATE), 0)
 
 
@@ -304,6 +303,25 @@ async def top_oqpsk_rx(dut):
     iq = oqpsk_tx.modulate(oqpsk_tx.tx_dev_words(oqpsk_tx.with_fcs(GOLDEN_OQ_PAYLOAD)))
     await configure(env, 1, 11)
     await rx_case(env, iq, GOLDEN_OQ_PAYLOAD, 1, "oqpsk")
+
+
+@cocotb.test()
+async def top_rx_phy_switch(dut):
+    """Switch PHY in idle between captures with the sample history populated."""
+    env = Env(dut)
+    await env.start()
+
+    first, pdu = le1m_air_packet(7, 20)
+    await configure(env, 0, 37, whiten=37)
+    await rx_case(env, first.iq, pdu, 0, "first LE", negative=False)
+
+    words = oqpsk_tx.tx_dev_words(oqpsk_tx.with_fcs(GOLDEN_OQ_PAYLOAD))
+    await configure(env, 1, 11)
+    await rx_case(env, oqpsk_tx.modulate(words), GOLDEN_OQ_PAYLOAD, 1, "O-QPSK", negative=False)
+
+    last, pdu = le1m_air_packet(11, 12)
+    await configure(env, 0, 37, whiten=37)
+    await rx_case(env, last.iq, pdu, 0, "return to LE")
 
 
 @cocotb.test()
