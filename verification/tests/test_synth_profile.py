@@ -32,6 +32,9 @@ scripts: no real Yosys is ever launched.
   the top-level profile.json with the same rows in the same (route, module)
   order as an ordinary directory name, and the #325 stale-report exclusion
   holds there too
+- `&` in the liberty path (issue #329): each mapping route and the batch
+  runner's SYNTH_LIB override hand yosys the path exactly as named, at every
+  pass that reads it, while the report headers keep `<module>` / `<liberty>`
 
 The script resolves its repo root from its own location (so the copy is
 self-contained) and pins TIMEV to the literal `/usr/bin/time`, an absolute
@@ -69,6 +72,11 @@ READS = (" read_verilog -sv rtl/ctl/mod_ok.v; "
          " read_verilog -sv rtl/ctl/mod_kill.v; "
          " read_verilog -sv rtl/ctl/mod_err.v; ")
 LIBERTY = "lib/sky130_fd_sc_hd__tt_025C_1v80.lib"
+# The same liberty under a directory with an `&` (issue #329): Bash 5.2's
+# ${var//pat/rep} reads an `&` in the replacement as the match itself, so a
+# placeholder fill handed yosys `trial<LIB>A/...` while the report, whose
+# header must stay `<module>` / `<liberty>`, named `trial&A/...`.
+AMP_LIBERTY = "lib/trial&A/sky130_fd_sc_hd__tt_025C_1v80.lib"
 
 # `stat` output as yosys -t writes it into the tee -o file: timestamped lines
 # in the committed records' layout.
@@ -246,13 +254,13 @@ def without_measurements(row):
     return {k: v for k, v in row.items() if k not in ("wall_s", "peak_rss_kb")}
 
 
-def run_batch(script, env, out, modules):
+def run_batch(script, env, out, modules, lib=LIBERTY):
     """routes-batch.sh from the fixture repo with its KEY=VALUE shard arguments:
-    `out` as ROUTES_OUT, `modules` as ROUTES_MODULES and the fixture liberty as
-    SYNTH_LIB (its default names flow/build/synth-batch-lib/, absent here)."""
+    `out` as ROUTES_OUT, `modules` as ROUTES_MODULES and `lib` as SYNTH_LIB
+    (its default names flow/build/synth-batch-lib/, absent here)."""
     return subprocess.run(
         ["bash", str(script.with_name("routes-batch.sh")), f"ROUTES_OUT={out}",
-         f"ROUTES_MODULES={modules}", f"SYNTH_LIB={LIBERTY}"],
+         f"ROUTES_MODULES={modules}", f"SYNTH_LIB={lib}"],
         capture_output=True, text=True, timeout=120, cwd=script.parents[2], env=env,
         check=False)
 
@@ -339,6 +347,46 @@ def test_mapping_routes_substitute_the_liberty_and_count_its_flops(
             row["timeout_s"]) == ("ok", 46726, GENERIC_FLOPS + SKY130_FLOPS, route,
                                   timeout_s)
     assert yosys_runs(tmp_path)[0]["CMD"] == READS + tail + "tee -o out/logs/mod_ok.stat stat"
+
+
+@pytest.mark.parametrize("route, command, route_cmd, lib_uses", [
+    ("noabc_map",
+     "synth -top <module> -noabc; dfflibmap -liberty <liberty>; abc -liberty <liberty>",
+     "hierarchy -check -top mod_ok; synth -top mod_ok -noabc; "
+     "dfflibmap -liberty {lib}; abc -liberty {lib}; ", 2),
+    ("noabc_mapfast",
+     "synth -top <module> -noabc; dfflibmap -liberty <liberty>; abc -fast -liberty <liberty>",
+     "hierarchy -check -top mod_ok; synth -top mod_ok -noabc; "
+     "dfflibmap -liberty {lib}; abc -fast -liberty {lib}; ", 2),
+    ("noabc_abc9",
+     "synth -top <module> -abc9",
+     "read_liberty -lib {lib}; hierarchy -check -top mod_ok; "
+     "synth -top mod_ok -abc9; ", 1),
+    ("noabc_minmap",
+     "synth -top <module> -noabc; dfflibmap -liberty <liberty>; "
+     "abc -liberty <liberty> -script +strash;,map",
+     "hierarchy -check -top mod_ok; synth -top mod_ok -noabc; "
+     "dfflibmap -liberty {lib}; abc -liberty {lib} -script +strash;,map; ", 2),
+])
+def test_mapping_routes_pass_an_ampersand_liberty_path_literally(
+        tmp_path, route, command, route_cmd, lib_uses):
+    script, env = make_tree(tmp_path)
+    amp = tmp_path / AMP_LIBERTY
+    amp.parent.mkdir()
+    amp.write_text((tmp_path / LIBERTY).read_text())
+    r = run(script, env, "-r", route, "-L", AMP_LIBERTY, "-o", "out", "mod_ok")
+    assert r.returncode == 0, r.stderr
+    d = load(tmp_path, "out/profile.json")
+    # the report names the file -L named, under the header as on record
+    assert d["liberty"] == AMP_LIBERTY
+    assert d["command"] == command
+    row = d["rows"][0]
+    assert (row["module"], row["status"], row["route"]) == ("mod_ok", "ok", route)
+    assert (row["cells"], row["flops"]) == (46726, GENERIC_FLOPS + SKY130_FLOPS)
+    # and yosys gets that very path at every pass that reads the liberty
+    cmd = yosys_runs(tmp_path)[0]["CMD"]
+    assert cmd == READS + route_cmd.format(lib=AMP_LIBERTY) + "tee -o out/logs/mod_ok.stat stat"
+    assert cmd.count(AMP_LIBERTY) == lib_uses and "<LIB>" not in cmd
 
 
 def test_timev_absent_records_null_rss_and_no_wrapper(tmp_path):
@@ -609,3 +657,22 @@ def test_routes_batch_merges_with_a_newline_in_the_outdir(tmp_path):
     assert {k: v for k, v in merged.items() if k != "rows"} == {
         k: v for k, v in ordinary.items() if k != "rows"}
     assert standalone.read_bytes() == before
+
+
+def test_routes_batch_passes_an_ampersand_synth_lib_through(tmp_path):
+    script, env = make_tree(tmp_path)
+    amp = tmp_path / AMP_LIBERTY
+    amp.parent.mkdir()
+    amp.write_text((tmp_path / LIBERTY).read_text())
+    r = run_batch(script, env, "rec", "mod_ok", lib=AMP_LIBERTY)
+    assert r.returncode == 0, r.stderr
+    merged = load(tmp_path, "rec/profile.json")
+    assert merged["liberty"] == AMP_LIBERTY
+    assert f"liberty: {AMP_LIBERTY}" in (tmp_path / "rec/run-meta.txt").read_text()
+    # the four step-2 routes are the runs that read the liberty (step 1's
+    # diagnostics name none); each gets the override as it was passed
+    step2 = [x["CMD"] for x in yosys_runs(tmp_path) if "liberty" in x["CMD"]]
+    assert len(step2) == len(ROUTES)
+    assert all(AMP_LIBERTY in cmd and "<LIB>" not in cmd for cmd in step2)
+    per_route = [load(tmp_path, f"rec/routes/{route}/profile.json") for route in ROUTES]
+    assert all(d["liberty"] == AMP_LIBERTY for d in per_route)
