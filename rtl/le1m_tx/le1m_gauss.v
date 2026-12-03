@@ -44,15 +44,84 @@ module le1m_gauss (
     wire signed [2:0]  m14 = sv(shv[14], sh[14]) + sv(shv[18], sh[18]);
     wire signed [2:0]  m15 = sv(shv[15], sh[15]) + sv(shv[17], sh[17]);
 
+    // constant-selected pair contributions: each selects 0, +-T, +-2T (k=7 has T=1 -> m7)
+    reg signed [4:0]  t8;
+    reg signed [7:0]  t9;
+    reg signed [9:0]  t10;
+    reg signed [11:0] t11;
+    reg signed [12:0] t12;
+    reg signed [13:0] t13;
+    reg signed [14:0] t14;
+    reg signed [15:0] t15;
+
+    always @* begin
+        case (m8)
+            -3'sd2:  t8 = -5'sd10;
+            -3'sd1:  t8 = -5'sd5;
+             3'sd1:  t8 =  5'sd5;
+             3'sd2:  t8 =  5'sd10;
+            default: t8 =  5'sd0;
+        endcase
+        case (m9)
+            -3'sd2:  t9 = -8'sd52;
+            -3'sd1:  t9 = -8'sd26;
+             3'sd1:  t9 =  8'sd26;
+             3'sd2:  t9 =  8'sd52;
+            default: t9 =  8'sd0;
+        endcase
+        case (m10)
+            -3'sd2:  t10 = -10'sd224;
+            -3'sd1:  t10 = -10'sd112;
+             3'sd1:  t10 =  10'sd112;
+             3'sd2:  t10 =  10'sd224;
+            default: t10 =  10'sd0;
+        endcase
+        case (m11)
+            -3'sd2:  t11 = -12'sd764;
+            -3'sd1:  t11 = -12'sd382;
+             3'sd1:  t11 =  12'sd382;
+             3'sd2:  t11 =  12'sd764;
+            default: t11 =  12'sd0;
+        endcase
+        case (m12)
+            -3'sd2:  t12 = -13'sd2080;
+            -3'sd1:  t12 = -13'sd1040;
+             3'sd1:  t12 =  13'sd1040;
+             3'sd2:  t12 =  13'sd2080;
+            default: t12 =  13'sd0;
+        endcase
+        case (m13)
+            -3'sd2:  t13 = -14'sd4532;
+            -3'sd1:  t13 = -14'sd2266;
+             3'sd1:  t13 =  14'sd2266;
+             3'sd2:  t13 =  14'sd4532;
+            default: t13 =  14'sd0;
+        endcase
+        case (m14)
+            -3'sd2:  t14 = -15'sd7904;
+            -3'sd1:  t14 = -15'sd3952;
+             3'sd1:  t14 =  15'sd3952;
+             3'sd2:  t14 =  15'sd7904;
+            default: t14 =  15'sd0;
+        endcase
+        case (m15)
+            -3'sd2:  t15 = -16'sd11034;
+            -3'sd1:  t15 = -16'sd5517;
+             3'sd1:  t15 =  16'sd5517;
+             3'sd2:  t15 =  16'sd11034;
+            default: t15 =  16'sd0;
+        endcase
+    end
+
     // running sums, each sign-extended into the exact width of the next step
-    wire signed [4:0]  p8  = m7 * 5'sd1   + m8  * 5'sd5;                          // |p8|  <= 12
-    wire signed [7:0]  p9  = $signed({{3{p8[4]}},  p8})  + m9  * 8'sd26;         // |p9|  <= 64
-    wire signed [9:0]  p10 = $signed({{2{p9[7]}},  p9})  + m10 * 10'sd112;       // |p10| <= 288
-    wire signed [11:0] p11 = $signed({{2{p10[9]}}, p10}) + m11 * 12'sd382;       // |p11| <= 1052
-    wire signed [12:0] p12 = $signed({{1{p11[11]}}, p11}) + m12 * 13'sd1040;     // |p12| <= 3132
-    wire signed [13:0] p13 = $signed({{1{p12[12]}}, p12}) + m13 * 14'sd2266;     // |p13| <= 7664
-    wire signed [14:0] p14 = $signed({{1{p13[13]}}, p13}) + m14 * 15'sd3952;     // |p14| <= 15568
-    wire signed [15:0] p15 = $signed({{1{p14[14]}}, p14}) + m15 * 16'sd5517;     // |p15| <= 26602
+    wire signed [4:0]  p8  = $signed({{2{m7[2]}},   m7})  + t8;                   // |p8|  <= 12
+    wire signed [7:0]  p9  = $signed({{3{p8[4]}},   p8})  + t9;                   // |p9|  <= 64
+    wire signed [9:0]  p10 = $signed({{2{p9[7]}},   p9})  + t10;                  // |p10| <= 288
+    wire signed [11:0] p11 = $signed({{2{p10[9]}},  p10}) + t11;                  // |p11| <= 1052
+    wire signed [12:0] p12 = $signed({{1{p11[11]}}, p11}) + t12;                  // |p12| <= 3132
+    wire signed [13:0] p13 = $signed({{1{p12[12]}}, p12}) + t13;                  // |p13| <= 7664
+    wire signed [14:0] p14 = $signed({{1{p13[13]}}, p13}) + t14;                  // |p14| <= 15568
+    wire signed [15:0] p15 = $signed({{1{p14[14]}}, p14}) + t15;                  // |p15| <= 26602
     // centre tap 16 with the +512 rounding constant folded in
     wire signed [16:0] sum_rnd = $signed({p15[15], p15})
                                + (shv[16] ? (sh[16] ? 17'sd6678 : -17'sd5654) : 17'sd512);
