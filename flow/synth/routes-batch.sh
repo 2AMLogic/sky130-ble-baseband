@@ -58,9 +58,9 @@ for r in noabc_map noabc_mapfast noabc_abc9 noabc_minmap; do
   merge_inputs+=("$OUT/routes/$r/profile.json")
 done
 
-# merge the per-route rows into one profile.json (rows carry their route)
-rows=$(printf '%s\n' "${merge_inputs[@]}" | LC_ALL=C sort | tr '\n' '\0' \
-         | xargs -0 jq -s 'map(.rows) | add') \
+# merge the per-route rows into one profile.json in route-name order (each
+# report carries its route)
+rows=$(jq -s 'sort_by(.route) | map(.rows) | add' "${merge_inputs[@]}") \
   || { echo "routes-batch: jq merge failed" >&2; exit 1; }
 {
   echo "{"
