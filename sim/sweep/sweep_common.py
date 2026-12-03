@@ -427,7 +427,14 @@ def merge_shards(shard_dir, *, full_grid, build_report):
     for row in owner:
         if row not in grid_rows:
             raise MergeError(f"unexpected row {row}")
-    points.sort(key=lambda p: p["point_index"])
+
+    def point_index(point):
+        index = point.get("point_index")
+        if type(index) is not int:  # JSON booleans also compare equal to 0 or 1.
+            raise MergeError(f"row {point['row_id']}: expected integer point index, got {index!r}")
+        return index
+
+    points.sort(key=point_index)
     for p, (idx, row) in zip(points, want):
         if (p["point_index"], p["row_id"]) != (idx, row):
             raise MergeError(f"point index {p['point_index']} (row {p['row_id']}): "

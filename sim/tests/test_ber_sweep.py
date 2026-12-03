@@ -388,6 +388,17 @@ def _rewrite_shard(path, points):
     path.write_text(json.dumps(rep, indent=1, sort_keys=True) + "\n")
 
 
+@pytest.mark.parametrize("index", ["92", None, 92.0, True])
+def test_merge_refuses_non_integer_point_index(tiny, tmp_path, capsys, index):
+    d = _copy(tiny[1], tmp_path)
+    path = d / "negative_control.json"
+    points = json.loads(path.read_text())["points"]
+    points[0]["point_index"] = index
+    _rewrite_shard(path, points)
+    _assert_merge_refused(d, tmp_path / "o.json", capsys,
+                          f"row negative_control: expected integer point index, got {index!r}")
+
+
 def test_merge_refuses_a_point_repeated_within_one_shard(tiny, tmp_path, capsys):
     """Issue #319: a second copy of one point inside a complete single-row
     shard. The per-row index *set* could not see it -- two copies pass the same
