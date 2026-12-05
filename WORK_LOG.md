@@ -7,6 +7,10 @@ triage role. Newest first.
 
 ### 2026-12-02
 
+- **PR #295**: refactor: share one RX strobe loop between block and top benches
+- **Issue #292** (closed): Share the RX sample driver between block replay and top-level latency benches
+- **PR #291**: perf(top): share one discriminator and CORDIC between the LE 1M and 802.15.4 receivers
+- **Issue #287** (closed): Share one PHY-exclusive le1m_rx_disc and le1m_rx_cordic front end across LE 1M and 802.15.4 RX in baseband_top
 - **PR #290**: perf(le1m_rx): drop 614 redundant flops and the duplicate x1639 multiply in le1m_rx_pkt
 - **Issue #288** (closed): Drop 614 redundant flip-flops (tb_buf, e_* shadows, crc_rx, pdu_end, a_r) and duplicate *1639 multiplier in le1m_rx_pkt
 - **PR #280**: perf(oqpsk): share despreader sums and narrow timing history
