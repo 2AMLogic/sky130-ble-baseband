@@ -46,8 +46,11 @@ None of these changes a ratified value; they are the integration decisions.
    time; the ACK itself goes out 192 us later.
 7. **0x080 Timing window** (`bb_timing_regs`): `TIMING_CTRL` (ACK_EN, RESP_EN,
    CRC_GATE), `TRIG_CMP`, `TRIG_CTRL` (arm, TX/RX mode, cancel), `TRIG_STATUS`.
-   The window is decoded in the top; `host_top` is unchanged. The trigger has its
-   own 1 us counter in `mac_trigger`, besides the one in `host_timestamp`.
+   The window is decoded in the top. The trigger compares against one 1 us
+   counter: `host_timestamp`'s, which `host_top` exports and `mac_trigger` takes
+   with `EXT_TS = 1` (operator ruling on #320; it reverses the earlier choice of
+   a second counter inside `mac_trigger`, which ran 2 clk ahead of the one the
+   host reads and latched `TRIG_TICK` one tick early).
 
 ## L_DIG_CYCLES
 

@@ -276,6 +276,10 @@ module baseband_top #(
     wire [31:0] t_cmp;
     wire [31:0] unused_tick;
     wire [4:0]  unused_sub;
+    // the one 1 us timebase: host_timestamp's counter, read by the host at
+    // TS_TICK / TS_SUB; the trigger compares against it (mac_trigger EXT_TS)
+    wire [31:0] host_ts_tick;
+    wire [4:0]  host_ts_sub;
     bb_timing_regs u_treg (
         .clk(clk), .rst_n(rst_n), .sel(sel_t), .penable(PENABLE), .pwrite(PWRITE),
         .paddr(PADDR), .pwdata(PWDATA), .pstrb(PSTRB), .prdata(t_prdata),
@@ -283,9 +287,10 @@ module baseband_top #(
         .trig_arm(t_arm), .trig_cancel(t_cancel), .trig_mode_tx(t_mode_tx),
         .trig_armed(trig_armed));
 
-    mac_trigger #(.CLK_PER_US(CLK_MHZ)) u_trig (
+    mac_trigger #(.EXT_TS(1)) u_trig (
         .clk(clk), .rst_n(rst_n), .trig_arm(t_arm), .trig_cancel(t_cancel | cmd_abort),
-        .trig_cmp(t_cmp), .trig_mode_tx(t_mode_tx), .ts_tick(unused_tick), .ts_sub(unused_sub),
+        .trig_cmp(t_cmp), .trig_mode_tx(t_mode_tx), .ext_tick(host_ts_tick), .ext_sub(host_ts_sub),
+        .ts_tick(unused_tick), .ts_sub(unused_sub),
         .trig_armed(trig_armed), .trig_fire(trigger_ev),
         .trig_start_tx(trig_start_tx), .trig_start_rx(trig_start_rx));
 
@@ -341,7 +346,8 @@ module baseband_top #(
         .rx_overflow(ev_overflow), .tx_start(tx_first), .tx_done(tx_fin), .tx_error(tx_error_ev),
         .ack_sent(ack_sent_ev), .ack_timeout(ack_timeout_ev), .response_sent(response_sent_ev),
         .trigger(trigger_ev),
-        .fe_rssi(fe_rssi), .fe_agc_settled(agc_settled));
+        .fe_rssi(fe_rssi), .fe_agc_settled(agc_settled),
+        .ts_tick(host_ts_tick), .ts_sub(host_ts_sub));
 
     wire _unused = &{1'b0, unused_tick, unused_sub, ifs_after_tx, ev_ack_received, le_lag,
                      oq_synced, le_ev_i, oq_ev_i, rx_sat, agc_settled, tx_busy, cfg_own_addr_type[1]};
