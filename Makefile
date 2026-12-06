@@ -230,11 +230,12 @@ host-lint: check-tools $(FLISTS)/host.f
 clean:
 	rm -rf flow/build
 
-# LE 1M TX reference model tests (sim/model). Pure Python: no simulator, so no
-# check-tools. The CRC negative control must FAIL the CRC known-answer test.
-model-test:
+# Reference-model tests plus the CRC negative control. Pure Python: no
+# simulator, so no check-tools. The positive suite is sim-test's (its one
+# definition, so `make sim-test model-test` runs it once); the CRC negative
+# control must FAIL the CRC known-answer test.
+model-test: sim-test
 	@mkdir -p $(BUILD)
-	$(PYTHON) -m pytest -q sim/tests
 	@$(call negative_control,$(BUILD),CRC_NEGATIVE=1,$(PYTHON) -m pytest -q sim/tests -k crc24_kat,$(BUILD)/model_negative.log,'crc24 KAT mismatch',1,model,the CRC known-answer test does not detect a flipped init,model,flipped CRC init was rejected)
 
 # The file-list parser's own tests (verification/tests, issue #147) plus the

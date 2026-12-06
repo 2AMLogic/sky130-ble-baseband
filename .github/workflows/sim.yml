@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: make venv
-      - run: make sim-test
+      - run: make model-test
       - name: Quick BER and PER sweeps (must finish in under 5 minutes)
         timeout-minutes: 5
         run: time make sim-quick

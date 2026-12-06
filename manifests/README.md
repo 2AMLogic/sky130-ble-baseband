@@ -85,11 +85,11 @@ record to this block. The `sim/` side is deliberately anchored elsewhere:
 
 1. **Reference-model and channel-model tests** (`sim/tests/`): audited by
    item 10's `reference-model tests (make sim-test)` check, and run in CI
-   twice — `flow.yml` via `make model-test` and `sim.yml` via
-   `make sim-test`. Folding them into item 9's cold start would re-run what
-   item 10 already attests, spending cold-start headroom (~607 s of klt's
-   1800 s command-evidence bound, measured at the #129 review) for no new
-   evidence.
+   once per event — `sim.yml` via `make model-test`, whose `sim-test`
+   prerequisite runs the suite and whose recipe adds the CRC negative control
+   (#330). Folding them into item 9's cold start would re-run what item 10
+   already attests, spending cold-start headroom (~607 s of klt's 1800 s
+   command-evidence bound, measured at the #129 review) for no new evidence.
 2. **BER sweep harness and result** (`sim/sweep/ber_sweep.py`,
    `sim/tests/test_ber_sweep.py`,
    `sim/results/2026-11-14-88245d69b74d/`): the inventory description's
