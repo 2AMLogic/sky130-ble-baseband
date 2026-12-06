@@ -13,67 +13,67 @@
       "name": "reset_and_id",
       "status": "passed",
       "sim_time_ns": 471.0,
-      "real_time_s": 0.0055391788482666016
+      "real_time_s": 0.013950586318969727
     },
     {
       "name": "pslverr_and_strobes",
       "status": "passed",
       "sim_time_ns": 981.0,
-      "real_time_s": 0.009569406509399414
+      "real_time_s": 0.026033878326416016
     },
     {
       "name": "config_registers",
       "status": "passed",
       "sim_time_ns": 441.0,
-      "real_time_s": 0.0042607784271240234
+      "real_time_s": 0.01257467269897461
     },
     {
       "name": "command_pulses",
       "status": "passed",
       "sim_time_ns": 160.00000000000023,
-      "real_time_s": 0.001230478286743164
+      "real_time_s": 0.0021207332611083984
     },
     {
       "name": "tx_fifo",
       "status": "passed",
       "sim_time_ns": 23341.0,
-      "real_time_s": 0.2479846477508545
+      "real_time_s": 0.4441826343536377
     },
     {
       "name": "rx_fifo_and_overflow",
       "status": "passed",
       "sim_time_ns": 12090.999999999996,
-      "real_time_s": 0.10663199424743652
+      "real_time_s": 0.19734954833984375
     },
     {
       "name": "rx_fifo_rollback",
       "status": "passed",
       "sim_time_ns": 381.0,
-      "real_time_s": 0.0035576820373535156
+      "real_time_s": 0.004740238189697266
     },
     {
       "name": "rx_fifo_rollback_near_full",
       "status": "passed",
       "sim_time_ns": 9101.0,
-      "real_time_s": 0.08654332160949707
+      "real_time_s": 0.14524102210998535
     },
     {
       "name": "descriptor_fifo",
       "status": "passed",
       "sim_time_ns": 1271.0,
-      "real_time_s": 0.010745763778686523
+      "real_time_s": 0.017457962036132812
     },
     {
       "name": "interrupts",
       "status": "passed",
       "sim_time_ns": 1431.0,
-      "real_time_s": 0.012398719787597656
+      "real_time_s": 0.01763463020324707
     },
     {
       "name": "timestamps",
       "status": "passed",
       "sim_time_ns": 4091.0,
-      "real_time_s": 0.02257251739501953
+      "real_time_s": 0.043389081954956055
     }
   ],
   "coverage": null,
@@ -86,12 +86,12 @@
     "results_xml": {
       "path": "flow/build/fv/host_d288_c32/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:5396351d5d5bf57dca7827d0737c34d281c386fa42f40412e92a75c8ce0e4a68"
+      "sha256": "sha256:2ddf4dfbac0b4915b8a501d0ed6ba45627dbc789aee981efb33efd105910cdde"
     },
     "test_log": {
       "path": "flow/build/fv/host_d288_c32/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:d8e3253747113ccdaa209de9141af9470de152f8ffc958c2a75a7a4aecff6d5d"
+      "sha256": "sha256:45f6f7177aa949997c32c32905a79891187abb4ca761d336bd8f927650ca3d2e"
     },
     "build_log": {
       "path": "flow/build/fv/host_d288_c32/build_icarus.log",
