@@ -111,12 +111,12 @@ one-off.
 
 ## 5. Matched installation: the normal path (acceptance criterion 2)
 
-`docs/process/verify-guide-plan-body-receipt.sh` sources every top-level shell
-function from the installed `.claude/commands/loom/guide.md` verbatim, runs
+The run's harness (since retired, §7) sourced every top-level shell function
+from the installed `.claude/commands/loom/guide.md` verbatim, ran
 `update_work_plan()` with the real `loom-daemon` and real forge reads over a
 scratch copy of `WORK_PLAN.md` @ `baae795` (the last function-rendered region
-before 2026-11-30), composes the PR-body line with `create_docs_pr()`'s own
-snippet, and feeds (base, head, body) through the **unchanged** gate
+before 2026-11-30), composed the PR-body line with `create_docs_pr()`'s own
+snippet, and fed (base, head, body) through the **unchanged** gate
 (`docs_only_fast_path_plan_check`, extracted from `.loom/roles/judge-docs-only-fast-path.md`)
 by shimming only `gh`. Output of the run on 2026-12-02T00:03:45Z:
 
@@ -205,13 +205,17 @@ fix to verify.
 
 ## 7. Re-deriving the evidence
 
-```
-docs/process/verify-guide-plan-body-receipt.sh [base-rev]
-```
-
-Needs `loom-daemon` ≥ the installed `guide.md` revision's verbs, read access to
-the forge, and at least one debounce window (default 3600 s) since the last
-merged docs PR that wrote `WORK_PLAN.md` — otherwise `update_work_plan()`
-legitimately records `debounced` and the harness stops at `rc=1`. Writes only
-inside one `mktemp -d` directory; no push, no PR, no label edit. The
-transcript evidence in §2–§4 is local to `loom-crew-2` and is not committed.
+The harness that produced the output in §5,
+`docs/process/verify-guide-plan-body-receipt.sh`, was retired on 2026-12-07
+(#344). It extracted shell functions verbatim from the installed Loom prompt
+files, which every Loom resync rewrites: the 2026-12-03 resync (v0.20.78,
+`c84f8cb`) moved `update_work_plan()`, `render_plan_body()` and
+`last_work_plan_write_epoch()` to `guide-documents.md` and removed the
+receipt snippet the PR-body line was composed from, so from then on the
+harness stopped at its receipt-snippet extraction with exit 1, before driving
+the writer. §5's output is the record, at the versions it names. The script
+as run is `git show b8e0c86:docs/process/verify-guide-plan-body-receipt.sh`.
+The maintained checks of the same writer and gate are Loom's own suites,
+`.loom/scripts/tests/test-guide-work-plan-receipt.sh` and
+`.loom/scripts/tests/test-docs-only-fast-path.sh`. The transcript evidence in
+§2–§4 is local to `loom-crew-2` and is not committed.
