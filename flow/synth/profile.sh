@@ -1,61 +1,18 @@
 #!/usr/bin/env bash
 # Bounded per-module Yosys cost profile (generic `synth`, no liberty mapping).
 #
-#   flow/synth/profile.sh [-t SECONDS] [-o OUTDIR] [-n] [-r ROUTE] [-L LIBERTY]
-#                         [-d] [module ...]
+#   flow/synth/profile.sh [-t SECONDS] [-o OUTDIR] [-n] [module ...]
 #
 # Runs `synth -top <m>` (no -flatten) on every module in rtl/baseband.f, one at a
 # time (sequential on purpose: shared worker), each under a hard `timeout`
-# (default 600 s for plain and -n/-r noabc). Issue-201 modes (-d and -r noabc_*)
-# default to the two expensive leaves (`oqpsk_rx_corr le1m_rx_sync`) and a 300 s
-# cap so a bare invocation never sweeps the full design at 600 s; pass -t and/or
-# explicit module names to override.
-# Writes OUTDIR/profile.json (default flow/synth/records/<date>/, suffixed
-# `-noabc` under -n so the two variants do not overwrite each other). Never runs
-# the flat flow. A row is status ok | timeout | error; cell/flop counts are
-# generic post-`synth` counts and are not timing claims.
+# (default 600 s). Writes OUTDIR/profile.json (default flow/synth/records/<date>/,
+# suffixed `-noabc` under -n so the two variants do not overwrite each other).
+# Never runs the flat flow. A row is status ok | timeout | error; cell/flop
+# counts are generic post-`synth` counts and are not timing claims.
 #
 # `-n` appends `-noabc` to `synth -top <m>`, skipping the generic ABC pass; each
-# row records which variant it was under `noabc`. The default (no -n, no -r)
+# row records which variant it was under `noabc`. The default (no -n)
 # behaviour, `synth.tcl` and `make synth` are unchanged.
-#
-# `-r ROUTE` selects a mapping route (issue 201; -n is shorthand for
-# `-r noabc`):
-#   plain          synth -top <m>                        (default, unchanged)
-#   noabc          synth -top <m> -noabc
-#   noabc_map      synth -top <m> -noabc; dfflibmap -liberty L; abc -liberty L
-#   noabc_mapfast  synth -top <m> -noabc; dfflibmap -liberty L; abc -fast -liberty L
-#   noabc_abc9     read_liberty -lib L; synth -top <m> -abc9   (probed on the
-#                  pinned 0.67: `abc9` standalone and `abc9 -liberty` do not
-#                  exist for standard cells -- abc9 is LUT/FPGA-only, so this
-#                  route is expected to record an error row naming that)
-#   noabc_minmap   synth -top <m> -noabc; dfflibmap -liberty L;
-#                  abc -liberty L -script +strash;,map  (ABC sees `strash; map`;
-#                  commas in a +script become blanks, a literal `;` would
-#                  split the -p string instead)
-# The `noabc_*` routes need the pinned liberty: resolved like the Makefile
-# (flow/versions.mk + CIEL_HOME/PDK_ROOT), or named with -L. Rows carry the
-# route name; flop counting recognizes liberty flop cells (`<lib>__(e|s)?df*/
-# dl*`, covering the enable (edf*) and scan (sdf*) families beside plain df*)
-# for the mapped routes.
-#
-# `-d` runs the issue-201 stall diagnostics per named module instead of a synth
-# variant, writing OUTDIR/diag.json and OUTDIR/diag/<m>/ logs:
-#   case A  plain synth with COLUMNS=1000 TMPDIR=/tmp exported and stdbuf,
-#           probing the yosys/ABC handshake deadlock of
-#           2AMLogic/klayout-tools#5877;
-#   case B  `synth -noabc` then an explicit `abc -nocleanup -showtmp`, keeping
-#           the ABC temp dir (TMPDIR pointed at diag/<m>, so it lands inside
-#           the record) so it is on record whether input.blif was written and
-#           how big it is;
-#   case C  only if case B produced input.blif: the plain default ABC script
-#          (`strash; &get -n; &fraig -x; &put; scorr; dc2; dretime; strash;
-#           &get -n; &dch -f; &nf; &put`, yosys 0.67 `help abc`, {D} empty)
-#           plus case B's stdcells.genlib run in ONE yosys-abc session so
-#           strashed network state and the library persist across commands.
-#           Per-step timings come from ABC's `time`; completion is verified via
-#           markers, non-empty output BLIF, and absence of ABC error lines
-#           (yosys-abc exits 0 even on command errors).
 #
 # Yosys runs with `-t` and `-d`, so the per-module log under OUTDIR/logs/ is
 # usable for locating a stall:
@@ -79,80 +36,19 @@
 set -u
 cd "$(dirname "$0")/../.."
 TMO=600
-TMO_SET=0
 OUT=
-NOABC=0
 ROUTE=plain
-LIB=
-DIAG=0
-while getopts "t:o:nr:L:d" o; do
+while getopts "t:o:n" o; do
   case $o in
-    t) TMO=$OPTARG; TMO_SET=1 ;;
+    t) TMO=$OPTARG ;;
     o) OUT=$OPTARG ;;
-    n) NOABC=1 ;;
-    r) ROUTE=$OPTARG ;;
-    L) LIB=$OPTARG ;;
-    d) DIAG=1 ;;
+    n) ROUTE=noabc ;;
     *) exit 2 ;;
   esac
 done
 shift $((OPTIND-1))
 
-case "$ROUTE" in
-  plain|noabc|noabc_map|noabc_mapfast|noabc_abc9|noabc_minmap) ;;
-  *) echo "profile: unknown route '$ROUTE' (plain|noabc|noabc_map|noabc_mapfast|noabc_abc9|noabc_minmap)" >&2; exit 2 ;;
-esac
-if [ "$NOABC" -eq 1 ] && [ "$ROUTE" != plain ] && [ "$ROUTE" != noabc ]; then
-  echo "profile: -n cannot be combined with -r $ROUTE" >&2; exit 2
-fi
-if [ "$NOABC" -eq 1 ]; then ROUTE=noabc; fi
-
-# route -> yosys command after the file reads, as printf formats that
-# pre_cmd / map_cmd fill from their <module> and <liberty> arguments, so both
-# reach yosys literally: a `${v//<LIB>/$LIB}` fill read an `&` in the path as
-# the placeholder itself (Bash 5.2 patsub_replacement, issue #329). The file
-# reads themselves are READS, built once below.
-PRE_FMT='hierarchy -check -top %s'
-case "$ROUTE" in
-  plain)        MAP_FMT='synth -top %s' ;;
-  noabc)        MAP_FMT='synth -top %s -noabc' ;;
-  noabc_map)    MAP_FMT='synth -top %s -noabc; dfflibmap -liberty %s; abc -liberty %s' ;;
-  noabc_mapfast) MAP_FMT='synth -top %s -noabc; dfflibmap -liberty %s; abc -fast -liberty %s' ;;
-  noabc_abc9)   MAP_FMT='synth -top %s -abc9' ;;
-  noabc_minmap) MAP_FMT='synth -top %s -noabc; dfflibmap -liberty %s; abc -liberty %s -script +strash;,map' ;;
-esac
-if [ "$ROUTE" = noabc_abc9 ]; then
-  PRE_FMT='read_liberty -lib %s; hierarchy -check -top %s'
-fi
-
-# Liberty: resolve like the Makefile (flow/versions.mk, CIEL_HOME/PDK_ROOT
-# overridable) unless -L named it. Only the noabc_* mapping routes need it.
-needs_lib=0
-case "$ROUTE" in noabc_map|noabc_mapfast|noabc_abc9|noabc_minmap) needs_lib=1 ;; esac
-# Issue-201 modes (-d and -r noabc_*) default to the two expensive leaves and
-# the 300 s trial limit; plain profiling and -n/-r noabc keep legacy defaults
-# (600 s and the full rtl/baseband.f filelist).
-issue201_mode=0
-if [ "$DIAG" -eq 1 ] || [ "$needs_lib" -eq 1 ]; then issue201_mode=1; fi
-if [ "$issue201_mode" -eq 1 ] && [ "$TMO_SET" -eq 0 ]; then TMO=300; fi
-if [ "$DIAG" -eq 0 ] && [ "$needs_lib" -eq 1 ]; then
-  if [ -z "$LIB" ]; then
-    mk=flow/versions.mk
-    get() { sed -n "s/^$1[[:space:]]*:=[[:space:]]*//p" "$mk" | head -1; }
-    CIEL_HOME=${CIEL_HOME:-$HOME/.ciel}
-    fam=$(get PDK_FAMILY); rev=$(get PDK_REV); var=$(get PDK_VARIANT); cell=$(get STD_CELL_LIB); cor=$(get LIB_CORNER)
-    PDK_ROOT=${PDK_ROOT:-$CIEL_HOME/ciel/$fam/versions/$rev}
-    LIB=$PDK_ROOT/$var/libs.ref/$cell/lib/${cell}__${cor}.lib
-  fi
-  if [ ! -f "$LIB" ]; then
-    echo "profile: liberty not found: $LIB (see 'make check-pdk' or pass -L)" >&2; exit 1
-  fi
-fi
-LIBPFX=
-if [ -n "$LIB" ]; then LIBPFX=$(basename "$LIB"); LIBPFX=${LIBPFX%%__*}; fi
-
-case "$ROUTE" in plain) SUFFIX="" ;; noabc) SUFFIX=-noabc ;; *) SUFFIX="-$ROUTE" ;; esac
-if [ "$DIAG" -eq 1 ]; then SUFFIX=${SUFFIX}-diag; fi
+case "$ROUTE" in plain) SUFFIX="" ;; noabc) SUFFIX=-noabc ;; esac
 [ -n "$OUT" ] || OUT=flow/synth/records/$(date -u +%Y-%m-%d)$SUFFIX
 mkdir -p "$OUT/logs"
 LIST=rtl/baseband.f
@@ -167,37 +63,26 @@ for f in $files; do READS="$READS read_verilog -sv $f; "; done
 # module name = file basename (verified by `hierarchy` in each run)
 if [ $# -gt 0 ]; then
   mods="$*"
-elif [ "$issue201_mode" -eq 1 ]; then
-  mods="oqpsk_rx_corr le1m_rx_sync"
 else
   mods=$(for f in $files; do basename "$f" .v; done)
 fi
 
-pre_cmd() { # <module> <liberty> -> the commands before the mapping
-  if [ "$ROUTE" = noabc_abc9 ]; then printf "$PRE_FMT" "$2" "$1"
-  else printf "$PRE_FMT" "$1"; fi
-}
-
-map_cmd() { # <module> <liberty> -> the route's mapping commands
-  local m=$1 lib=$2
-  case "$ROUTE" in
-    noabc_map|noabc_mapfast|noabc_minmap) printf "$MAP_FMT" "$m" "$lib" "$lib" ;;
-    *) printf "$MAP_FMT" "$m" ;;
-  esac
-}
-
 read_cmd() { # <module> -> full yosys -p string for the selected route
+  # The module name is filled through a printf %s, so it reaches yosys literally.
   local m=$1
-  printf '%s%s; %s' "$READS" "$(pre_cmd "$m" "$LIB")" "$(map_cmd "$m" "$LIB")"
+  if [ "$ROUTE" = noabc ]; then
+    printf '%shierarchy -check -top %s; synth -top %s -noabc' "$READS" "$m" "$m"
+  else
+    printf '%shierarchy -check -top %s; synth -top %s' "$READS" "$m" "$m"
+  fi
 }
 
-run_yosys() { # log tl [wrapper argv ...] -> one bounded yosys run of $CMDBUF
-  # The optional wrapper argv (e.g. `env VAR=.. stdbuf -oL -eL`) is the outer
-  # prefix; the `/usr/bin/time -v` wrapper sits directly around `timeout`.
+run_yosys() { # log tl -> one bounded yosys run of $CMDBUF
+  # The `/usr/bin/time -v` wrapper sits directly around `timeout`.
   # Sets rc, wall (s), rss (peak kB, null without time) and status
   # (ok | timeout | error) for the caller.
-  local log=$1 tl=$2 start; shift 2
-  local cmd=("$@")
+  local log=$1 tl=$2 start
+  local cmd=()
   if [ -n "$TIMEV" ]; then cmd+=("$TIMEV" -v -o "$tl"); fi
   cmd+=(timeout -k 5 "$TMO" yosys -q -t -d -l "$log" -p "$CMDBUF")
   start=$(date +%s.%N)
@@ -209,13 +94,12 @@ run_yosys() { # log tl [wrapper argv ...] -> one bounded yosys run of $CMDBUF
   elif [ $rc -eq 0 ]; then status=ok; else status=error; fi
 }
 
-parse_stat() { # stat file -> "cells flops" (generic $_DFF or liberty flops)
+parse_stat() { # stat file -> "cells flops" (generic $_DFF* / $_DLATCH*)
   local st=$1
-  sed 's/^\[[0-9][0-9]*\.[0-9][0-9]*\] //' "$st" | awk -v pfx="$LIBPFX" '
+  sed 's/^\[[0-9][0-9]*\.[0-9][0-9]*\] //' "$st" | awk '
     /=== design hierarchy ===/ {c=""; f=0}
     /^ +[0-9]+ +cells$/ {c=$1}
     $1 ~ /^[0-9]+$/ && $2 ~ /^\$_.*(DFF|DLATCH)/ {f+=$1}
-    pfx != "" && $1 ~ /^[0-9]+$/ && $2 ~ "^" pfx "__(e|s)?(df|dl)" {f+=$1}
     END {print (c==""?"null":c), f+0}'
 }
 
@@ -223,151 +107,6 @@ emit_json_rows() { # row strings -> one line each, every row but the last with a
   local n=$# i=0 r
   for r in "$@"; do i=$((i+1)); if [ $i -lt $n ]; then echo "$r,"; else echo "$r"; fi; done
 }
-
-if [ "$DIAG" -eq 1 ]; then
-  # ---------------------------------------------------------------- diagnostics
-  diag_rows=()
-  for m in $mods; do
-    d="$OUT/diag/$m"; mkdir -p "$d"
-    # case A: plain synth, handshake-probe env (klayout-tools#5877); runs
-    # from the repo root (RTL paths are relative), TMPDIR=/tmp per the probe
-    log="$d/caseA.log"; tl="$d/caseA.time"
-    CMDBUF="${READS}hierarchy -check -top $m; synth -top $m"
-    run_yosys "$log" "$tl" env COLUMNS=1000 TMPDIR=/tmp stdbuf -oL -eL
-    diag_rows+=("    {\"module\": \"$m\", \"case\": \"A-env\", \"status\": \"$status\", \"wall_s\": $wall, \"peak_rss_kb\": $rss, \"env\": \"COLUMNS=1000 TMPDIR=/tmp stdbuf\"}")
-
-    # case B: noabc synth, then an explicit abc keeping its temp dir; TMPDIR
-    # points at diag/<m> so _tmp_yosys-abc-* lands inside the record
-    log="$d/caseB.log"; tl="$d/caseB.time"
-    CMDBUF="${READS}hierarchy -check -top $m; synth -top $m -noabc; abc -nocleanup -showtmp"
-    run_yosys "$log" "$tl" env TMPDIR="$d" stdbuf -oL -eL
-    tmpdir=$(sed -n 's/.*to `\(.*\)\/input\.blif.*/\1/p' "$log" | tail -1)
-    # the abc pass writes <tmpdir>/input.blif relative to yosys' cwd (the repo
-    # root), not TMPDIR; TMPDIR only hosts the liberty/genlib staging dir
-    blif="$tmpdir/input.blif"
-    blif_exists=false; blif_bytes=null; blif_sha=null
-    if [ -n "$tmpdir" ] && [ -f "$blif" ]; then
-      blif_exists=true; blif_bytes=$(stat -c%s "$blif"); blif_sha=$(sha256sum "$blif" | cut -c1-16)
-    fi
-    diag_rows+=("    {\"module\": \"$m\", \"case\": \"B-keeptmp\", \"status\": \"$status\", \"wall_s\": $wall, \"peak_rss_kb\": $rss, \"abc_tmpdir\": \"${tmpdir:-null}\", \"input_blif_exists\": $blif_exists, \"input_blif_bytes\": $blif_bytes, \"input_blif_sha256_16\": \"$blif_sha\"}")
-
-    # case C: standalone yosys-abc on the kept input.blif + stdcells.genlib,
-    # running the full default ABC script in ONE session so strashed network
-    # state and the library persist across commands. Completion is verified via
-    # markers, non-empty output BLIF, and absence of ABC error lines (yosys-abc
-    # returns exit 0 even when a command fails).
-    crow="    {\"module\": \"$m\", \"case\": \"C-abc-standalone\", \"status\": \"skipped\", \"wall_s\": null, \"commands\": []}"
-    if [ "$blif_exists" = true ]; then
-      abc_cmds=("strash" "&get -n; &fraig -x; &put" "scorr" "dc2" "dretime" "strash" "&get -n; &dch -f; &nf; &put")
-      genlib=""
-      if [ -n "$tmpdir" ] && [ -f "$tmpdir/abc.script" ]; then
-        genlib=$(sed -n 's/^read_library[[:space:]]\{1,\}"\{0,1\}\([^";]*\)"\{0,1\};.*/\1/p' "$tmpdir/abc.script" | head -1)
-      fi
-      if [ -z "$genlib" ] || [ ! -f "$genlib" ]; then
-        genlib=$(find "$d" -maxdepth 2 -name 'stdcells.genlib' -print -quit 2>/dev/null)
-      fi
-      cscript="$d/caseC.script"
-      cout="$d/caseC-out.blif"
-      rm -f "$cscript" "$cout"
-      : > "$d/caseC.log"
-      if [ -z "$genlib" ] || [ ! -f "$genlib" ]; then
-        echo "profile: case C: stdcells.genlib not found for $m" >>"$d/caseC.log"
-        crow="    {\"module\": \"$m\", \"case\": \"C-abc-standalone\", \"status\": \"error\", \"wall_s\": 0.0, \"commands\": [        {\"cmd\": \"read_library\", \"wall_s\": null, \"status\": \"error\"}]}"
-      else
-        {
-          echo "echo __CASEC_BEGIN__"
-          echo "read_blif \"$blif\""
-          echo "read_library \"$genlib\""
-          echo "time"
-          i=0
-          for c in "${abc_cmds[@]}"; do
-            i=$((i+1))
-            echo "echo __CASEC_STEP_START__ $i"
-            printf '%s\n' "$c" | tr ';' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; /^$/d'
-            echo "time"
-            echo "echo __CASEC_STEP_END__ $i"
-          done
-          echo "write_blif \"$cout\""
-          echo "echo __CASEC_DONE__"
-        } > "$cscript"
-        cstart=$(date +%s.%N)
-        timeout -k 5 "$TMO" stdbuf -oL -eL yosys-abc -c "source \"$cscript\"" >"$d/caseC.log" 2>&1
-        crc=$?
-        cwall=$(awk -v a="$cstart" -v b="$(date +%s.%N)" 'BEGIN{printf "%.1f", b-a}')
-        timed_out=0
-        if [ $crc -eq 124 ] || [ $crc -eq 137 ]; then timed_out=1; fi
-        err_re='^(\*\* cmd error:|Error:|Cannot open input file |Unknown command )'
-        has_err=0; grep -Eq "$err_re" "$d/caseC.log" && has_err=1
-        has_done=0; grep -Eq '^__CASEC_DONE__([[:space:]]|$)' "$d/caseC.log" && has_done=1
-        has_out=0; [ -s "$cout" ] && has_out=1
-
-        init_t=$(awk '
-          /^__CASEC_BEGIN__([[:space:]]|$)/ {in_b=1; next}
-          in_b && /^__CASEC_STEP_START__ 1([[:space:]]|$)/ {exit}
-          in_b {print}
-        ' "$d/caseC.log" | sed -n 's/^elapse:[[:space:]]*\([0-9][0-9.]*\)[[:space:]]*seconds.*/\1/p' | tail -1)
-        sum_step_s=${init_t:-0.0}
-        crows=()
-        cstatus=ok
-        i=0
-        for c in "${abc_cmds[@]}"; do
-          i=$((i+1))
-          has_start=0; has_end=0; step_err=0; step_t=""
-          grep -Eq "^__CASEC_STEP_START__ $i([[:space:]]|$)" "$d/caseC.log" && has_start=1
-          grep -Eq "^__CASEC_STEP_END__ $i([[:space:]]|$)" "$d/caseC.log" && has_end=1
-          if [ "$has_start" -eq 0 ]; then break; fi
-          slice=$(awk -v s="^__CASEC_STEP_START__ $i([[:space:]]|$)" -v e="^__CASEC_STEP_END__ $i([[:space:]]|$)" '
-            $0 ~ s {in_s=1; next}
-            in_s && $0 ~ e {exit}
-            in_s {print}
-          ' "$d/caseC.log")
-          printf '%s\n' "$slice" | grep -Eq "$err_re" && step_err=1
-          step_t=$(printf '%s\n' "$slice" | sed -n 's/^elapse:[[:space:]]*\([0-9][0-9.]*\)[[:space:]]*seconds.*/\1/p' | tail -1)
-          if [ "$has_end" -eq 1 ] && [ "$step_err" -eq 0 ] && [ -n "$step_t" ]; then
-            cw=$(awk -v t="$step_t" 'BEGIN{printf "%.1f", t}')
-            sum_step_s=$(awk -v a="$sum_step_s" -v b="$step_t" 'BEGIN{printf "%.3f", a+b}')
-            crows+=("        {\"cmd\": \"$c\", \"wall_s\": $cw, \"status\": \"ok\"}")
-          elif [ "$timed_out" -eq 1 ] && [ "$has_end" -eq 0 ] && [ "$step_err" -eq 0 ]; then
-            rem=$(awk -v w="$cwall" -v s="$sum_step_s" 'BEGIN{d=w-s; if (d<0) d=0; printf "%.1f", d}')
-            crows+=("        {\"cmd\": \"$c\", \"wall_s\": $rem, \"status\": \"timeout\"}")
-            cstatus=timeout
-            break
-          else
-            crows+=("        {\"cmd\": \"$c\", \"wall_s\": null, \"status\": \"error\"}")
-            cstatus=error
-            break
-          fi
-        done
-        if [ "$timed_out" -eq 1 ]; then
-          cstatus=timeout
-        elif [ "$crc" -ne 0 ] || [ "$has_err" -eq 1 ] || [ "$has_done" -eq 0 ] || [ "$has_out" -eq 0 ] || [ "${#crows[@]}" -ne "${#abc_cmds[@]}" ]; then
-          cstatus=error
-        fi
-        cjson=""
-        [ "${#crows[@]}" -gt 0 ] && cjson=$(emit_json_rows "${crows[@]}" | tr -d '\n')
-        crow="    {\"module\": \"$m\", \"case\": \"C-abc-standalone\", \"status\": \"$cstatus\", \"wall_s\": $cwall, \"commands\": [$cjson]}"
-        rm -f "$cscript" "$cout"
-      fi
-    fi
-    diag_rows+=("$crow")
-    # remove the kept ABC temp dir from the repo root now that size and sha
-    # are recorded (case B's -nocleanup evidence has served its purpose);
-    # guarded to the abc pass's own naming so a misparsed log cannot rm else
-    case "${tmpdir##*/}" in _tmp_yosys-abc-*) [ -d "$tmpdir" ] && rm -rf -- "$tmpdir" ;; esac
-  done
-  {
-    echo "{"
-    echo "  \"tool\": \"$(yosys -V)\","
-    echo "  \"timeout_s\": $TMO,"
-    echo "  \"note\": \"issue-201 stall diagnostics: A handshake env probe (COLUMNS/TMPDIR, stdbuf), B explicit abc -nocleanup -showtmp after synth -noabc (input.blif existence/size checked after exit/timeout), C yosys-abc standalone in one session with stdcells.genlib and verified completion\"",
-    echo "  \"cases\": ["
-    emit_json_rows "${diag_rows[@]}"
-    echo "  ]"
-    echo "}"
-  } > "$OUT/diag.json"
-  echo "wrote $OUT/diag.json"
-  exit 0
-fi
 
 # ---------------------------------------------------------------- route runs
 rows=()
@@ -388,12 +127,11 @@ done
   echo "  \"command\": \"$(case $ROUTE in
     plain) echo 'synth -top <module> (generic, no -flatten, no liberty)' ;;
     noabc) echo 'synth -top <module> -noabc (generic, no -flatten, no liberty)' ;;
-    *) map_cmd '<module>' '<liberty>' ;;
   esac)\","
   echo "  \"timeout_s\": $TMO,"
   echo "  \"noabc\": $([ "$ROUTE" = noabc ] && echo true || echo false),"
   echo "  \"route\": \"$ROUTE\","
-  echo "  \"liberty\": \"${LIB:-null}\","
+  echo "  \"liberty\": \"null\","
   echo "  \"note\": \"cells/flops are totals over the module and everything it instantiates; parent rows include their children\","
   echo "  \"rows\": ["
   emit_json_rows "${rows[@]}"
