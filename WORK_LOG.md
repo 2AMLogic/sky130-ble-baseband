@@ -6,6 +6,9 @@ triage role. Newest first.
 ## Entries
 
 ### 2026-12-07
+- **PR #343**: chore(loom): resync installed Loom to v0.20.101
+- **PR #339**: fix(top): share the host timestamp counter with mac_trigger
+- **Issue #320** (closed): Share host_timestamp counter with mac_trigger in baseband_top to remove duplicate 37-bit counter and 2-cycle skew
 - **PR #341**: ci: run the reference-model pytest suite once per CI event
 - **Issue #330** (closed): Run the reference-model pytest suite once per CI event
 
