@@ -5,8 +5,64 @@ triage role. Newest first.
 
 ## Entries
 
-### 2026-12-02
+### 2026-12-07
+- **PR #341**: ci: run the reference-model pytest suite once per CI event
+- **Issue #330** (closed): Run the reference-model pytest suite once per CI event
 
+### 2026-12-06
+- **Issue #333** (closed): PR #301 cannot go green (required checks never dispatched) and has wedged the Guide docs lane since 2026-12-02
+
+### 2026-12-05
+- **PR #337**: chore(loom): resync installed Loom to v0.20.92
+- **PR #336**: chore(loom): resync installed Loom to v0.20.87
+
+### 2026-12-04
+- **PR #334**: chore(loom): resync installed Loom to v0.20.84
+
+### 2026-12-03
+- **PR #331**: fix(synth): build profiler route commands with literal liberty paths
+- **PR #328**: fix(synth): keep newline-containing route report paths whole in the jq merge
+- **PR #326**: fix(synth): merge only the route reports routes-batch.sh produced
+- **PR #324**: chore(loom): resync installed Loom to v0.20.78
+- **PR #311**: perf: share RX integration and sample history across PHYs
+- **PR #322**: refactor(rtl): share one rx_fir between the LE 1M and 802.15.4 receivers
+- **PR #321**: fix: refuse a repeated point when merging sweep shards
+- **PR #299**: perf(rtl): shrink redundant state in oqpsk_rx_sync, bb_rx_adapt, rx_moving_sum, le1m_gauss and le1m_frame
+- **PR #308**: perf(le1m_rx): select the le1m_rx_pkt symbol samples from one indexed 57-bit word
+- **PR #317**: test: check every rejected BER shard merge leaves no report
+- **PR #315**: test(top): check ACK wait across an empty 802.15.4 host TX
+- **Issue #329** (closed): Pass Liberty paths literally when building profiler route commands
+- **Issue #327** (closed): Preserve newline-containing ROUTES_OUT paths when merging synthesis profiles
+- **Issue #325** (closed): Merge only the synthesis route reports produced by the current batch
+- **Issue #306** (closed): Share PHY-exclusive rx_moving_sum and rx_sample_hist across LE 1M and 802.15.4 RX in baseband_top
+- **Issue #318** (closed): Unify le1m_rx_fir and oqpsk_rx_fir into one shared PHY-exclusive rx_fir in baseband_top
+- **Issue #319** (closed): Simplify BER shard validation to check each grid point exactly once
+- **Issue #285** (closed): Shrink oqpsk_rx_sync history, fold le1m_gauss/le1m_frame, share PHY-exclusive regs in bb_rx_adapt, and drop duplicate sum in rx_moving_sum
+- **Issue #300** (closed): Simplify LE 1M RX history selection to one indexed sample triplet
+- **Issue #316** (closed): Share the BER shard rejection assertion across 13 call sites
+- **Issue #294** (closed): Cover 802.15.4 host TX ACK-wait arming and zero-length frames in the top bench
+
+### 2026-12-02
+- **PR #302**: refactor(rtl): narrow RX CORDIC, 3-mul discriminator, fold FIR taps
+- **PR #304**: perf: replace LE 1M sync negators with XOR trees and narrow pkt
+- **PR #313**: test: verify synth profiler stat edge cases through the CLI
+- **PR #310**: docs: describe the O-QPSK preamble detection rule
+- **PR #314**: test(host): exercise RX rollback across FIFO wrap near full
+- **PR #305**: test(top): add LE 1M SCAN_REQ / CONNECT_IND own-address filter bench
+- **PR #283**: perf(bb_tx_path): stream 802.15.4 host TX from the FIFO, abort on mid-frame flush
+- **PR #303**: perf(oqpsk): stride-4 sliding magnitude sum, balanced correlator tree, and scalar score/step outputs in oqpsk_rx_corr
+- **PR #295**: refactor: share one RX strobe loop between block and top benches
+- **PR #291**: perf(top): share one discriminator and CORDIC between the LE 1M and 802.15.4 receivers
+- **Issue #281** (closed): Narrow le1m_rx_cordic pipeline, use 3-mul Gauss in le1m_rx_disc, and fold symmetric taps in both RX FIRs
+- **Issue #297** (closed): Drop 40 negators/linear chains in le1m_rx_sync and narrow residual 32/44-bit arithmetic in le1m_rx_pkt
+- **Issue #312** (closed): Drop Bash source extraction from synthesis profiler tests
+- **Issue #309** (closed): rtl/README.md still describes the O-QPSK preamble history as 385 plain registers
+- **Issue #307** (closed): Remove the redundant RX FIFO pointer walk from the host rollback bench
+- **Issue #298** (closed): Add top-level integration test for LE 1M SCAN_REQ / CONNECT_IND AdvA own-address filter boundary
+- **Issue #279** (closed): Drop 125-octet tbuf copy buffer and constant ACK flops in bb_tx_path by streaming oqpsk_tx from host_fifo
+- **Issue #296** (closed): Replace 31-tap msum tree, drop ghp reset, balance correlator adders, and eliminate prev_vec/o_vec in oqpsk_rx_corr and oqpsk_rx_pkt
+- **Issue #292** (closed): Share the RX sample driver between block replay and top-level latency benches
+- **Issue #287** (closed): Share one PHY-exclusive le1m_rx_disc and le1m_rx_cordic front end across LE 1M and 802.15.4 RX in baseband_top
 - **PR #290**: perf(le1m_rx): drop 614 redundant flops and the duplicate x1639 multiply in le1m_rx_pkt
 - **Issue #288** (closed): Drop 614 redundant flip-flops (tb_buf, e_* shadows, crc_rx, pdu_end, a_r) and duplicate *1639 multiplier in le1m_rx_pkt
 - **PR #280**: perf(oqpsk): share despreader sums and narrow timing history
