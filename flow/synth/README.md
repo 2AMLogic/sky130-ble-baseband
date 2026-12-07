@@ -46,17 +46,10 @@ none. Peak RSS is recorded for timed-out rows too, because `/usr/bin/time` wraps
 `timeout` rather than the reverse — the earlier `2026-11-06` records have a 0-byte
 `.time` and `"peak_rss_kb": null` for exactly that reason.
 
-Two more shapes, both added for issue 201 (see the section below): `-r ROUTE`
-runs a liberty mapping route (`noabc_map`, `noabc_mapfast`, `noabc_abc9`,
-`noabc_minmap`; `-n` is `-r noabc`), and `-d` runs the ABC-stall diagnostics
-instead of a synth variant (env probe, kept ABC temp dir, standalone
-`yosys-abc` single-session per-command timing with `stdcells.genlib` and
-completion verification), writing `diag.json` + `diag/<module>/`. Both `-d`
-and `-r noabc_*` default to the two leaves (`oqpsk_rx_corr le1m_rx_sync`) and
-a 300 s cap (override with `-t` and explicit module names); plain profiling
-and `-n` / `-r noabc` preserve the legacy defaults (600 s, full filelist).
-`routes-batch.sh` runs the whole matrix sequentially inside one `repo-script`
-batch shard, off-worker (issue 201 / operator ruling of 2026-10-29).
+The issue-201 trial harness that once extended `profile.sh` — the `-r ROUTE`
+liberty mapping routes, the `-d` ABC-stall diagnostics and the `routes-batch.sh`
+batch shard — was retired in December 2026 (#340); the section below keeps its
+record.
 
 `SYNTH_MODE=hier` (unset or `flat`: the flat commands are unchanged) runs
 `synth -top` without `-flatten`, then `dfflibmap` and `abc -liberty` per module
@@ -229,9 +222,11 @@ batch image (Yosys `0.68+` OpenROAD fork, 300 s cap):
     `&get -n; &fraig -x; &put` hit the budget at **299.0 s** (`timeout`,
     overall 299.2 s `timeout`). That timeout in the fraig group is valid
     evidence; its later commands were never reached.
-  - `profile.sh -d` has since been updated to keep the default ABC script and
+  - `profile.sh -d` was later updated to keep the default ABC script and
     `stdcells.genlib` in a single `yosys-abc` session and verify completion
-    before recording `ok`, for any future off-worker rerun.
+    before recording `ok`; that diagnostics mode was retired with the rest of
+    the issue-201 trial harness in December 2026 (#340), so a rerun would
+    restore it from history.
 
 ### Trial routes (step 2), both leaves, 300 s cap
 
