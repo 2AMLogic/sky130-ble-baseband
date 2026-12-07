@@ -4,6 +4,11 @@ on:
     branches: [main]
   pull_request:
   merge_group:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'merge_group' && github.event.merge_group.head_sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test-lint:
     runs-on: ubuntu-24.04
@@ -12,10 +17,55 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
       - name: Install tools
         # Ubuntu apt versions differ from the flow/versions.mk pins, so CI
         # runs with ALLOW_TOOL_DRIFT=1 (warnings, not failures).
         run: sudo apt-get update && sudo apt-get install -y iverilog verilator yosys
       - run: make venv
-      - run: make test test-negative test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative lint ALLOW_TOOL_DRIFT=1
+      - name: Run RTL verification and lint targets in parallel
+        shell: bash
+        run: |
+          set -uo pipefail
+          logdir="${RUNNER_TEMP:-/tmp}/flow-logs"
+          mkdir -p "$logdir"
+          trap 'rm -f verification/top/top_latency*.result.xml' EXIT
+
+          # Four balanced groups with disjoint flow/build/ subdirectories and
+          # disjoint cocotb results XML paths:
+          #   - top-latency & top-latency-negative set PYTEST_CURRENT_TEST so
+          #     cocotb writes verification/top/<name>.result.xml instead of
+          #     colliding with test-top's verification/top/results.xml.
+          #   - test-top-negative passes an explicit results_xml under
+          #     flow/build/top/sim_neg/results.xml.
+          #   - Only lint generates/reads flow/build/filelists/*.f.
+          run_group() {
+            local name="$1"; shift
+            local t0=$SECONDS rc=0
+            "$@" >"$logdir/$name.log" 2>&1 || rc=$?
+            printf '%s\n' "$rc" >"$logdir/$name.rc"
+            printf '%s\n' "$((SECONDS - t0))" >"$logdir/$name.dur"
+          }
+
+          run_group top-latency \
+            env PYTEST_CURRENT_TEST=top_latency make test-top-latency ALLOW_TOOL_DRIFT=1 &
+          run_group top \
+            bash -c 'make test-top ALLOW_TOOL_DRIFT=1 && PYTEST_CURRENT_TEST=top_latency_neg make test-top-latency-negative ALLOW_TOOL_DRIFT=1' &
+          run_group top-neg-le1m-rx \
+            make test-top-negative test-le1m-rx test-le1m-rx-negative ALLOW_TOOL_DRIFT=1 &
+          run_group oqpsk-host-mac-tx-lint \
+            make test-oqpsk test-oqpsk-negative test test-negative test-le1m-tx test-le1m-tx-negative lint ALLOW_TOOL_DRIFT=1 &
+          wait || true
+
+          fail=0
+          for name in top-latency top top-neg-le1m-rx oqpsk-host-mac-tx-lint; do
+            rc="$(cat "$logdir/$name.rc" 2>/dev/null || echo 1)"
+            dur="$(cat "$logdir/$name.dur" 2>/dev/null || echo 0)"
+            echo "::group::$name (exit=$rc, ${dur}s)"
+            cat "$logdir/$name.log"
+            echo "::endgroup::"
+            [ "$rc" -eq 0 ] || fail=1
+          done
+          exit "$fail"
       - run: make parser-test
