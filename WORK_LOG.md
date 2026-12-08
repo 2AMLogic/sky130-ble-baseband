@@ -5,7 +5,17 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-08
+- **PR #351**: chore(loom): resync installed Loom to v0.20.112
+- **PR #350**: chore(loom): resync installed Loom to v0.20.108
+
 ### 2026-12-07
+- **PR #349**: ci: parallelize flow test-lint targets across 4 groups
+- **PR #348**: chore(loom): resync installed Loom to v0.20.103
+- **PR #347**: chore(synth): retire the issue-201 trial harness from profile.sh
+- **Issue #340** (closed): Retire the issue-201 synthesis trial harness (routes-batch.sh, profile.sh -d and -r noabc_*): answered, still drawing fixes
+- **PR #346**: docs(process): retire the dead guide plan-body receipt harness
+- **Issue #344** (closed): Retire docs/process/verify-guide-plan-body-receipt.sh: dead since the v0.20.78 resync, still cited as the #242 record's re-derivation path
 - **PR #343**: chore(loom): resync installed Loom to v0.20.101
 - **PR #339**: fix(top): share the host timestamp counter with mac_trigger
 - **Issue #320** (closed): Share host_timestamp counter with mac_trigger in baseband_top to remove duplicate 37-bit counter and 2-cycle skew
