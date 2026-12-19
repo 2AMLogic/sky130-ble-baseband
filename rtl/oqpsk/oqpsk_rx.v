@@ -27,7 +27,10 @@
 // LE 1M chain uses N=8: the model's le1m_rx.integrate is the same sliding
 // sum at either window length. The standalone wrapper owns its integrator
 // and integrated-sample history (rx_sample_hist); baseband_top shares both
-// across PHYs and drives the same backend. Everything after the chip sum is new.
+// across PHYs and drives the same backend. The 320-sample RSSI window is the
+// shared rx_rssi_window too (the model's oqpsk_rx calls le1m_rx._rssi), in
+// the backend at the two-stage depth of the correlator results. Everything
+// else after the chip sum is new.
 //
 // One packet per capture, as the model: after the SFD the engine decodes one
 // packet (or runs to rx_flush), then stays quiet until rst_n.
