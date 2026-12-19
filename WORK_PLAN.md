@@ -6,7 +6,7 @@ Direction lives in the hand-written roadmap: [ROADMAP.md](ROADMAP.md).
 The body below is a snapshot of GitHub label state as of the last merged docs-maintenance PR — it may lag live labels until the next one merges. The `_Generated:` stamp at the top of the generated region dates the snapshot.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-19T19:14:20Z (snapshot; compare against live labels)_
+_Generated: 2026-12-19T21:13:25Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -23,9 +23,8 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-- **#52**: T1 item 1f: baseband top, real synthesis script, committed sky130_fd_sc_hd netlist, item-1 attestation
-- **#57**: T1 item 6c: klt yield evidence for BER/PER rows, spec_rows declaration, signoff regenerated
-- **#240**: Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules
+- **#39**: T1 item 2 (layout): committed OpenROAD place-and-route flow and routed GDS of the baseband top
+- **#240**: Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules *(held)*
 
 ## Ready
 
@@ -43,15 +42,13 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#52**: T1 item 1f: baseband top, real synthesis script, committed sky130_fd_sc_hd netlist, item-1 attestation
-- **#57**: T1 item 6c: klt yield evidence for BER/PER rows, spec_rows declaration, signoff regenerated
-- **#240**: Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules
+- **#39**: T1 item 2 (layout): committed OpenROAD place-and-route flow and routed GDS of the baseband top
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#360**: feat: declare item 6 coverage gaps for BER and PER sweeps
+_None._
 
 ## Approved (Awaiting Merge)
 
@@ -64,9 +61,8 @@ _None._
 Issues carrying `loom:curated`.
 
 - **#5**: Track the gap to T1 (klayout-tools design-evidence-tiers.md) *(curated)*
-- **#52**: T1 item 1f: baseband top, real synthesis script, committed sky130_fd_sc_hd netlist, item-1 attestation *(curated)*
-- **#57**: T1 item 6c: klt yield evidence for BER/PER rows, spec_rows declaration, signoff regenerated *(curated)*
-- **#240**: Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules *(curated)*
+- **#39**: T1 item 2 (layout): committed OpenROAD place-and-route flow and routed GDS of the baseband top *(curated)*
+- **#240**: Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -82,13 +78,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 0 |
-| Important | 3 |
+| Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 3 |
-| Held, no other bucket | 10 |
-| PRs awaiting review | 1 |
+| In Progress (`loom:building`) | 1 |
+| Held, no other bucket | 7 |
+| PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 4 |
+| Curated | 3 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
