@@ -196,12 +196,17 @@ packets and differs only in how they are scored. 93 points, produced from the
 tree of commit `8bdc8843f6f8` — the commit that fixed the scoring. Generated
 evidence, not hand-written; the shards are committed beside `ber.json`.
 
-| row | worst CP upper at 16 dB | ≤ 1e-3 | all points measured | worst packet loss |
-|---|---|---|---|---|
-| `le1m_cfo` | 5.102e-05 | **yes** | yes | 1.16e-03 |
-| `le1m_drift` | 2.939e-04 | **yes** | yes | 1.24e-03 |
-| `le1m_clock` | 3.852e-05 | yes | yes | 0 (no loss events) |
-| `le1m_uniform` | 3.920e-05 | yes | yes | 6.50e-04 |
+All 23 graded points in the corrected run meet both 16 dB ceilings.
+The two-sided 95% Clopper–Pearson BER upper bound is ≤ 1e-3 and the
+observed fraction of packets lost is ≤ 1e-2. [Sweep JSON](results/2026-11-15-8bdc8843f6f8/ber.json)
+and [decision 0011](../spec/decisions/0011-le-packet-loss-bound.md).
+
+| Spec row | Sweep row | Graded points | Worst BER upper bound | Worst packet loss |
+|---|---|---:|---:|---:|
+| LE 1M BER | `le1m_uniform` | 1 | 3.920e-05 | 6.50e-04 |
+| LE 1M CFO | `le1m_cfo` | 7 | 5.102e-05 | 1.16e-03 |
+| LE 1M drift | `le1m_drift` | 12 | 2.939e-04 | 1.24e-03 |
+| LE 1M symbol-clock offset | `le1m_clock` | 3 | 3.852e-05 | 0 |
 
 **Both formerly-missing rows now meet 1e-3, and the reason is stated, not
 smuggled.** `le1m_cfo`'s 2026-11-14 miss was one truncated packet charged as
@@ -291,21 +296,20 @@ submitted one. The real source commit is the `1564a0ec0cfb` above, taken from th
 job's `run.json`. The file is committed exactly as produced — results here are
 append-only evidence and are not hand-edited. Tracked upstream as 2AMLogic/2am#7287.
 
-**Row verdicts as found** — reported, not asserted; `rows` summarises each row at
-5 dB against PER < 1 %:
+All three ratified rows miss the strict PER < 1% target at 5 dB.
+Each upper bound uses the two-sided 95% Clopper–Pearson interval on
+packet errors at a single operating point. [Sweep JSON](results/2026-11-14-1564a0ec0cfb/per.json).
 
-| Row | Worst 95 % CP upper at 5 dB | Below 1 %? |
-|---|---|---|
-| `per_snr` (20 octets, no offsets) | 0.504 | no |
-| `per_cfo` (20 octets, incl. both ±196 kHz ends) | 0.828 | no |
-| `per_clock` (127 octets, ±80 ppm) | 0.849 | no |
-| `negative_control` (800 kHz offset at 9 dB) | 1.000 | `fails_row` true, as designed |
+| 802.15.4 spec row | Sweep row | Graded points | Errors / packets at worst point | Worst PER upper bound |
+|---|---|---:|---:|---:|
+| PER (20 octets, no offsets) | `per_snr` | 1 | 100 / 229 | 50.36% |
+| CFO (20 octets, ±196 kHz extremes) | `per_cfo` | 9 | 100 / 132 | 82.79% |
+| Chip-clock offset (127 octets, ±80 ppm) | `per_clock` | 3 | 100 / 128 | 84.95% |
 
-All three ratified rows are **missed** at the spec's 5 dB ceiling. `per_snr` first
-gets under 1 % at 9 dB (5.5e-4, CP upper 9.8e-4), so the reference receiver is about
-4 dB short of the `spec/target-spec.md` row and 2 dB short of its fallback. That is a
-recorded result, not a reason to relax a ratified row; the shortfall is dispositioned
-in #137.
+The separate 800 kHz control at 9 dB failed on all 100 packets
+(`fails_row: true`). The nominal `per_snr` point at 9 dB reached the cap
+with 11 errors in 20,000 packets. Its 95% upper bound is 9.84e-4
+(`bound_only`). The sensitivity analysis below investigates the 5 dB shortfall.
 
 ### Sensitivity budget (issue #137)
 
@@ -332,6 +336,37 @@ term (`4·corr ≥ 3·mag`) is the dominant recoverable cost (≈ 3.1 dB by
 relaxing it to `corr ≥ mag/2`, which is a receiver change carrying the
 matching RTL edit with it), the absolute floor never binds, `PREAMBLE_RUN`
 is ≈ 0.2 dB, and 8-bit quantization and clipping are measurably ~0 dB.
+
+## Item 6 statistical evidence
+
+The block manifest declares the seven sweep row IDs above as gaps in
+`klt yield` 0.9.2. The source JSON files retain the base seed (1), each
+point's seed, counts, impairments, stop reason and control flags. Treating
+each grid point's rate as one sample would grade the fraction of operating
+conditions passing and discard the trial count at each condition.
+
+- **LE 1M.** The BER interval uses the recorded `errors` and `bits` under
+  decision 0009. Decision 0011 also grades the observed
+  `(sync_misses + undelivered_packets) / packets` at each point. A second
+  `target_yield` on intact packets would compare a confidence bound to 99%.
+  Feeding the observed loss fraction as a single sample instead is rejected
+  by klt's two-sample minimum. The out-of-spec control lost one packet
+  (336 scored bit errors), so it also falls below that minimum in packet units.
+- **802.15.4.** Expanding the packet counts into success/failure samples,
+  separately at each of the 13 graded points, reproduces the PER upper
+  bound as one minus the lower yield bound. With `target_yield: 0.99`, klt
+  accepts equality, which the ratified PER limit excludes. All 13 points
+  failed the diagnostic run. At each point, klt detected the separate
+  100-packet control and graded the sample size `insufficient` at the
+  default 0.01 target confidence interval half-width.
+
+The pinned signoff therefore lists seven declared gaps under
+`unmet` / `partial_coverage`. Both campaigns simulate channel impairments
+on integer reference models. Combining those results with silicon process
+corners remains uncovered. The digital implementation's six-corner STA is
+tracked in [#42](https://github.com/2AMLogic/sky130-ble-baseband/issues/42).
+The rate-grading limitation is tracked in
+[klayout-tools#9989](https://github.com/2AMLogic/klayout-tools/issues/9989).
 
 ## Determinism
 

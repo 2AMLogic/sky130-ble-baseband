@@ -10,7 +10,10 @@ rather than from prose.
   `kind: digital`, and an `evidence` map. It cites evidence for item 5 (the
   functional half: `klt functional-verification` reports, see
   `requests/fv/` below), item 9 (the testbench attestation) and item 10 (the
-  hygiene attestation); no design artifact exists for the other items yet.
+  hygiene attestation). Item 6 declares seven statistical rows under
+  `spec_rows."6"`. Each ID is the row key in its committed sweep. The
+  measurements and the limits of the pinned grader are recorded in the
+  [item-6 evidence notes](../sim/README.md#item-6-statistical-evidence).
 - **`requests/fv/`** — the `klt functional-verification` request documents
   behind item 5's citations (issue #202): 22 passing runs (one per bench in
   the item-9 inventory — host at both ratified configurations, le1m_tx,
@@ -40,8 +43,9 @@ rather than from prose.
   committed output of the command below. Never hand-edit it. Today item 5
   reads `unmet` / `partial_coverage` (the functional half is cited; the
   grader's `detail.missing_kinds` names `sta`, which stays open in #42
-  until the routed netlist exists), item 9 and item 10 read `met`, and every
-  other T1 item reads `unmet` / `no_evidence`; the three rows beyond T1 read
+  until the routed netlist exists). Item 6 reads `unmet` / `partial_coverage`
+  with all seven rows in `detail.declared_gaps`. Items 9 and 10 read `met`.
+  Every other T1 item reads `unmet` / `no_evidence`. The three rows beyond T1 read
   `unmet` / `tier_not_supported`.
 - **`testbench-inventory.json`** — the item-9 attestation inventory. Its
   listing rule: every tracked file under `verification/` other than that

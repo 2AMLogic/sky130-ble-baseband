@@ -1,6 +1,38 @@
 {
   "block": "sky130-ble-baseband",
   "kind": "digital",
+  "spec_rows": {
+    "6": [
+      {
+        "id": "le1m_uniform",
+        "gap": "klt yield cannot grade the observed packet-loss ceiling alongside the scored-bit BER confidence bound. https://github.com/2AMLogic/klayout-tools/issues/9989"
+      },
+      {
+        "id": "le1m_cfo",
+        "gap": "klt yield cannot grade the observed packet-loss ceiling alongside the scored-bit BER confidence bound. https://github.com/2AMLogic/klayout-tools/issues/9989"
+      },
+      {
+        "id": "le1m_drift",
+        "gap": "klt yield cannot grade the observed packet-loss ceiling alongside the scored-bit BER confidence bound. https://github.com/2AMLogic/klayout-tools/issues/9989"
+      },
+      {
+        "id": "le1m_clock",
+        "gap": "klt yield cannot grade the observed packet-loss ceiling alongside the scored-bit BER confidence bound. https://github.com/2AMLogic/klayout-tools/issues/9989"
+      },
+      {
+        "id": "per_snr",
+        "gap": "klt yield admits equality on target_yield. The ratified packet-error upper bound must be strictly below 1%. https://github.com/2AMLogic/klayout-tools/issues/9989"
+      },
+      {
+        "id": "per_cfo",
+        "gap": "klt yield admits equality on target_yield. The ratified packet-error upper bound must be strictly below 1%. https://github.com/2AMLogic/klayout-tools/issues/9989"
+      },
+      {
+        "id": "per_clock",
+        "gap": "klt yield admits equality on target_yield. The ratified packet-error upper bound must be strictly below 1%. https://github.com/2AMLogic/klayout-tools/issues/9989"
+      }
+    ]
+  },
   "evidence": {
     "9": {
       "file": "manifests/item9-attestation.json",
