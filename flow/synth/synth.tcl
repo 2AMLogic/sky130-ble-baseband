@@ -5,9 +5,9 @@
 #   SYNTH_LIB   liberty file (pinned corner, flow/versions.mk)
 #   SYNTH_OUT   run directory for the reports
 #   SYNTH_NETLIST  path of the netlist to write
-#   SYNTH_MODE  optional: `flat` (default, unset = flat) or `hier` (no -flatten,
+#   SYNTH_MODE  optional: `flat` or `hier` (no -flatten,
 #               per-module ABC; experimental, see flow/synth/README.md) or
-#               `minmap` (synth -noabc; dfflibmap; abc -liberty -script
+#               `minmap` (default: synth -noabc; dfflibmap; abc -liberty -script
 #               +strash;,map -- omits the default ABC optimization sequence
 #               including &fraig -x, scorr, dc2, dretime, &dch -f and maps
 #               with `map` instead of `&nf`; both leaves finish under it,
@@ -27,7 +27,7 @@ foreach line [split [read $fh] "\n"] {
 close $fh
 foreach f $files { yosys read_verilog -sv $f }
 yosys hierarchy -check -top $top
-set mode flat
+set mode minmap
 if {[info exists ::env(SYNTH_MODE)] && $::env(SYNTH_MODE) ne ""} { set mode $::env(SYNTH_MODE) }
 if {$mode eq "flat"} {
     yosys synth -top $top -flatten
@@ -52,6 +52,11 @@ if {$mode eq "flat"} {
 } else {
     error "SYNTH_MODE must be flat, hier or minmap, got '$mode'"
 }
+# Resolve every cell against the design or the pinned library and reject
+# unmapped logic before writing any evidence.
+yosys read_liberty -lib $lib
+yosys hierarchy -check -top $top
 yosys opt_clean -purge
+yosys check -mapped -assert
 yosys tee -o $out/cell_count.rpt stat -liberty $lib
 yosys write_verilog -noattr $net

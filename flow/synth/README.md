@@ -1,31 +1,57 @@
-# flow/synth
+# Hierarchical synthesis of `baseband_top`
 
-`synth.tcl` synthesizes one top (default `baseband_top`, file list
-`rtl/baseband.f`) with Yosys, flattened, mapped to `sky130_fd_sc_hd` at the
-liberty corner pinned in `flow/versions.mk` (`PDK_REV`, `LIB_CORNER`). It reads
-its inputs from the environment (`SYNTH_TOP`, `SYNTH_LIST`, `SYNTH_LIB`,
-`SYNTH_OUT`, `SYNTH_NETLIST`); `make synth` sets them.
+`make synth` maps the modules in `rtl/baseband.f` with pinned Yosys and the
+`sky130_fd_sc_hd` liberty in `flow/versions.mk`. The default `minmap` flow
+runs `synth -noabc`, maps the flops with `dfflibmap`, then runs ABC's
+`strash; map` on each module. Yosys composes the mapped modules under
+`baseband_top`, resolves the cell types against the liberty, and runs
+`check -mapped -assert` before emitting the hierarchical Verilog.
 
-Intended artifacts (item 1 derived files; **not committed yet**):
+## Full-top result, 2026-12-19
 
-- `baseband_top_netlist.v`: gate-level netlist (`write_verilog -noattr`, no
-  timestamps).
-- `liberty_record.txt`: PDK revision, corner, liberty file name, Yosys version.
+| Measurement | Pinned full-top run |
+|---|---:|
+| Elapsed time for `make synth` | 44.2 s |
+| Peak resident memory (child-process high-water mark) | 394,300 KiB |
+| Standard cells, including all submodules | 123,485 |
+| Flip-flops, including enable and reset variants | 21,035 |
+| Cells in the instantiated `le1m_rx_sync` / `oqpsk_rx_corr` | 34,785 / 28,492 |
+| Netlist size | 14,290,441 bytes |
 
-`make synth` writes both; `make synth-check` regenerates them under
-`flow/build/synth/fresh/` and fails if either differs from the committed copy.
-Run with the pinned tools and PDK (`make check-tools check-pdk`). CI has no PDK, so
-the check would be `local_only` in the item-1 inventory.
+Yosys completed the mapped check with zero problems. These are pre-layout
+counts at the typical 25 °C, 1.80 V library corner. The [liberty
+record](liberty_record.txt) gives the PDK revision, liberty SHA-256 and exact
+Yosys build. The [artifact receipt](netlist-artifact.json) gives the producer
+commit, URI and SHA-256 of the stored Verilog. The full cell breakdown and
+Yosys log are generated in `flow/build/synth/`.
 
-## Status: no netlist yet
+From the repo root, run `make synth` to write `flow/synth/baseband_top_netlist.v`
+and the liberty record. Run `make synth-check` to rebuild in
+`flow/build/synth/fresh/`, check the bytes against the stored netlist's size
+and SHA-256, and compare the liberty record. When a local netlist is present,
+the check also byte-compares it to the fresh output. Both targets require the pinned
+Yosys and PDK. On an artifact-store worker with `KLT_ARTIFACT_BROKER` set,
+the stored bytes can also be retrieved independently:
 
-A full flat run of `baseband_top` did not finish: on loom-worker-4 (one core) Yosys
-was still in its first ABC pass (`synth`, step 39.24, a ~22 MB gate netlist) after
-45 minutes and was stopped. `oqpsk_rx_corr` alone (57,787 generic cells) takes 8 min
-in `synth -flatten`, before liberty mapping. The RTL was written for bit-exactness,
-not area (`rtl/README.md`), so the item-1 netlist, its inventory and the
-attestation are open; see the issue linked from the PR. The cell counts of any
-finished run are not timing claims; timing belongs to the STA item.
+```sh
+klt artifact get flow/synth/netlist-artifact.json -o flow/build/synth/stored.v
+```
+
+The item-1 attestation binds the receipt and sources in git and runs the
+regeneration check when minted. To publish a new netlist, commit the inputs
+that produced it, synthesize at that commit, then issue a new receipt:
+
+```sh
+klt artifact put flow/synth/baseband_top_netlist.v --producer-tool yosys \
+    --producer-version "$(yosys -V)" --media-type text/plain \
+    --manifest flow/build/synth/new-artifact.json
+klt artifact verify flow/build/synth/new-artifact.json
+```
+
+Start with a new manifest path for each publication (`put` merges entries
+into an existing manifest). Replace `flow/synth/netlist-artifact.json` with
+the verified single-entry receipt, then [re-attest item 1](../../manifests/README.md).
+For Spot runs, `flow/synth/run-batch.sh` drives the same flow on a pinned image.
 
 ## Profile and hierarchical mode (issue 101)
 
@@ -51,7 +77,7 @@ liberty mapping routes, the `-d` ABC-stall diagnostics and the `routes-batch.sh`
 batch shard — was retired in December 2026 (#340); the section below keeps its
 record.
 
-`SYNTH_MODE=hier` (unset or `flat`: the flat commands are unchanged) runs
+`SYNTH_MODE=flat` selects the original flattened flow. `SYNTH_MODE=hier` runs
 `synth -top` without `-flatten`, then `dfflibmap` and `abc -liberty` per module
 (`SYNTH_ABC_FAST=1` switches to `abc -fast -liberty`).
 
@@ -249,8 +275,8 @@ the enable-flop `edfxtp` family (see `run-meta.txt`); the fix is in
 flops on `oqpsk_rx_corr`; 38.4 s, 50,965 cells, 9,256 flops on `le1m_rx_sync`,
 300 s cap on the batch image's Yosys `0.68+`) and is selectable in `synth.tcl`
 (`SYNTH_MODE=minmap`): `synth -noabc`, `dfflibmap`, then `abc -liberty` with
-the minimal `strash; map` script. The default (`flat`) and `hier` modes are
-unchanged; `SYNTH_MODE` unset still means `flat`. Compared to the default
+the minimal `strash; map` script. The trial left the then-default `flat` mode
+and the `hier` mode unchanged. Compared to the default
 `noabc_map` script recorded in `routes/noabc_map/logs/oqpsk_rx_corr.log:2864–2876`
 (`strash; &get -n; &fraig -x; &put; scorr; dc2; dretime; strash; &get -n; &dch -f; &nf; &put`,
 which finished `oqpsk_rx_corr` in 176.7 s at 36,560 cells / 5,956 flops and
@@ -260,7 +286,4 @@ timed out on `le1m_rx_sync`), `noabc_minmap` (`routes/noabc_minmap/logs/oqpsk_rx
 cell count on `oqpsk_rx_corr` (45,399 vs 36,560 cells; flops unchanged at
 5,956) therefore reflects dropping that whole pipeline and changing the mapper
 rather than the isolated contribution of `&fraig -x`, and is a cell-count
-observation rather than an area or timing claim. The batch runner wiring
-(`run-batch.sh`) lives on `feature/issue-72`, not `main`; selecting the mode
-there is #72's to wire. No `baseband_top` run was made here; the full-top run
-stays with #72, which can now take `SYNTH_MODE=minmap` as its route.
+observation rather than an area or timing claim. The later full-top run is recorded above.

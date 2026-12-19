@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "sha256": "70e85b1559447827cd882f917ee2d2bef9eb5ac2f0a4cfeada6c103e1655ced2",
+      "size": 14290441,
+      "kind": "evidence",
+      "producer": {
+        "tool": "yosys",
+        "version": "Yosys 0.67+post (git sha1 b8e7da6f40ae8f552c116bf6c359b07c6533e159, Release, GNU /usr/bin/c++ 13.3.0)",
+        "loom.repo": "2AMLogic/sky130-ble-baseband",
+        "commit": "85400de37bd40c481ba578793223dce0d1098f39"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-ble-baseband/70/70e85b1559447827cd882f917ee2d2bef9eb5ac2f0a4cfeada6c103e1655ced2",
+      "name": "flow/synth/baseband_top_netlist.v",
+      "media_type": "text/plain"
+    }
+  ]
+}
