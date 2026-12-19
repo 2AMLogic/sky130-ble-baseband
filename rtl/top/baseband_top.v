@@ -10,16 +10,23 @@
 //   bb_rx_adapt     receiver trace taps -> octets, descriptor, filters
 //   bb_tx_path      FIFO / ACK frame -> le1m_tx or oqpsk_tx
 //   mac_*           T_IFS response, auto-ACK, ACK wait, trigger
-//   le1m_rx, oqpsk_rx   the two receivers; only the selected one gets samples
+//   rx_fir, le1m_rx_disc, le1m_rx_cordic, le1m_rx_be, oqpsk_rx_be
+//                        the two receivers, stage by stage rather than through
+//                        the standalone le1m_rx / oqpsk_rx: the FIR, discriminator
+//                        and CORDIC are one chain shared by the PHYs (they never
+//                        run together); only the selected PHY gets samples
 //
 // CLK_MHZ is the clock in MHz (32 target, 16 fallback); the lower-MAC counts are
 // derived from it. The L_DIG counts are the measured L_rx + L_tx of this
-// integrated top at 32 MHz (end of packet at the input to the first tx_valid word,
-// from `make test-top`; rtl/top/README.md "L_DIG_CYCLES"). The 16 MHz fallback is
+// integrated top at 32 MHz, from the group-delay-corrected air end (CM-A
+// packet_stop - 16 samples, sim/channel/cm_a.py) to the input of the first
+// tx_valid word, from `make test-top` (rtl/top/README.md "L_DIG_CYCLES");
+// decision 0010 ratifies L_DIG_CYCLES as exactly this L_rx + L_tx fire-early
+// amount. The 16 MHz fallback is
 // not measured: override them with the timing-and-area section 3 bounds there.
 module baseband_top #(
     parameter integer CLK_MHZ          = 32,
-    parameter integer LE_L_DIG_CYCLES  = 139,
+    parameter integer LE_L_DIG_CYCLES  = 74,
     parameter integer OQ_L_DIG_CYCLES  = 41,
     parameter integer FIFO_DEPTH       = 288
 ) (
@@ -111,7 +118,7 @@ module baseband_top #(
         .resp_tx_req(resp_tx_req), .ack_tx_req(ack_tx_req),
         .trig_start_tx(trig_start_tx), .trig_start_rx(trig_start_rx),
         .resp_pending(resp_pending), .after_tx_rx(after_tx_rx),
-        .rx_end(ev_end), .tx_fin(tx_fin), .tx_length(tx_length), .tx_level(tx_level),
+        .rx_end(ev_end), .tx_fin(tx_fin), .tx_fail(tx_fail), .tx_length(tx_length), .tx_level(tx_level),
         .rx_run(rx_run), .tx_begin(tx_begin), .tx_ack_mode(tx_ack_mode),
         .tx_refused(tx_refused), .abort_o(abort_o), .state_i(state_i));
 
@@ -134,10 +141,9 @@ module baseband_top #(
     wire rxv    = rx_valid & rx_run;
     wire le_rst = phy_rst_n & rx_run & ~phy;
     wire oq_rst = phy_rst_n & rx_run & phy;
+    wire rx_rst = phy_rst_n & rx_run;        // the shared stages: whichever PHY is selected
 
-    wire [5:0] le_agc_gain, oq_agc_gain;
-    wire       le_agc_we, oq_agc_we, le_agc_hold, oq_agc_hold, le_rssi_v, oq_rssi_v;
-    wire [7:0] le_rssi, oq_rssi;
+    wire       le_agc_hold, oq_agc_hold, le_rssi_v, oq_rssi_v;
     wire [8:0] le_rssi_lin, oq_rssi_lin;
     wire       le_done, le_crc_ok, le_lag, oq_done, oq_synced, oq_crc_ok;
     wire       le_ev_v, oq_ev_v;
@@ -145,32 +151,84 @@ module baseband_top #(
     wire [31:0] le_ev_i, oq_ev_i;       // sample indices: trace only
     wire [23:0] le_ev_val, oq_ev_val;
 
-    le1m_rx u_le_rx (
-        .clk(clk), .rst_n(le_rst), .rx_i(rx_i), .rx_q(rx_q), .rx_valid(rxv), .rx_sat(rx_sat),
-        .agc_gain(le_agc_gain), .agc_gain_we(le_agc_we), .agc_settled(agc_settled),
-        .agc_hold(le_agc_hold), .rssi_valid(le_rssi_v), .rssi(le_rssi), .rssi_lin(le_rssi_lin),
+    // One receiver front end, not two. The standalone le1m_rx and oqpsk_rx each
+    // instantiate their own FIR (rx_fir at MODE 0 and MODE 1) plus le1m_rx_disc
+    // and le1m_rx_cordic, but the PHYs are exclusive (fe_phy only changes in
+    // S_IDLE, where rx_run is low), so here one rx_fir at MODE 2 -- the FIR of
+    // the selected PHY over one history -- feeds one shared discriminator +
+    // CORDIC, all reset with the capture. During an LE capture rx_rst equals
+    // le_rst and the 15.4 backend sits in reset; during a 15.4 capture rx_rst
+    // equals oq_rst and the LE one does. Every stage therefore sees the inputs
+    // and reset edges the standalone wrapper gives it, cycle for cycle.
+    wire              fir_v;
+    wire signed [8:0] fir_i, fir_q;
+    wire        [8:0] fir_mag;
+    rx_fir #(.MODE(2)) u_rx_fir (
+        .clk(clk), .rst_n(rx_rst), .in_valid(rxv), .in_i(rx_i), .in_q(rx_q), .phy(phy),
+        .out_valid(fir_v), .out_i(fir_i), .out_q(fir_q), .out_mag(fir_mag));
+
+    wire               dsc_v;
+    wire signed [18:0] dsc_re, dsc_im;
+    wire        [8:0]  dsc_mag;
+    le1m_rx_disc u_rx_disc (
+        .clk(clk), .rst_n(rx_rst), .in_valid(fir_v), .in_i(fir_i), .in_q(fir_q), .in_mag(fir_mag),
+        .out_valid(dsc_v), .out_re(dsc_re), .out_im(dsc_im), .out_mag(dsc_mag));
+
+    wire               cor_v;
+    wire signed [15:0] cor_angle;
+    wire        [8:0]  cor_mag;
+    le1m_rx_cordic #(.SIDE_W(9)) u_rx_cordic (
+        .clk(clk), .rst_n(rx_rst), .in_valid(dsc_v), .in_x(dsc_re), .in_y(dsc_im), .in_side(dsc_mag),
+        .out_valid(cor_v), .out_angle(cor_angle), .out_side(cor_mag));
+
+    localparam LE_DEPTH = 313, OQ_DEPTH = 124;
+    wire               int_v;
+    wire signed [18:0] int_s;
+    wire        [8:0]  int_mag;
+    wire [LE_DEPTH*19-1:0] rx_hist;
+    wire [OQ_DEPTH*18-1:0] oq_hist;
+    rx_moving_sum #(.N(8), .N_ALT(4), .SIDE_W(9)) u_rx_integ (
+        .clk(clk), .rst_n(rx_rst), .use_alt(phy), .in_valid(cor_v), .in_f(cor_angle), .in_side(cor_mag),
+        .out_valid(int_v), .out_sum(int_s), .out_side(int_mag));
+    rx_sample_hist #(.DEPTH(LE_DEPTH), .W(19)) u_rx_hist (
+        .clk(clk), .in_valid(int_v), .in_sample(int_s), .hist(rx_hist));
+
+    // Four signed 16-bit angles fit in 18 bits. Drop the sign extension
+    // from each word, including the departing tap at g[n-124].
+    genvar d;
+    for (d = 0; d < OQ_DEPTH; d = d + 1) begin : oq_history_words
+        assign oq_hist[d*18 +: 18] = rx_hist[d*19 +: 18];
+    end
+
+    le1m_rx_be u_le_be (
+        .clk(clk), .rst_n(le_rst), .in_valid(int_v & ~phy), .hv(rx_hist), .in_mag(int_mag),
         .access_address(cfg_access_addr), .crc_init(cfg_crc_init), .dewhiten_en(1'b1),
         .chan(cfg_whiten_ch), .rx_flush(rx_flush),
         .pkt_done(le_done), .pkt_crc_ok(le_crc_ok), .lag_overrun(le_lag),
+        .agc_hold(le_agc_hold), .rssi_valid(le_rssi_v), .rssi_lin(le_rssi_lin),
         .ev_valid(le_ev_v), .ev_kind(le_ev_k), .ev_index(le_ev_i), .ev_value(le_ev_val));
 
-    oqpsk_rx u_oq_rx (
-        .clk(clk), .rst_n(oq_rst), .rx_i(rx_i), .rx_q(rx_q), .rx_valid(rxv), .rx_sat(rx_sat),
-        .agc_gain(oq_agc_gain), .agc_gain_we(oq_agc_we), .agc_settled(agc_settled),
-        .agc_hold(oq_agc_hold), .rssi_valid(oq_rssi_v), .rssi(oq_rssi), .rssi_lin(oq_rssi_lin),
+    oqpsk_rx_be u_oq_be (
+        .clk(clk), .rst_n(oq_rst), .in_valid(int_v & phy), .in_g(int_s[17:0]), .ghp(oq_hist), .in_mag(int_mag),
         .rx_flush(rx_flush),
         .pkt_done(oq_done), .pkt_synced(oq_synced), .pkt_crc_ok(oq_crc_ok),
+        .agc_hold(oq_agc_hold), .rssi_valid(oq_rssi_v), .rssi_lin(oq_rssi_lin),
         .ev_valid(oq_ev_v), .ev_kind(oq_ev_k), .ev_index(oq_ev_i), .ev_value(oq_ev_val));
 
-    assign agc_gain    = phy ? oq_agc_gain : le_agc_gain;
-    assign agc_gain_we = phy ? oq_agc_we : le_agc_we;
+    // Neither receiver implements an AGC policy: gain mid-scale, never written.
+    assign agc_gain    = 6'd32;
+    assign agc_gain_we = 1'b0;
     assign agc_hold    = phy ? oq_agc_hold : le_agc_hold;
     assign rssi_valid  = phy ? oq_rssi_v : le_rssi_v;
+    // rssi is the selected PHY's linear RSSI saturated to 8 bits (until the dB
+    // mapping is specified), as in the standalone receivers.
+    wire [8:0] rssi_lin = phy ? oq_rssi_lin : le_rssi_lin;
+    wire [7:0] rssi_sat = (rssi_lin > 9'd255) ? 8'd255 : rssi_lin[7:0];
     // verilator lint_off SYNCASYNCNET
     reg [7:0] rssi_q;                   // held until the next packet's RSSI
     always @(posedge clk) begin
         if (!rst_n) rssi_q <= 8'd0;
-        else if (rssi_valid) rssi_q <= phy ? oq_rssi : le_rssi;
+        else if (rssi_valid) rssi_q <= rssi_sat;
     end
     // verilator lint_on SYNCASYNCNET
     assign rssi    = rssi_q;
@@ -218,6 +276,10 @@ module baseband_top #(
     wire [31:0] t_cmp;
     wire [31:0] unused_tick;
     wire [4:0]  unused_sub;
+    // the one 1 us timebase: host_timestamp's counter, read by the host at
+    // TS_TICK / TS_SUB; the trigger compares against it (mac_trigger EXT_TS)
+    wire [31:0] host_ts_tick;
+    wire [4:0]  host_ts_sub;
     bb_timing_regs u_treg (
         .clk(clk), .rst_n(rst_n), .sel(sel_t), .penable(PENABLE), .pwrite(PWRITE),
         .paddr(PADDR), .pwdata(PWDATA), .pstrb(PSTRB), .prdata(t_prdata),
@@ -225,9 +287,10 @@ module baseband_top #(
         .trig_arm(t_arm), .trig_cancel(t_cancel), .trig_mode_tx(t_mode_tx),
         .trig_armed(trig_armed));
 
-    mac_trigger #(.CLK_PER_US(CLK_MHZ)) u_trig (
+    mac_trigger #(.EXT_TS(1)) u_trig (
         .clk(clk), .rst_n(rst_n), .trig_arm(t_arm), .trig_cancel(t_cancel | cmd_abort),
-        .trig_cmp(t_cmp), .trig_mode_tx(t_mode_tx), .ts_tick(unused_tick), .ts_sub(unused_sub),
+        .trig_cmp(t_cmp), .trig_mode_tx(t_mode_tx), .ext_tick(host_ts_tick), .ext_sub(host_ts_sub),
+        .ts_tick(unused_tick), .ts_sub(unused_sub),
         .trig_armed(trig_armed), .trig_fire(trigger_ev),
         .trig_start_tx(trig_start_tx), .trig_start_rx(trig_start_rx));
 
@@ -283,8 +346,9 @@ module baseband_top #(
         .rx_overflow(ev_overflow), .tx_start(tx_first), .tx_done(tx_fin), .tx_error(tx_error_ev),
         .ack_sent(ack_sent_ev), .ack_timeout(ack_timeout_ev), .response_sent(response_sent_ev),
         .trigger(trigger_ev),
-        .fe_rssi(fe_rssi), .fe_agc_settled(agc_settled));
+        .fe_rssi(fe_rssi), .fe_agc_settled(agc_settled),
+        .ts_tick(host_ts_tick), .ts_sub(host_ts_sub));
 
     wire _unused = &{1'b0, unused_tick, unused_sub, ifs_after_tx, ev_ack_received, le_lag,
-                     oq_synced, le_ev_i, oq_ev_i, le_rssi_lin, oq_rssi_lin, tx_busy, cfg_own_addr_type[1]};
+                     oq_synced, le_ev_i, oq_ev_i, rx_sat, agc_settled, tx_busy, cfg_own_addr_type[1]};
 endmodule

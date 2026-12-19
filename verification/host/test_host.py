@@ -295,21 +295,11 @@ async def rx_fifo_rollback(dut):
         check("only accepted octets", await rd(dut, RX_DATA), x)
     check("empty", await rd(dut, RX_LEVEL), 0)
     check("no error", await rd(dut, ERR_STATUS), 0)
-    # rollback of a packet that wraps the write pointer
-    for i in range(DEPTH - 1):
-        await rx_push(dut, i & 0xFF)
-        await rd(dut, RX_DATA)
-    await rx_packet(dut, [0x51], "rx_commit")
-    await rx_packet(dut, [0x61, 0x62, 0x63], "rx_rollback")
-    await rx_packet(dut, [0x71, 0x72], "rx_commit")
-    for x in (0x51, 0x71, 0x72):
-        check("wrap rollback", await rd(dut, RX_DATA), x)
-    check("empty after wrap", await rd(dut, RX_LEVEL), 0)
 
 
 @cocotb.test()
 async def rx_fifo_rollback_near_full(dut):
-    """A reject while the FIFO is nearly full (overflowing) frees exactly its own space."""
+    """Rollback frees the right slots after overflow and across pointer wrap."""
     await setup(dut)
     a = [(0x40 + i) & 0xFF for i in range(DEPTH - 2)]
     await rx_packet(dut, a, "rx_commit")
@@ -318,9 +308,16 @@ async def rx_fifo_rollback_near_full(dut):
     check("RX_OVERFLOW from refused octets", await rd(dut, INT_RAW) & RX_OVF, RX_OVF)
     check("level back to a", await rd(dut, RX_LEVEL), len(a))
     assert int(dut.rx_full.value) == 0
-    await rx_packet(dut, [0x01, 0x02], "rx_commit")     # the freed space is usable
+    # Pop one byte so three writes fit at slots DEPTH-2, DEPTH-1 and 0.
+    check("first committed byte", await rd(dut, RX_DATA), a[0])
+    await wr(dut, INT_RAW, RX_OVF)
+    await rx_packet(dut, [0x61, 0x62, 0x63], "rx_rollback")
+    check("level after wrap rollback", await rd(dut, RX_LEVEL), len(a) - 1)
+    check("no overflow across wrap", await rd(dut, INT_RAW) & RX_OVF, 0)
+    replacement = [0x01, 0x02, 0x03]
+    await rx_packet(dut, replacement, "rx_commit")
     check("full again", await rd(dut, RX_LEVEL), DEPTH)
-    for x in a + [0x01, 0x02]:
+    for x in a[1:] + replacement:
         check("data intact", await rd(dut, RX_DATA), x)
     check("empty", await rd(dut, RX_LEVEL), 0)
     # a pop in the cycle of the rollback does not corrupt the count

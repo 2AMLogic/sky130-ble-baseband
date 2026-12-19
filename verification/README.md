@@ -13,7 +13,8 @@ make        # every bench, negative control, lint, synth; exit 0 = all pass
 
 Individual steps: `make test`, `make test-negative`, `make test-le1m-rx`,
 `make test-le1m-rx-negative`, `make test-oqpsk`, `make test-oqpsk-negative`,
-`make test-top`, `make test-top-negative`, `make lint`, `make synth`, `make synth-check`.
+`make test-top`, `make test-top-negative`, `make test-top-latency`,
+`make test-top-latency-negative`, `make lint`, `make synth`, `make synth-check`.
 
 - `test-le1m-rx` replays the shared RX stimulus of `verification/le1m_rx/cases.py`
   (CM-A noiseless and noisy, offset/drift/clock corners, bad CRC, missed detect,
@@ -40,17 +41,39 @@ Individual steps: `make test`, `make test-negative`, `make test-le1m-rx`,
 - `test-top` drives `baseband_top` (every sub-block, `rtl/baseband.f`) through its
   pins only: APB for registers and FIFOs, `rx_i`/`rx_q`/`rx_valid` for samples,
   `tx_dev`/`tx_valid` for the modulator words, and a front-end model for
-  `fe_ready`. Six tests: LE 1M TX and RX, 15.4 TX and RX, the 15.4 automatic ACK
-  and the LE timed response. Every stimulus and expected value comes from the
-  models (`sim/model/le1m_tx.py`, `oqpsk_tx.py`, the CM-A channel model, the
-  15.4 loopback), none is hand-written. It prints `MEASURED` lines with the
-  end-of-packet to rx_end / first-TX-word latencies that set `L_DIG_CYCLES`
-  (rtl/top/README.md). It makes no error-rate claim: the stimulus is noiseless
-  and one packet per test. `test-top-negative` perturbs one expected value in
-  each test and fails unless every test is rejected with an `expected=` report.
+  `fe_ready`. Ten tests cover LE 1M and 15.4 TX/RX, automatic ACK, timed LE
+  response, TX FIFO flush (underflow abort, last-octet boundary and recovery),
+  address filtering on both PHYs, and switching PHYs. The 15.4 filter checks
+  PAN and short address. The LE filter checks AdvA against OWN_ADDR and RxAdd
+  against the configured address type for SCAN_REQ and CONNECT_IND. A rejected
+  frame leaves no octets and no descriptor. The PHY-switch test receives three
+  packets (LE → 15.4 → LE) across idle transitions with global reset deasserted.
+  Stimulus and expected values come from the models (`sim/model/le1m_tx.py`,
+  `oqpsk_tx.py`, the CM-A channel model and the 15.4 loopback). The bench
+  prints `MEASURED` lines with the end-of-packet to rx_end / first-TX-word
+  latencies that set `L_DIG_CYCLES` (rtl/top/README.md). The stimulus is
+  noiseless. `test-top-negative` perturbs one expected value per test and
+  checks that all ten distinct tests fail with an `expected=` report.
+- `test-top-latency` (issue #122) measures L_rx, L_tx and L_dig and their spread
+  in clk cycles at 32 MHz over a matrix of model-generated packets per PHY
+  (LE 1M timed response on PDUs of 2 / 22 / 257 octets, 15.4 automatic ACK on
+  PSDUs of 12 / 20 / 127 octets; 2 strobe-jitter seeds x 2 arrival-phase
+  variants at the short length — timing phases for LE 1M (the CM-A model
+  draws sub-sample timing), strobe-jitter alignments for 15.4 (the ideal
+  loopback has no sub-sample phase knob) — then the mid and maximum lengths), plus the host-commanded
+  TX path's L_tx. It fails if any maximum or spread(L_dig) exceeds the
+  timing-and-area section 3 bounds converted at 32 MHz. The interpretation
+  readings (L_tx from the TX-command strobe; the spread bound on L_dig; the
+  LE air-end reference) are stated in `verification/top/latency_record.md`,
+  the append-only record. It measures cycle counts on the RTL, not wall-clock
+  timing, and makes no error-rate claim: the stimulus is noiseless.
+  `test-top-latency-negative` tightens the LE L_dig bound below the measured
+  minimum and fails unless the bench rejects it with an `expected=` report.
 - `test-negative` runs the host and lower-MAC negative controls.
-- `lint` is Verilator `--lint-only -Wall`: each block, then `baseband_top` over
-  `rtl/baseband.f`; any warning fails.
+- `lint` is Verilator `--lint-only -Wall`: each block, then `baseband_top`; any
+  warning fails. Every list comes from `rtl/baseband.f` (below), and `lint`
+  first runs `check-rtl-list`, which fails if a `.v` under `rtl/` is declared
+  there but missing, or present but undeclared.
 - `synth` maps `baseband_top` (flattened) to `sky130_fd_sc_hd` with Yosys at the
   `tt_025C_1v80` Liberty corner into `flow/synth/baseband_top_netlist.v` and
   `flow/synth/liberty_record.txt`; `synth-check` regenerates both and fails on any
@@ -60,6 +83,28 @@ Individual steps: `make test`, `make test-negative`, `make test-le1m-rx`,
 Run outputs land under `flow/build/<block>/` (gitignored, never committed):
 `sim/` and `sim_neg/` (simulator build and `results.xml`), `negative.log`;
 synthesis reports (`cell_count.rpt`, `yosys.log`) under `flow/build/synth/`.
+
+## One file list
+
+`rtl/baseband.f` is the only place a Verilog source list is written down. The
+whole file is the `baseband_top` list that `verilator -f`, `flow/synth/synth.tcl`
+and `flow/synth/profile.sh` read directly; its `# block: <name>` comments group
+the same paths into the per-block lists that each block's lint and each
+`run_*.py` compile, through one parser, `verification/rtl_sources.py`:
+
+```
+python3 verification/rtl_sources.py le1m_rx          # the block's paths
+python3 verification/rtl_sources.py --check          # the list is complete
+```
+
+The Makefile reads it as a generated `verilator -f` file list under
+`flow/build/filelists/` (never hand-edited); the benches import
+`block_sources(name)`. So a block's membership is declared once: adding,
+renaming or moving an RTL file is one edit, in `rtl/baseband.f`.
+
+The parser has its own tests: `make parser-test` runs
+`verification/tests/` (pure Python, no EDA tools needed), and CI runs it in
+the `flow` workflow's `test-lint` job.
 
 ## Pins
 
@@ -80,7 +125,7 @@ is absent rather than using any other. Fetch it with
 
 ## CI
 
-`.github/workflows/flow.yml` runs `make test test-negative test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative lint ALLOW_TOOL_DRIFT=1` (apt tool versions differ
+`.github/workflows/flow.yml` runs `make test test-negative test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative lint ALLOW_TOOL_DRIFT=1` (apt tool versions differ
 from the pins, so mismatches are warnings there; local runs must match). Synthesis is
 not run in CI: it needs the full PDK fetch, which this workflow does not
 perform. Run `make synth-check` locally.
@@ -89,12 +134,31 @@ perform. Run `make synth-check` locally.
 
 `verification/le1m_tx/` replays reference-model traces against `rtl/le1m_tx/`
 (decision 0007: shared traces, exact equality, first mismatch reported with
-file, record number and field). `make test-le1m-tx` replays the committed
+file, sample index and field). `make test-le1m-tx` replays the committed
 golden trace plus packets generated by `sim/model/le1m_tx.py --out` into
 `flow/build/le1m_tx/` (channels 37/38/39 and a data channel, header-only and
 empty PDUs, the 257-octet maximum, access addresses with LSB 0 and 1, a
 non-default CRC init). `make test-le1m-tx-negative` corrupts one expected
-`txdev` record and fails unless the replay rejects it with the
-`tx trace mismatch` message. `make lint` also lints the new RTL. The model is
-not run inside the simulator. The `txact` fall is recorded at the 4-clock slot
-index (last word index + 2), since no strobe occurs in the trailing slot.
+`txdev` record and fails unless the replay rejects it with a
+`first mismatch ... expected=` report. `make lint` also lints the new RTL.
+The model is not run inside the simulator. The `txact` fall is recorded at the
+4-clock slot index (last word index + 2), since no strobe occurs in the
+trailing slot.
+
+## klt functional-verification evidence (issue #202)
+
+`verification/fv/` is the T1 item-5 functional-evidence layer: the same
+benches this README documents, run through `klt functional-verification`
+so their per-test verdicts exist as committed JSON reports the block
+manifest cites (`manifests/reports/fv/`, one per bench in the item-9
+inventory plus the section-3 latency checks, with a recorded negative
+control for each). `suite.py` is the one bench table;
+`make_requests.py` derives every request's RTL sources from
+`rtl/baseband.f` through `rtl_sources.py` (never a second file list);
+the `bench_*.py` wrappers perform the pre-step of the four
+stimulus-generating runners (le1m_tx, le1m_rx, oqpsk_tx/rx) and re-export
+the unmodified benches; `check_reports.py` re-validates the committed
+reports. `make fv-reports` regenerates everything; `make fv-requests-check`
+and `make fv-check` (both part of `make lint`) guard against file-list and
+report drift. The runbook, including how stale evidence is caught and the
+known RTL-digest gap at the pinned klt, lives in `manifests/README.md`.

@@ -70,7 +70,8 @@ def _very_short(seed):
     return iq[:cut], flags[:cut], gain[:cut]
 
 
-# name -> (builder, one-line description)
+# name -> (builder, one-line description[, access_address the RX is configured
+# with]); a 2-tuple entry configures AA
 CASES = {
     "nominal_noiseless": (lambda: _channel(1, 37, cm_a.CmAParams()),
                           "37-octet payload, no noise, no impairment"),
@@ -106,6 +107,16 @@ CASES = {
     "clipped_input": (lambda: _clipped(13), "input scaled x3 into saturation, rx_sat flagged"),
     "truncated_in_pdu": (lambda: _truncated(14), "stimulus ends inside the PDU"),
     "truncated_in_search": (lambda: _very_short(15), "stimulus ends inside the sync candidate window"),
+    # Access addresses with fewer than 16 one-bits: the 40-bit preamble + AA
+    # pattern sums negative (psum = 2 * popcount40 - 40), so the sync offset
+    # estimate dk0 = sumv - a * psum multiplies a_r by a negative psum (#263).
+    "aa_neg_psum_cfo_neg": (lambda: _channel(25, 37, cm_a.CmAParams(cfo_hz=-150e3), tx_aa=0x71764129),
+                            "access address 0x71764129 (pattern sum -4), -150 kHz, no noise", 0x71764129),
+    "aa_neg_psum_cfo_pos": (lambda: _channel(26, 37, cm_a.CmAParams(cfo_hz=150e3), tx_aa=0x12345678),
+                            "access address 0x12345678 (pattern sum -6), +150 kHz, no noise", 0x12345678),
+    "aa_neg_psum_other": (lambda: _channel(27, 30, cm_a.CmAParams(ebn0_db=20.0)),
+                          "access address 0x71764129 (pattern sum -4), transmitted access address "
+                          "0x8E89BED6: no sync expected", 0x71764129),
 }
 
 
@@ -114,8 +125,14 @@ def build(name):
     return iq, flags, gain
 
 
-def model_trace(iq, flags, gain):
-    res = le1m_rx.demodulate(iq, flags, gain)
+def access_address(name):
+    """The access address case ``name`` configures the RX with."""
+    entry = CASES[name]
+    return entry[2] if len(entry) == 3 else AA
+
+
+def model_trace(iq, flags, gain, access_address=AA):
+    res = le1m_rx.demodulate(iq, flags, gain, access_address=access_address)
     return vector_common.sorted_trace(res), res
 
 
@@ -123,11 +140,13 @@ def write_vectors(outdir, names=None):
     manifest = {}
     for name in (names or CASES):
         iq, flags, gain = build(name)
-        records, res = model_trace(iq, flags, gain)
+        aa = access_address(name)
+        records, res = model_trace(iq, flags, gain, aa)
         manifest[name] = vector_common.write_case(
             outdir, name, f"{name}.rx.bin", vector_common.pack_rx(iq, flags, gain), records,
             {"kind": "rx", "phy": "le1m", "rate_msps": 8, "channel_model": "CM-A",
              "description": CASES[name][1], "samples": int(len(iq)),
+             "access_address": int(aa),
              "synced": bool(res["synced"]), "crc_ok": bool(res["crc_ok"])})
     return manifest
 

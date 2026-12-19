@@ -41,6 +41,7 @@ module bb_ctrl (
     // datapath
     input  wire       rx_end,
     input  wire       tx_fin,
+    input  wire       tx_fail,          // transmit failure (e.g. FIFO flushed mid-frame)
     input  wire [8:0] tx_length,
     input  wire [8:0] tx_level,
     output wire       rx_run,
@@ -127,7 +128,9 @@ module bb_ctrl (
                         tx_refused <= 1'b1; st <= S_IDLE; fe_tx_en <= 1'b0;
                     end
                 end
-                S_TX: if (tx_fin) begin st <= S_TXE; dwell <= 2'd2; end
+                S_TX: if (tx_fail) begin
+                    st <= S_IDLE; fe_tx_en <= 1'b0; abort_o <= 1'b1;
+                end else if (tx_fin) begin st <= S_TXE; dwell <= 2'd2; end
                 S_TXE: begin
                     if (dwell != 2'd0) dwell <= dwell - 2'd1;
                     else if (after_tx_rx && ctrl_enable) begin

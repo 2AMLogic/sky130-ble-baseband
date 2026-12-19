@@ -66,19 +66,32 @@ module bb_rx_adapt (
     output wire [7:0]  seq
 );
     // ---- per-packet state ------------------------------------------------
-    reg [2:0]  bitc;
-    reg [7:0]  shreg;
-    reg [8:0]  oct_idx;         // octets received so far (incoming side)
-    reg [8:0]  pushed;          // octets accepted into the FIFO
-    reg [7:0]  len_le;          // LE: length octet (header octet 1)
-    reg [7:0]  hdr0;            // LE: header octet 0
-    reg [47:0] adv_a;
-    reg [15:0] fc;              // 15.4 frame control
-    reg [7:0]  seq_r;
-    reg [15:0] dpan;
-    reg [63:0] daddr;
-    reg [7:0]  d1, d2;          // 15.4 delay line (octet n-1, n-2)
-    reg        crc_seen, trunc, ign, got_sync;
+    // `phy` is fixed for a whole capture (bb_ctrl changes fe_phy only in S_IDLE
+    // and baseband_top holds this block in reset whenever no capture runs), so
+    // the LE 1M and 802.15.4 header fields share registers.
+    reg  [15:0] dly_sh;       // 15.4: {d2, d1} = the previous two octets (FCS delay line);
+                              // LE: [9:3] = shreg[7:1], [2:0] = bitc
+    reg  [8:0]  oct_idx;      // octets received so far (incoming side)
+    reg  [8:0]  pushed;       // octets accepted into the FIFO
+    reg  [15:0] hdr_pan;      // 15.4: destination PAN; LE: [7:0] = length octet
+                              // (header octet 1), [12:8] = {RxAdd, pdu_type} (header octet 0)
+    reg  [63:0] addr_buf;     // 15.4: destination address; LE: [47:0] = advertising address
+    reg  [1:0]  fc_dmode;     // 15.4 frame control bits 11:10
+    reg         fc_ack_req;   // 15.4 frame control bit 5
+    reg  [2:0]  fc_type;      // 15.4 frame control bits 2:0
+    reg  [7:0]  seq_r;        // 15.4 sequence number
+    reg         crc_seen, trunc, ign, got_sync;
+
+    wire [7:0]  d1       = dly_sh[7:0];    // octet n-1 (15.4)
+    wire [7:0]  d2       = dly_sh[15:8];   // octet n-2 (15.4)
+    wire [6:0]  shreg    = dly_sh[9:3];    // LE bit shift register, bits 7..1
+    wire [2:0]  bitc     = dly_sh[2:0];    // LE bits of the octet so far
+    wire [15:0] dpan     = hdr_pan;
+    wire [7:0]  len_le   = hdr_pan[7:0];
+    wire [3:0]  le_type  = hdr_pan[11:8];
+    wire        le_rxadd = hdr_pan[12];
+    wire [63:0] daddr    = addr_buf;
+    wire [47:0] adv_a    = addr_buf[47:0];
 
     wire le_bit = ev_valid && (ev_kind == 4'd1) && !phy;
     wire oq_oct = ev_valid && (ev_kind == 4'd7) && phy;
@@ -86,7 +99,7 @@ module bb_rx_adapt (
     wire sync_ev = ev_valid && (ev_kind == 4'd2);
 
     wire       le_oct_v = le_bit && (bitc == 3'd7);
-    wire [7:0] le_oct   = {ev_value[0], shreg[7:1]};
+    wire [7:0] le_oct   = {ev_value[0], shreg};
     wire       oct_v    = le_oct_v | oq_oct;
     wire [7:0] oct      = phy ? ev_value[7:0] : le_oct;
 
@@ -98,6 +111,12 @@ module bb_rx_adapt (
     wire       oq_keep  = (oct_idx >= 9'd2);
     wire       want     = !ign && oct_v && (phy ? oq_keep : le_keep);
     wire [7:0] wd       = phy ? d2 : oct;
+
+    // address field, one byte-write decoder for both PHYs: the 15.4 destination
+    // address is octets 5..12, the LE 1M advertising address octets 8..13
+    wire [8:0] addr_rel  = oct_idx - (phy ? 9'd5 : 9'd8);
+    wire       addr_we   = (addr_rel[8:3] == 6'd0) && (phy || addr_rel[2:0] < 3'd6);
+    wire [2:0] addr_bidx = addr_rel[2:0];
 
     // a CRC-good packet the filter rejects is dropped; both strobes are valid with ev_end
     wire rejected = fcs_ok && !accept;
@@ -113,9 +132,8 @@ module bb_rx_adapt (
         ev_done_bad <= 1'b0;
         ev_overflow <= 1'b0;
         if (!rst_n) begin
-            bitc <= 3'd0; shreg <= 8'd0; oct_idx <= 9'd0; pushed <= 9'd0;
-            len_le <= 8'd0; hdr0 <= 8'd0; adv_a <= 48'd0; fc <= 16'd0; seq_r <= 8'd0;
-            dpan <= 16'd0; daddr <= 64'd0; d1 <= 8'd0; d2 <= 8'd0;
+            dly_sh <= 16'd0; oct_idx <= 9'd0; pushed <= 9'd0; hdr_pan <= 16'd0; addr_buf <= 64'd0;
+            fc_dmode <= 2'd0; fc_ack_req <= 1'b0; fc_type <= 3'd0; seq_r <= 8'd0;
             crc_seen <= 1'b0; trunc <= 1'b0; ign <= 1'b0; got_sync <= 1'b0;
             rx_wdata <= 8'd0;
         end else begin
@@ -130,26 +148,26 @@ module bb_rx_adapt (
             if (crc_ev) crc_seen <= 1'b1;
 
             if (le_bit) begin
-                shreg <= {ev_value[0], shreg[7:1]};
-                bitc  <= bitc + 3'd1;
+                dly_sh[9:3] <= {ev_value[0], dly_sh[9:4]};
+                dly_sh[2:0] <= bitc + 3'd1;
             end
 
             if (oct_v) begin
                 oct_idx <= oct_idx + 9'd1;
-                d1 <= oct;
-                d2 <= d1;
-                if (!phy) begin
-                    if (oct_idx == 9'd0) hdr0   <= oct;
-                    if (oct_idx == 9'd1) len_le <= oct;
-                    if (oct_idx >= 9'd8 && oct_idx < 9'd14)
-                        adv_a[{oct_idx[2:0], 3'b000} +: 8] <= oct;     // octets 8..13 -> bytes 0..5
+                if (addr_we) addr_buf[{addr_bidx, 3'b000} +: 8] <= oct;
+                if (phy) begin
+                    dly_sh <= {d1, oct};
+                    if (oct_idx == 9'd0) begin
+                        fc_type    <= oct[2:0];
+                        fc_ack_req <= oct[5];
+                    end
+                    if (oct_idx == 9'd1) fc_dmode     <= oct[3:2];
+                    if (oct_idx == 9'd2) seq_r        <= oct;
+                    if (oct_idx == 9'd3) hdr_pan[7:0]  <= oct;
+                    if (oct_idx == 9'd4) hdr_pan[15:8] <= oct;
                 end else begin
-                    if (oct_idx == 9'd0) fc[7:0]  <= oct;
-                    if (oct_idx == 9'd1) fc[15:8] <= oct;
-                    if (oct_idx == 9'd2) seq_r    <= oct;
-                    if (oct_idx == 9'd3) dpan[7:0]  <= oct;
-                    if (oct_idx == 9'd4) dpan[15:8] <= oct;
-                    if (oct_idx >= 9'd5 && oct_idx < 9'd13) daddr[{oct_idx[2:0] - 3'd5, 3'b000} +: 8] <= oct;
+                    if (oct_idx == 9'd0) hdr_pan[12:8] <= {oct[7], oct[3:0]};
+                    if (oct_idx == 9'd1) hdr_pan[7:0]  <= oct;
                 end
             end
 
@@ -179,23 +197,23 @@ module bb_rx_adapt (
     wire le_aa_match, le_checked, le_addr_match, le_accept;
     mac_le_filter u_lef (
         .own_aa(cfg_access_addr), .own_addr(cfg_own_addr), .own_addr_type(cfg_own_addr_type),
-        .rx_aa(cfg_access_addr), .pdu_type(hdr0[3:0]), .rx_rxadd(hdr0[7]), .adv_a(adv_a),
+        .rx_aa(cfg_access_addr), .pdu_type(le_type), .rx_rxadd(le_rxadd), .adv_a(adv_a),
         .aa_match(le_aa_match), .addr_checked(le_checked), .addr_match(le_addr_match),
         .accept(le_accept));
 
     wire f_accept, f_unicast, f_bcast, f_nodest, f_ack_el;
     mac_addr_filter_154 u_f154 (
         .promiscuous(cfg_promiscuous), .own_pan(cfg_pan_id), .own_short(cfg_short_addr),
-        .own_ext(cfg_ext_addr), .dest_mode(fc[11:10]), .dest_pan(dpan), .dest_addr(daddr),
+        .own_ext(cfg_ext_addr), .dest_mode(fc_dmode), .dest_pan(dpan), .dest_addr(daddr),
         .accept(f_accept), .unicast_me(f_unicast), .bcast(f_bcast), .no_dest(f_nodest),
         .ack_eligible(f_ack_el));
 
     assign accept       = phy ? f_accept : le_accept;
     assign ack_eligible = phy && f_ack_el;
-    assign is_ack       = phy && (fc[2:0] == 3'd2);
-    assign ack_req      = fc[5];
+    assign is_ack       = phy && (fc_type == 3'd2);
+    assign ack_req      = fc_ack_req;
     assign seq          = seq_r;
 
-    wire _unused = &{1'b0, shreg[0], hdr0[6:4], fc[15:12], fc[9:6], fc[4:3], le_aa_match, le_checked, le_addr_match, f_unicast, f_bcast, f_nodest,
+    wire _unused = &{1'b0, le_aa_match, le_checked, le_addr_match, f_unicast, f_bcast, f_nodest,
                      ev_value[23:8]};
 endmodule

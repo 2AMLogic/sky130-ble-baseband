@@ -11,6 +11,7 @@ records (an echo of the stimulus column; the model has no AGC policy and the
 RTL's agc_gain is a constant), and the clock cycle of any event.
 """
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -33,12 +34,13 @@ NOT_COMPARED = {"gain"}
 
 
 class Harness(RxHarness):
-    def __init__(self, dut):
+    def __init__(self, dut, access_address=None):
         super().__init__(dut, KIND)
+        self.access_address = cm_a_aa() if access_address is None else access_address
 
     def reset_inputs(self):
         d = self.dut
-        d.access_address.value = cm_a_aa()
+        d.access_address.value = self.access_address
         d.crc_init.value = 0x555555
         d.dewhiten_en.value = 0
         d.chan.value = 0
@@ -46,6 +48,11 @@ class Harness(RxHarness):
 
 def cm_a_aa():
     return 0x8E89BED6
+
+
+def case_access_address(vec, name):
+    """The access address the case's manifest configures the RX with."""
+    return json.loads((Path(vec) / f"{name}.json").read_text()).get("access_address", cm_a_aa())
 
 
 def compare(name, rtl_records, model_records, negative):
@@ -64,7 +71,7 @@ async def replay_matches_model(dut):
     cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
     for n, name in enumerate(names):
         iq, flags, model = load_case(vec, name)
-        h = Harness(dut)
+        h = Harness(dut, case_access_address(vec, name))
         await h.reset()
         mon = cocotb.start_soon(h.monitor())
         await h.drive(iq, flags, jitter_seed=1000 + n)

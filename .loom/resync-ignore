@@ -1,0 +1,4 @@
+# .loom/resync-ignore — paths Loom must not overwrite or delete.
+#
+# (no pins: the config-resolver pins were lifted at v0.20.65, which carries the
+# MAX_ARG_STRLEN fix upstream, #15313)

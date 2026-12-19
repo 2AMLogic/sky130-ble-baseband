@@ -25,20 +25,20 @@ module le1m_frame (
     localparam [1:0] K_PRE = 2'd0, K_AA = 2'd1, K_PDU = 2'd2, K_CRC = 2'd3;
 
     reg [1:0]  kind;
-    reg [4:0]  cnt;       // bit index within preamble / access address / CRC
-    reg [2:0]  bitpos;    // bit index within the current PDU octet
+    reg [4:0]  cnt;       // bit index within preamble / access address / CRC; within K_PDU
+                          // cnt[2:0] is the bit index in the current PDU octet (cnt is 0
+                          // on entry to K_PDU and [4:3] stay clear there)
     reg [8:0]  oct_left;  // PDU octets not yet fully emitted
-    reg [8:0]  req_cnt;   // PDU octets already requested from the host
-    reg [8:0]  len;
-    reg [31:0] aa;
-    reg [7:0]  cur;       // remaining bits of the octet being emitted
+    reg [8:0]  req_left;  // PDU octets not yet requested from the host
+    reg [31:0] aa;        // access address, shifted one bit per emitted address bit
+    reg [6:0]  cur;       // remaining bits of the octet being emitted
     reg [7:0]  nxt;       // prefetched octet
     reg        nxt_full;
     reg        run;
 
     wire pdu_phase = (kind == K_PDU);
     wire crc_phase = (kind == K_CRC);
-    wire [7:0] src = (bitpos == 3'd0) ? nxt : cur;
+    wire [7:0] src = (cnt[2:0] == 3'd0) ? nxt : {1'b0, cur};
     wire d = src[0];
     wire crc_msb;
     wire wh_out;
@@ -56,9 +56,9 @@ module le1m_frame (
         .shift(take & crc_phase), .msb(crc_msb)
     );
 
-    assign pdu_ready = run & ~nxt_full & (req_cnt != len);
+    assign pdu_ready = run & ~nxt_full & (req_left != 9'd0);
     assign bit_out   = (kind == K_PRE) ? (aa[0] ^ cnt[0]) :
-                       (kind == K_AA)  ? aa[cnt] : wh_out;
+                       (kind == K_AA)  ? aa[0]    : wh_out;
     assign bit_last  = crc_phase & (cnt == 5'd23);
 
     always @(posedge clk) begin
@@ -66,12 +66,10 @@ module le1m_frame (
             run      <= 1'b0;
             kind     <= K_PRE;
             cnt      <= 5'd0;
-            bitpos   <= 3'd0;
             oct_left <= 9'd0;
-            req_cnt  <= 9'd0;
-            len      <= 9'd0;
+            req_left <= 9'd0;
             aa       <= 32'd0;
-            cur      <= 8'd0;
+            cur      <= 7'd0;
             nxt      <= 8'd0;
             nxt_full <= 1'b0;
             underrun <= 1'b0;
@@ -79,10 +77,8 @@ module le1m_frame (
             run      <= 1'b1;
             kind     <= K_PRE;
             cnt      <= 5'd0;
-            bitpos   <= 3'd0;
             oct_left <= pdu_len;
-            req_cnt  <= 9'd0;
-            len      <= pdu_len;
+            req_left <= pdu_len;
             aa       <= access_address;
             nxt_full <= 1'b0;
             underrun <= 1'b0;
@@ -98,19 +94,20 @@ module le1m_frame (
                     end
                     K_AA: begin
                         cnt <= cnt + 5'd1;
+                        aa  <= {1'b0, aa[31:1]};   // the next address bit, LSB first, to aa[0]
                         if (cnt == 5'd31) begin
                             cnt  <= 5'd0;
-                            kind <= (len == 9'd0) ? K_CRC : K_PDU;
+                            kind <= (oct_left == 9'd0) ? K_CRC : K_PDU;   // oct_left is still pdu_len here
                         end
                     end
                     K_PDU: begin
-                        cur    <= {1'b0, src[7:1]};
-                        bitpos <= bitpos + 3'd1;
-                        if (bitpos == 3'd0) begin
+                        cur <= src[7:1];
+                        cnt <= {2'b00, cnt[2:0] + 3'd1};
+                        if (cnt[2:0] == 3'd0) begin
                             nxt_full <= 1'b0;
                             if (!nxt_full) underrun <= 1'b1;
                         end
-                        if (bitpos == 3'd7) begin
+                        if (cnt[2:0] == 3'd7) begin
                             oct_left <= oct_left - 9'd1;
                             if (oct_left == 9'd1) begin
                                 kind <= K_CRC;
@@ -127,7 +124,7 @@ module le1m_frame (
             if (pdu_valid & pdu_ready) begin
                 nxt      <= pdu_data;
                 nxt_full <= 1'b1;
-                req_cnt  <= req_cnt + 9'd1;
+                req_left <= req_left - 9'd1;
             end
         end
     end

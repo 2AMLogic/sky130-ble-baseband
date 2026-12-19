@@ -1,0 +1,285 @@
+{
+  "schema_version": 1,
+  "kind": "generic",
+  "status": "pass",
+  "t1_item": 9,
+  "summary": "T1 item 9 (Testbenches shipped): 33/33 attestation checks passed (klt signoff --attest)",
+  "source": "manifests/testbench-inventory.json",
+  "attestation": {
+    "producer": "klt signoff --attest",
+    "inventory_schema_version": 1,
+    "hash_algorithm": "sha256-raw-bytes",
+    "check_count": 33,
+    "passed_count": 33,
+    "checks": [
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/cocotb_run.py",
+        "passed": true,
+        "content_hash": "sha256:097db0809f601e7dfe18913156086d55723282fc0ac92ba3a23951543d952489"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/host/run_host.py",
+        "passed": true,
+        "content_hash": "sha256:e81bbc1b293cdbb7c5faf39bb451c959afe6126c1e199d1ffcb7d108c270d5a1"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/host/test_host.py",
+        "passed": true,
+        "content_hash": "sha256:f7e17610e9d72cc51a0be6a9b99c6a127e1a0154a756ecb0fadef3ba6a377886"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/le1m_rx/cases.py",
+        "passed": true,
+        "content_hash": "sha256:e0d3bbd1889828d2b8c4ce82f8b085aa1ab6cbc388ac3df00b8bcb6e381e836b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/le1m_rx/run_le1m_rx.py",
+        "passed": true,
+        "content_hash": "sha256:b34b904fdf616cfe32b0c5e460abc52295ca4c8915e51529b6a445ec86b8ff61"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/le1m_rx/test_le1m_rx.py",
+        "passed": true,
+        "content_hash": "sha256:c12372077df697e8a20368cafa78cbd7f9f09e9d565617f5248623ebef9f89f1"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/le1m_tx/run_le1m_tx.py",
+        "passed": true,
+        "content_hash": "sha256:ac92a001fd2c9a8ac42eed4382d70208b55c8d1421a917b5c095fe34c02ae31e"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/le1m_tx/test_le1m_tx.py",
+        "passed": true,
+        "content_hash": "sha256:647080841ebc1feca95b4870d5d913bf3332e00dadea89edcfd967211bf347a7"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/mac/mac_common.py",
+        "passed": true,
+        "content_hash": "sha256:02cc9de74832bd93acfe61227b2c7287303eb943d8a9cf7f9c61646b07e68960"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/mac/run_mac.py",
+        "passed": true,
+        "content_hash": "sha256:00d68de08b613467e564e5030ecf3b5e41564f5b0e9ff10fa9004be7518b2671"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/mac/test_mac_ack_ctrl.py",
+        "passed": true,
+        "content_hash": "sha256:3d3d1f2eb4db0883a0d7debf7e1b864b7f5c4657448763474790c8eb4955ef86"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/mac/test_mac_ackwait.py",
+        "passed": true,
+        "content_hash": "sha256:37411ec2649cf8de5109934ea7248d14d6338ff0c55f768f0f524184c763adea"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/mac/test_mac_addr_filter_154.py",
+        "passed": true,
+        "content_hash": "sha256:0bce2b64e5a97f377bea147126fe82b1f370f2ca4713d6bccd3e6b1a986abed0"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/mac/test_mac_le_filter.py",
+        "passed": true,
+        "content_hash": "sha256:3ed12895931a9321ecda90870afb72e5f1668d4a3cac2ec8bbdcdc96e19b5b89"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/mac/test_mac_le_resp.py",
+        "passed": true,
+        "content_hash": "sha256:d9df75e160eb1579ba067e9c1cac40fc7f4ad66ecb941bb7fc28e1cbf3c1bc13"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/mac/test_mac_timer.py",
+        "passed": true,
+        "content_hash": "sha256:3d15f5c38c373c8fdecb8d519ca8774a310e65e31105de66d1e7ffc22b698750"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/mac/test_mac_trigger.py",
+        "passed": true,
+        "content_hash": "sha256:a60b577e04229e99caec096b8a90e1a9b3e9a6e541a7e46215bc642a710ecf3f"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/oqpsk/cases.py",
+        "passed": true,
+        "content_hash": "sha256:ec49a38c000349f783d5537ca2e4a090c1ab8963a5ff3be5275a28b9392f85d5"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/oqpsk/run_oqpsk.py",
+        "passed": true,
+        "content_hash": "sha256:301e80b34f66aa605904a88d7cfc0fe7f451250420238cf3e6e606331378bf53"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/oqpsk/test_oqpsk_corr.py",
+        "passed": true,
+        "content_hash": "sha256:c2928b156d098f211c7a99f30dcef34337d0e57bfad31c52aec3ffd20a600703"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/oqpsk/test_oqpsk_rx.py",
+        "passed": true,
+        "content_hash": "sha256:934135de011c3d6928b06047ed7db305cb08b19c0bb0779d70d7c3bc80c28975"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/oqpsk/test_oqpsk_tx.py",
+        "passed": true,
+        "content_hash": "sha256:b757b265787e8607e7e2fd06505af19d5b53c1e1fca9ba4c34272f5743a65295"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/rtl_sources.py",
+        "passed": true,
+        "content_hash": "sha256:8c162622b96f5282b5b733798a53551cf407201bd4a11900cccd9273853c6748"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/rx_common.py",
+        "passed": true,
+        "content_hash": "sha256:68e7efe9c0e8920d1c602e346cf533b41fd2500d5eb575b83e2a0df8c9c8a4f5"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/top/run_latency.py",
+        "passed": true,
+        "content_hash": "sha256:8b7b69ac729d71b4bfccf340bc5dd813027286d93590c8a31bbe77b4e54d65d7"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/top/run_top.py",
+        "passed": true,
+        "content_hash": "sha256:0a5118f0d5423788ea49ea9901bdaa53ba82705e5513952aa11c1f793ab3a76c"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/top/test_latency.py",
+        "passed": true,
+        "content_hash": "sha256:3f4e7e1140ddb901573c0f727ab38908d3d3fe66c277eb3b01a9c84d4967f227"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/top/test_top.py",
+        "passed": true,
+        "content_hash": "sha256:4522c977e06423fa0921af3745f73c0353487b80b8e58558580abf08955e4ac9"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/top/top_env.py",
+        "passed": true,
+        "content_hash": "sha256:fb0e39a5f92e371231895aa378935f645ee8baf8affe46e32eccfd70d126f860"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/vector_common.py",
+        "passed": true,
+        "content_hash": "sha256:0cf95f4cfbe92aee877de04c897e47d4dac0aff644d3fc80b28f6959f22e6942"
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "argv": [
+          "make",
+          "venv",
+          "test",
+          "test-negative",
+          "test-le1m-rx",
+          "test-le1m-rx-negative",
+          "test-le1m-tx",
+          "test-le1m-tx-negative",
+          "test-oqpsk",
+          "test-oqpsk-negative",
+          "test-top",
+          "test-top-negative",
+          "test-top-latency",
+          "test-top-latency-negative"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true,
+        "local_only": true
+      },
+      {
+        "check": "pin",
+        "role": "pdk",
+        "passed": true,
+        "value": {
+          "name": "sky130A",
+          "revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+        }
+      },
+      {
+        "check": "pin",
+        "role": "tools",
+        "passed": true,
+        "value": {
+          "cocotb": "2.0.1",
+          "iverilog": "13.0",
+          "numpy": "1.26.4",
+          "verilator": "5.050",
+          "yosys": "0.67"
+        }
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.9.2",
+    "klayout_version": null,
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "path": {
+        "path": "manifests/testbench-inventory.json",
+        "scope": "repo"
+      },
+      "content_hash": "sha256:9b73e4585844a171a655286daf78197a5d5101810d1a57d7a3e871893931caad"
+    }
+  }
+}

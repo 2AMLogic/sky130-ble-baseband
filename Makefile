@@ -1,7 +1,7 @@
 # Single entry point for the verification / lint / synthesis flow.
 #   make            -> all: check-tools, test, test-negative, test-le1m-rx, test-le1m-rx-negative, lint, synth,
-#                      model-test, test-le1m-tx, test-le1m-tx-negative, test-oqpsk, test-oqpsk-negative,
-#                      test-top, test-top-negative
+#                      model-test, parser-test, test-le1m-tx, test-le1m-tx-negative, test-oqpsk, test-oqpsk-negative,
+#                      test-top, test-top-negative, test-top-latency, test-top-latency-negative
 #                      (test/test-negative/lint include the rtl/host and rtl/mac benches)
 # `make synth` rewrites the committed netlist flow/synth/baseband_top_netlist.v;
 # `make synth-check` regenerates it in flow/build/ and fails if it differs.
@@ -16,8 +16,13 @@ SYNTH_BUILD := flow/build/synth
 NETLIST  := flow/synth/baseband_top_netlist.v
 LIBREC   := flow/synth/liberty_record.txt
 RTL_LIST := rtl/baseband.f
+# Per-block source lists are sections of $(RTL_LIST), read by the one parser the
+# Python benches also use. $(FLISTS)/<block>.f is a generated `verilator -f`
+# file list: never hand-edit one, and never hand-keep a second copy of a block's
+# files here (issue #118).
+RTL_SOURCES := verification/rtl_sources.py
+FLISTS   := flow/build/filelists
 LE1M_TX_BUILD := flow/build/le1m_tx
-LE1M_TX_RTL := $(addprefix rtl/le1m_tx/,le1m_whiten.v le1m_crc24.v le1m_frame.v le1m_gauss.v le1m_tx.v)
 LE1M_RX  := flow/build/le1m_rx
 OQPSK    := flow/build/oqpsk
 VENV     := .venv
@@ -26,9 +31,9 @@ CIEL_HOME?= $(HOME)/.ciel
 PDK_ROOT ?= $(CIEL_HOME)/ciel/$(PDK_FAMILY)/versions/$(PDK_REV)
 LIB_FILE := $(PDK_ROOT)/$(PDK_VARIANT)/libs.ref/$(STD_CELL_LIB)/lib/$(STD_CELL_LIB)__$(LIB_CORNER).lib
 
-.PHONY: all venv check-tools check-pdk test test-negative lint synth clean model-test host-test host-test-negative host-lint test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative synth-check mac-test mac-test-negative mac-lint
+.PHONY: all venv check-tools check-pdk check-rtl-list check-tool-pins fv-requests fv-requests-check fv-reports fv-check test test-negative lint synth clean model-test parser-test host-test host-test-negative host-lint test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative synth-check mac-test mac-test-negative mac-lint
 
-all: check-tools test test-negative test-le1m-rx test-le1m-rx-negative lint synth model-test test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative
+all: check-tools test test-negative test-le1m-rx test-le1m-rx-negative lint synth model-test parser-test test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative
 
 venv:
 	python3 -m venv $(VENV)
@@ -39,6 +44,37 @@ define need_tool
 @command -v $(1) >/dev/null || { echo "ERROR: required tool '$(1)' not found on PATH"; exit 1; }
 @v="$$($(3) 2>&1 | grep -o -m1 '$(2)[0-9.]*' | head -1)"; \
  case "$$v" in $(2)*) ;; *) echo "$(if $(ALLOW_TOOL_DRIFT),WARNING,ERROR): $(1) version mismatch: want $(2)*, got '$$v' (pins: flow/versions.mk)"; $(if $(ALLOW_TOOL_DRIFT),true,exit 1);; esac
+endef
+
+# negative_control <build dir> <perturb env assignment> <runner> <log path> \
+#   <right-reason grep pattern> <min count> <error label> <pass why> <ok label> <ok why>
+# The single copy of the guard every negative-control target runs: the bench
+# must FAIL under its perturb env var, and for the stated right reason (at
+# least <min count> matching log lines). <pattern> and <min count> are shell
+# expressions (quoted literals or expansions from fv_negative_control); a comma
+# would split the $(call) argument list.
+define negative_control
+mkdir -p $(1); \
+if $(2) $(3) >$(4) 2>&1; then \
+  echo "ERROR: $(7) negative control passed; $(8)"; exit 1; \
+else \
+  pat=$(5); min=$(6); \
+  n=$$(grep -c -- "$$pat" $(4) || true); \
+  if [ "$$min" -gt 1 ]; then \
+    [ -n "$$n" ] && [ "$$n" -ge "$$min" ] || { echo "ERROR: $(7) negative control failed for the wrong reason ($$n $$pat reports of $$min); see $(4)"; exit 1; }; \
+  else \
+    [ -n "$$n" ] && [ "$$n" -ge 1 ] || { echo "ERROR: $(7) negative control failed for the wrong reason; see $(4)"; exit 1; }; \
+  fi; \
+  echo "$(9) negative control OK ($(10))"; fi
+endef
+
+# fv_negative_control <build dir> <perturb env assignment> <runner> <log path> \
+#   <suite negative group> <error label> <pass why> <ok label> <ok why>
+# Reads the right-reason pattern and minimum match count from verification/fv/suite.py
+# so the live Make targets and check_reports.py enforce one declaration.
+define fv_negative_control
+spec=$$($(PYTHON) $(FV)/suite.py --negative-criteria $(5)) || exit 1; \
+$(call negative_control,$(1),$(2),$(3),$(4),"$${spec#* }","$${spec%% *}",$(6),$(7),$(8),$(9))
 endef
 
 check-tools:
@@ -71,39 +107,64 @@ test-le1m-rx: check-tools
 # A perturbed expectation must be rejected, and for the right reason: the
 # mismatch report carries `expected=`.
 test-le1m-rx-negative: check-tools
-	@mkdir -p $(LE1M_RX)
-	@if LE1M_RX_NEGATIVE=1 $(PYTHON) verification/le1m_rx/run_le1m_rx.py $(CURDIR)/$(LE1M_RX)/sim_neg nominal_noiseless >$(LE1M_RX)/negative.log 2>&1; then \
-	  echo "ERROR: le1m_rx negative control passed; the replay does not detect a broken expectation"; exit 1; \
-	else grep -q 'first mismatch.*expected=' $(LE1M_RX)/negative.log || { echo "ERROR: le1m_rx negative control failed for the wrong reason; see $(LE1M_RX)/negative.log"; exit 1; }; \
-	  echo "le1m_rx negative control OK (perturbed expectation was rejected)"; fi
+	@$(call fv_negative_control,$(LE1M_RX),LE1M_RX_NEGATIVE=1,$(PYTHON) verification/le1m_rx/run_le1m_rx.py $(CURDIR)/$(LE1M_RX)/sim_neg nominal_noiseless,$(LE1M_RX)/negative.log,le1m_rx,le1m_rx,the replay does not detect a broken expectation,le1m_rx,perturbed expectation was rejected)
 
 # 802.15.4 O-QPSK RTL (rtl/oqpsk): TX words and RX trace taps replayed through
 # cocotb + Icarus against sim/model/oqpsk_{tx,rx}.py by sample index (decision
-# 0007), including the committed golden traces. The RX top reuses two LE 1M
-# stages unchanged, so the file lists below name them explicitly.
+# 0007), including the committed golden traces. The RX top shares four LE 1M RX
+# stages (the channel FIR, discriminator, CORDIC and moving sum); the
+# `# block: oqpsk_rx` section of rtl/baseband.f names them.
 test-oqpsk: check-tools
 	$(PYTHON) verification/oqpsk/run_oqpsk.py $(CURDIR)/$(OQPSK)/sim
 
 # A perturbed expectation must be rejected by each half, and for the right
 # reason: the mismatch report carries `expected=`.
 test-oqpsk-negative: check-tools
-	@mkdir -p $(OQPSK)
 	@for half in "tx payload3" "rx psdu1_no_fcs"; do set -- $$half; \
-	  if OQPSK_NEGATIVE=1 $(PYTHON) verification/oqpsk/run_oqpsk.py $(CURDIR)/$(OQPSK)/sim_neg_$$1 $$1 $$2 >$(OQPSK)/negative_$$1.log 2>&1; then \
-	    echo "ERROR: oqpsk $$1 negative control passed; the replay does not detect a broken expectation"; exit 1; \
-	  else grep -q 'first mismatch.*expected=' $(OQPSK)/negative_$$1.log || { echo "ERROR: oqpsk $$1 negative control failed for the wrong reason; see $(OQPSK)/negative_$$1.log"; exit 1; }; \
-	    echo "oqpsk $$1 negative control OK (perturbed expectation was rejected)"; fi; \
+	  $(call fv_negative_control,$(OQPSK),OQPSK_NEGATIVE=1,$(PYTHON) verification/oqpsk/run_oqpsk.py $(CURDIR)/$(OQPSK)/sim_neg_$$1 $$1 $$2,$(OQPSK)/negative_$$1.log,oqpsk_$$1,oqpsk $$1,the replay does not detect a broken expectation,oqpsk $$1,perturbed expectation was rejected); \
 	done
 
-OQPSK_RX_SRC := rtl/oqpsk/oqpsk_rx_fir.v rtl/le1m_rx/le1m_rx_disc.v rtl/le1m_rx/le1m_rx_cordic.v rtl/oqpsk/oqpsk_rx_integ.v \
-                rtl/oqpsk/oqpsk_rx_corr.v rtl/oqpsk/oqpsk_rx_sync.v rtl/oqpsk/oqpsk_rx_pkt.v rtl/oqpsk/oqpsk_rx.v
+# A .v on disk that $(RTL_LIST) does not declare would be linted by nothing
+# and synthesised into nothing; a declared path that is missing breaks both.
+check-rtl-list:
+	@python3 $(RTL_SOURCES) --check
 
-lint: check-tools host-lint
+# The klayout-tools pin literals in the re-attest runbook (manifests/README.md)
+# must match the version .github/workflows/signoff.yml installs; a drifting
+# runbook documents the wrong build (issue #171, cost recorded in #148).
+check-tool-pins:
+	@python3 verification/tool_pins.py --check
+
+# klt functional-verification evidence for T1 item 5's functional half
+# (issue #202): requests generated from rtl/baseband.f, reports + negative
+# controls committed under manifests/reports/fv. Pure-Python checks, so lint
+# can carry them; fv-reports is the (slow, simulator-backed) regeneration.
+FV := verification/fv
+FV_REQUESTS := manifests/requests/fv
+
+fv-requests:
+	@$(PYTHON) $(FV)/make_requests.py --out $(FV_REQUESTS)
+
+fv-requests-check:
+	@$(PYTHON) $(FV)/make_requests.py --check
+
+fv-reports: check-tools fv-requests
+	@$(FV)/run_suite.sh
+
+fv-check:
+	@$(PYTHON) $(FV)/check_reports.py
+
+$(FLISTS)/%.f: $(RTL_LIST) $(RTL_SOURCES)
+	python3 $(RTL_SOURCES) --out $@ $*
+
+LINT_BLOCKS := le1m_tx le1m_rx oqpsk_tx oqpsk_rx
+
+lint: check-tools check-rtl-list check-tool-pins fv-requests-check fv-check host-lint $(addprefix $(FLISTS)/,$(addsuffix .f,$(LINT_BLOCKS)))
 	verilator --lint-only -Wall --top-module baseband_top -f $(RTL_LIST)
-	verilator --lint-only -Wall --top-module le1m_tx $(LE1M_TX_RTL)
-	verilator --lint-only -Wall --top-module le1m_rx rtl/le1m_rx/*.v
-	verilator --lint-only -Wall --top-module oqpsk_tx rtl/oqpsk/oqpsk_tx.v
-	verilator --lint-only -Wall --top-module oqpsk_rx $(OQPSK_RX_SRC)
+	verilator --lint-only -Wall --top-module le1m_tx -f $(FLISTS)/le1m_tx.f
+	verilator --lint-only -Wall --top-module le1m_rx -f $(FLISTS)/le1m_rx.f
+	verilator --lint-only -Wall --top-module oqpsk_tx -f $(FLISTS)/oqpsk_tx.f
+	verilator --lint-only -Wall --top-module oqpsk_rx -f $(FLISTS)/oqpsk_rx.f
 	$(MAKE) mac-lint
 
 # Synthesis of baseband_top at the pinned liberty corner (flow/versions.mk), flattened
@@ -137,41 +198,53 @@ test-top: check-tools
 # Each test perturbs one expected value; the run must fail with `expected=`.
 test-top-negative: check-tools
 	@mkdir -p $(TOP)
-	@if TOP_NEGATIVE=1 $(PYTHON) verification/top/run_top.py $(CURDIR)/$(TOP)/sim_neg >$(TOP)/negative.log 2>&1; then \
-	  echo "ERROR: top negative control passed; the bench does not detect a broken expectation"; exit 1; \
-	else n=$$(grep -c 'expected=' $(TOP)/negative.log); [ "$$n" -ge 7 ] || { echo "ERROR: top negative control failed for the wrong reason ($$n expected= reports of 7); see $(TOP)/negative.log"; exit 1; }; \
-	  echo "top negative control OK (every perturbed expectation was rejected)"; fi
+	@$(PYTHON) verification/top/run_top.py $(CURDIR)/$(TOP)/sim_neg --check-negative >$(TOP)/negative.log 2>&1 || { tail -20 $(TOP)/negative.log; exit 1; }
+	@tail -1 $(TOP)/negative.log
+
+# Latency bench (issue #122): L_rx / L_tx / L_dig and their spread over the
+# shared stimulus at baseband_top, checked against the timing-and-area
+# section 3 bounds at 32 MHz. Writes <build dir>/latency.json; the committed
+# evidence is verification/top/latency_record.md.
+test-top-latency: check-tools
+	$(PYTHON) verification/top/run_latency.py $(CURDIR)/$(TOP)/latency
+
+# A tightened bound (LE L_dig below the measured minimum) must FAIL, and for
+# the right reason: the bound report carries `expected=`. The negative run
+# executes the LE test only (the tightened bound lives there).
+test-top-latency-negative: check-tools
+	@$(call fv_negative_control,$(TOP),LATENCY_NEGATIVE=1,$(PYTHON) verification/top/run_latency.py $(CURDIR)/$(TOP)/latency_neg latency_le1m,$(TOP)/latency_negative.log,top_latency,top-latency,the bench does not detect an exceeded bound,top-latency,tightened bound was rejected)
 
 # Host interface (rtl/host/): APB registers, FIFOs, interrupts, timestamps.
 HOST_BUILD := flow/build/host
-HOST_RTL   := $(addprefix rtl/host/,host_fifo.v host_desc_fifo.v host_irq.v host_timestamp.v host_regs.v host_top.v)
 
 host-test: check-tools
 	$(PYTHON) verification/host/run_host.py $(CURDIR)/$(HOST_BUILD)/sim
 
 # A broken expectation (W1C on a disabled INT_STATUS bit) must FAIL the bench.
 host-test-negative: check-tools
-	@mkdir -p $(HOST_BUILD)
-	@if HOST_NEGATIVE=1 $(PYTHON) verification/host/run_host.py $(CURDIR)/$(HOST_BUILD)/sim_neg >$(HOST_BUILD)/negative.log 2>&1; then \
-	  echo "ERROR: host negative control passed; the test does not detect a broken expectation"; exit 1; \
-	else grep -q 'expected=' $(HOST_BUILD)/negative.log || { echo "ERROR: host negative control failed for the wrong reason; see $(HOST_BUILD)/negative.log"; exit 1; }; \
-	  echo "host negative control OK (broken expectation was rejected)"; fi
+	@$(call fv_negative_control,$(HOST_BUILD),HOST_NEGATIVE=1,$(PYTHON) verification/host/run_host.py $(CURDIR)/$(HOST_BUILD)/sim_neg,$(HOST_BUILD)/negative.log,host,host,the test does not detect a broken expectation,host,broken expectation was rejected)
 
-host-lint: check-tools
-	verilator --lint-only -Wall --top-module host_top $(HOST_RTL)
+host-lint: check-tools $(FLISTS)/host.f
+	verilator --lint-only -Wall --top-module host_top -f $(FLISTS)/host.f
 
 clean:
 	rm -rf flow/build
 
-# LE 1M TX reference model tests (sim/model). Pure Python: no simulator, so no
-# check-tools. The CRC negative control must FAIL the CRC known-answer test.
-model-test:
+# Reference-model tests plus the CRC negative control. Pure Python: no
+# simulator, so no check-tools. The positive suite is sim-test's (its one
+# definition, so `make sim-test model-test` runs it once); the CRC negative
+# control must FAIL the CRC known-answer test.
+model-test: sim-test
 	@mkdir -p $(BUILD)
-	$(PYTHON) -m pytest -q sim/tests
-	@if CRC_NEGATIVE=1 $(PYTHON) -m pytest -q sim/tests -k crc24_kat >$(BUILD)/model_negative.log 2>&1; then \
-	  echo "ERROR: model negative control passed; the CRC known-answer test does not detect a flipped init"; exit 1; \
-	else grep -q 'crc24 KAT mismatch' $(BUILD)/model_negative.log || { echo "ERROR: model negative control failed for the wrong reason; see $(BUILD)/model_negative.log"; exit 1; }; \
-	  echo "model negative control OK (flipped CRC init was rejected)"; fi
+	@$(call negative_control,$(BUILD),CRC_NEGATIVE=1,$(PYTHON) -m pytest -q sim/tests -k crc24_kat,$(BUILD)/model_negative.log,'crc24 KAT mismatch',1,model,the CRC known-answer test does not detect a flipped init,model,flipped CRC init was rejected)
+
+# The file-list parser's own tests (verification/tests, issue #147) plus the
+# CI workflow YAML parse-validity check (issue #172). Pure Python: no
+# simulator and no PDK, so no check-tools. The parser gates check-rtl-list
+# and every generated per-block list, so a regression here fails in the same
+# CI job (flow) as the lint it would break.
+parser-test:
+	$(PYTHON) -m pytest -q verification/tests
 
 # sim/: CM-A channels, integer LE 1M and 802.15.4 receivers, BER and PER sweeps (needs numpy, pytest from `make venv`)
 .PHONY: sim-test sim-quick
@@ -185,21 +258,16 @@ sim-quick:
 
 # LE 1M TX RTL: cocotb replay of the model's traces (golden + generated packets),
 # bit-exact per decision 0007. The negative control corrupts one expected txdev
-# record, so the replay must FAIL with the 'tx trace mismatch' message.
+# record, so the replay must FAIL with a `first mismatch ... expected=` report.
 test-le1m-tx: check-tools
 	$(PYTHON) verification/le1m_tx/run_le1m_tx.py $(CURDIR)/$(LE1M_TX_BUILD)/sim
 
 test-le1m-tx-negative: check-tools
-	@mkdir -p $(LE1M_TX_BUILD)
-	@if LE1M_TX_NEGATIVE=1 $(PYTHON) verification/le1m_tx/run_le1m_tx.py $(CURDIR)/$(LE1M_TX_BUILD)/sim_neg >$(LE1M_TX_BUILD)/negative.log 2>&1; then \
-	  echo "ERROR: LE 1M TX negative control passed; the replay does not detect a wrong expected word"; exit 1; \
-	else grep -q 'tx trace mismatch: .*field txdev' $(LE1M_TX_BUILD)/negative.log || { echo "ERROR: LE 1M TX negative control failed for the wrong reason; see $(LE1M_TX_BUILD)/negative.log"; exit 1; }; \
-	  echo "le1m_tx negative control OK (corrupted txdev record was rejected)"; fi
+	@$(call fv_negative_control,$(LE1M_TX_BUILD),LE1M_TX_NEGATIVE=1,$(PYTHON) verification/le1m_tx/run_le1m_tx.py $(CURDIR)/$(LE1M_TX_BUILD)/sim_neg,$(LE1M_TX_BUILD)/negative.log,le1m_tx,LE 1M TX,the replay does not detect a wrong expected word,le1m_tx,corrupted txdev record was rejected)
 
 # rtl/mac/: lower-MAC timers, trigger, auto-ACK, address filters (issue #51).
 # Cycle-count benches at the 32 MHz target counts and the 16 MHz fallback counts.
 MAC_BUILD := flow/build/mac
-MAC_MODULES := mac_timer mac_trigger mac_ack_ctrl mac_ackwait mac_le_resp mac_addr_filter_154 mac_le_filter
 
 mac-test: check-tools
 	@mkdir -p $(MAC_BUILD)
@@ -211,11 +279,9 @@ mac-test: check-tools
 
 # Same benches with wrong cycle-budget expectations (MAC_NEGATIVE=1); must fail.
 mac-test-negative: check-tools
-	@mkdir -p $(MAC_BUILD)
-	@if MAC_NEGATIVE=1 PYTHONPATH=verification/mac $(PYTHON) verification/mac/run_mac.py $(CURDIR)/$(MAC_BUILD)/sim_neg 32 >$(MAC_BUILD)/negative.log 2>&1; then \
-	  echo "ERROR: mac negative control passed; the cycle-budget tests do not detect a wrong expectation"; exit 1; \
-	else grep -q 'expected=' $(MAC_BUILD)/negative.log || { echo "ERROR: mac negative control failed for the wrong reason; see $(MAC_BUILD)/negative.log"; exit 1; }; \
-	  echo "mac negative control OK (wrong cycle budgets were rejected)"; fi
+	@$(call fv_negative_control,$(MAC_BUILD),MAC_NEGATIVE=1,PYTHONPATH=verification/mac $(PYTHON) verification/mac/run_mac.py $(CURDIR)/$(MAC_BUILD)/sim_neg 32,$(MAC_BUILD)/negative.log,mac,mac,the cycle-budget tests do not detect a wrong expectation,mac,wrong cycle budgets were rejected)
 
-mac-lint: check-tools
-	@for m in $(MAC_MODULES); do verilator --lint-only -Wall --top-module $$m rtl/mac/*.v || exit 1; done; echo "mac lint OK"
+mac-lint: check-tools $(FLISTS)/mac.f
+	@mods=$$(python3 $(RTL_SOURCES) --modules mac) || exit 1; \
+	 for m in $$mods; do verilator --lint-only -Wall --top-module $$m -f $(FLISTS)/mac.f || exit 1; done; \
+	 echo "mac lint OK"

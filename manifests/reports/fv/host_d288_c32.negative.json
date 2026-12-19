@@ -1,0 +1,113 @@
+{
+  "schema_version": 2,
+  "engine": "icarus",
+  "hdl_toplevel": "host_top",
+  "testbench": "test_host",
+  "status": "fail",
+  "test_count": 11,
+  "passed_count": 10,
+  "failed_count": 1,
+  "skipped_count": 0,
+  "tests": [
+    {
+      "name": "reset_and_id",
+      "status": "passed",
+      "sim_time_ns": 471.0,
+      "real_time_s": 0.0073359012603759766
+    },
+    {
+      "name": "pslverr_and_strobes",
+      "status": "passed",
+      "sim_time_ns": 981.0,
+      "real_time_s": 0.013313770294189453
+    },
+    {
+      "name": "config_registers",
+      "status": "passed",
+      "sim_time_ns": 441.0,
+      "real_time_s": 0.01025843620300293
+    },
+    {
+      "name": "command_pulses",
+      "status": "passed",
+      "sim_time_ns": 160.00000000000023,
+      "real_time_s": 0.0017740726470947266
+    },
+    {
+      "name": "tx_fifo",
+      "status": "passed",
+      "sim_time_ns": 23341.0,
+      "real_time_s": 0.29685163497924805
+    },
+    {
+      "name": "rx_fifo_and_overflow",
+      "status": "passed",
+      "sim_time_ns": 12090.999999999996,
+      "real_time_s": 0.15589547157287598
+    },
+    {
+      "name": "rx_fifo_rollback",
+      "status": "passed",
+      "sim_time_ns": 381.0,
+      "real_time_s": 0.003828763961791992
+    },
+    {
+      "name": "rx_fifo_rollback_near_full",
+      "status": "passed",
+      "sim_time_ns": 9101.0,
+      "real_time_s": 0.10829925537109375
+    },
+    {
+      "name": "descriptor_fifo",
+      "status": "passed",
+      "sim_time_ns": 1271.0,
+      "real_time_s": 0.01203155517578125
+    },
+    {
+      "name": "interrupts",
+      "status": "failed",
+      "sim_time_ns": 1101.0,
+      "real_time_s": 0.01113581657409668,
+      "error_type": "AssertionError",
+      "error_message": "W1C status: enabled cleared, disabled kept: got=0x100 expected=0x0"
+    },
+    {
+      "name": "timestamps",
+      "status": "passed",
+      "sim_time_ns": 4091.0,
+      "real_time_s": 0.03198361396789551
+    }
+  ],
+  "coverage": null,
+  "trace": null,
+  "environment": {
+    "engine": "icarus",
+    "engine_version": "13.0",
+    "tools": [],
+    "cocotb_version": "2.0.1",
+    "results_xml": {
+      "path": "flow/build/fv/host_d288_c32.negative/results_icarus.xml",
+      "scope": "repo",
+      "sha256": "sha256:013f042a05650b028df535522db411a9248928cd4ca6cf441a674fe8688fa80b"
+    },
+    "test_log": {
+      "path": "flow/build/fv/host_d288_c32.negative/test_icarus.log",
+      "scope": "repo",
+      "sha256": "sha256:023635296a2aec288906a48484ba7945bbc315526df4c269b1667e350fb21af8"
+    },
+    "build_log": {
+      "path": "flow/build/fv/host_d288_c32.negative/build_icarus.log",
+      "scope": "repo",
+      "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "random_seed": 202,
+    "source_defines": {},
+    "env": {
+      "HOST_FIFO_DEPTH": "288",
+      "HOST_CLK_PER_US": "32",
+      "HOST_NEGATIVE": "1"
+    },
+    "initial_state": null,
+    "sdf": null
+  }
+}

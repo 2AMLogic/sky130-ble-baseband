@@ -5,6 +5,11 @@ rx_sat strobes at nominally one per 4 clk with +/-1 clk jitter, then rx_flush)
 and collect the same ev_* trace tap. Keeping the driver in one place means a
 jitter or flush timing fix cannot drift between the two benches. The jitter
 RNG call order is part of the stimulus: do not reorder it.
+
+`strobe_samples` is that driver's pin loop, and the baseband_top benches
+(verification/top/top_env.py) raise their strobes through it too (issue #292):
+a jitter, first-edge or deassertion change is one edit for every bench, and
+the top bench timestamps each strobe where it is raised.
 """
 
 import random
@@ -14,6 +19,34 @@ from cocotb.triggers import ClockCycles, FallingEdge, ReadOnly, RisingEdge
 GAP = 4           # nominal clk per sample (32 MHz clk, 8 Msps)
 DRAIN = 40        # clk after the last strobe before rx_flush (pipeline is 16 / 18)
 SETTLE = 600      # clk after rx_flush for the engine to finish and emit
+
+
+async def strobe_samples(dut, iq, flags, seed, gap=GAP, on_strobe=None):
+    """One rx_valid strobe per sample on a `gap`-clk grid, +/-1 clk jitter when
+    gap > 1 (a gap of 1 draws nothing); rx_sat is bit 0 of `flags[n]`.
+    `on_strobe()`, if given, runs where each strobe is raised -- after the
+    FallingEdge that raises it, before the data pins are written -- so a caller
+    can timestamp the strobe on its own cycle counter. The initial FallingEdge
+    wait, the RNG draw order and the final rx_valid deassertion live here."""
+    rng = random.Random(seed)
+    await FallingEdge(dut.clk)
+    clk = 0
+    for n in range(len(iq)):
+        due = gap * n + (rng.choice((-1, 0, 0, 1)) if gap > 1 else 0)
+        due = max(due, clk)
+        while clk < due:
+            dut.rx_valid.value = 0
+            await FallingEdge(dut.clk)
+            clk += 1
+        dut.rx_valid.value = 1
+        if on_strobe is not None:
+            on_strobe()
+        dut.rx_i.value = int(iq[n][0])
+        dut.rx_q.value = int(iq[n][1])
+        dut.rx_sat.value = int(flags[n]) & 1
+        await FallingEdge(dut.clk)
+        clk += 1
+    dut.rx_valid.value = 0
 
 
 class RxHarness:
@@ -61,24 +94,7 @@ class RxHarness:
 
     async def drive(self, iq, flags, jitter_seed, gap=GAP):
         """One rx_valid strobe per sample on a `gap`-clk grid, +/-1 clk jitter when gap > 1."""
-        d = self.dut
-        rng = random.Random(jitter_seed)
-        await FallingEdge(d.clk)
-        clk = 0
-        for n in range(len(iq)):
-            due = gap * n + (rng.choice((-1, 0, 0, 1)) if gap > 1 else 0)
-            due = max(due, clk)
-            while clk < due:
-                d.rx_valid.value = 0
-                await FallingEdge(d.clk)
-                clk += 1
-            d.rx_valid.value = 1
-            d.rx_i.value = int(iq[n][0])
-            d.rx_q.value = int(iq[n][1])
-            d.rx_sat.value = int(flags[n]) & 1
-            await FallingEdge(d.clk)
-            clk += 1
-        d.rx_valid.value = 0
+        await strobe_samples(self.dut, iq, flags, jitter_seed, gap)
 
     async def flush(self):
         d = self.dut

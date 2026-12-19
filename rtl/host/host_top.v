@@ -6,6 +6,9 @@
 // Descriptor contract: desc_push is asserted at least one cycle after rx_sync and
 // rx_end so the start/end timestamps are already captured; RSSI is sampled from
 // fe_rssi at the push.
+// ts_tick / ts_sub export the counter of host_timestamp: the one 1 us timebase
+// of section 4, so the trigger compare outside this block reads the same
+// counter as TS_TICK / TS_SUB and the event captures.
 module host_top #(
     parameter FIFO_DEPTH  = 288,
     parameter CLK_PER_US  = 32
@@ -82,7 +85,11 @@ module host_top #(
 
     // front end
     input  wire [7:0]  fe_rssi,
-    input  wire        fe_agc_settled
+    input  wire        fe_agc_settled,
+
+    // the 1 us counter of host_timestamp (section 4), for the trigger compare
+    output wire [31:0] ts_tick,
+    output wire [4:0]  ts_sub
 );
     // ---- reset synchronizer --------------------------------------------------------------
     // verilator lint_off SYNCASYNCNET
@@ -107,8 +114,7 @@ module host_top #(
     wire [8:0]  rx_level;
     wire [2:0]  desc_count;
     wire [95:0] desc_head;
-    wire [31:0] ts_tick, ts_tick_latched;
-    wire [4:0]  ts_sub;
+    wire [31:0] ts_tick_latched;
     wire [36:0] cap_rx_start, cap_rx_end, cap_tx_start, cap_tx_end, cap_trigger;
 
     host_regs u_regs (
@@ -193,6 +199,6 @@ module host_top #(
         .cap_tx_start(cap_tx_start), .cap_tx_end(cap_tx_end), .cap_trigger(cap_trigger)
     );
 
-    wire _unused = &{1'b0, ts_tick, tx_underflow_unused, tx_full_unused, rx_full_unused_empty,
+    wire _unused = &{1'b0, tx_underflow_unused, tx_full_unused, rx_full_unused_empty,
                      desc_empty_unused};
 endmodule

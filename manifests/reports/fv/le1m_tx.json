@@ -1,0 +1,89 @@
+{
+  "schema_version": 2,
+  "engine": "icarus",
+  "hdl_toplevel": "le1m_tx",
+  "testbench": "bench_le1m_tx",
+  "status": "pass",
+  "test_count": 8,
+  "passed_count": 8,
+  "failed_count": 0,
+  "skipped_count": 0,
+  "tests": [
+    {
+      "name": "replay/case=0",
+      "status": "passed",
+      "sim_time_ns": 157796.875,
+      "real_time_s": 0.36176085472106934
+    },
+    {
+      "name": "replay/case=1",
+      "status": "passed",
+      "sim_time_ns": 213796.875,
+      "real_time_s": 0.57143235206604
+    },
+    {
+      "name": "replay/case=2",
+      "status": "passed",
+      "sim_time_ns": 285796.875,
+      "real_time_s": 0.6980669498443604
+    },
+    {
+      "name": "replay/case=3",
+      "status": "passed",
+      "sim_time_ns": 85796.875,
+      "real_time_s": 0.22642946243286133
+    },
+    {
+      "name": "replay/case=4",
+      "status": "passed",
+      "sim_time_ns": 69796.875,
+      "real_time_s": 0.17256975173950195
+    },
+    {
+      "name": "replay/case=5",
+      "status": "passed",
+      "sim_time_ns": 2125796.875,
+      "real_time_s": 4.945402145385742
+    },
+    {
+      "name": "replay/case=6",
+      "status": "passed",
+      "sim_time_ns": 133796.875,
+      "real_time_s": 0.2760016918182373
+    },
+    {
+      "name": "replay/case=7",
+      "status": "passed",
+      "sim_time_ns": 125796.875,
+      "real_time_s": 0.27962493896484375
+    }
+  ],
+  "coverage": null,
+  "trace": null,
+  "environment": {
+    "engine": "icarus",
+    "engine_version": "13.0",
+    "tools": [],
+    "cocotb_version": "2.0.1",
+    "results_xml": {
+      "path": "flow/build/fv/le1m_tx/results_icarus.xml",
+      "scope": "repo",
+      "sha256": "sha256:12a8bdc1b4584646fdb34a5eeb8dd10da0d4f4707a58e1318472818078034d31"
+    },
+    "test_log": {
+      "path": "flow/build/fv/le1m_tx/test_icarus.log",
+      "scope": "repo",
+      "sha256": "sha256:e108e943a40c838b6de2ef53bc9bb8e21002c82abdac8dc37ff3e3162f8e486a"
+    },
+    "build_log": {
+      "path": "flow/build/fv/le1m_tx/build_icarus.log",
+      "scope": "repo",
+      "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "random_seed": 202,
+    "source_defines": {},
+    "env": {},
+    "initial_state": null,
+    "sdf": null
+  }
+}
