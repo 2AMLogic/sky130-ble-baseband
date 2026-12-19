@@ -66,6 +66,16 @@ jobs:
               --manifest manifests/sky130-ble-baseband.json \
               --want-klt "$want"
 
+      - name: Re-check the item-1 synthesis attestation
+        # Re-hash the RTL, flow, liberty record and netlist receipt in git.
+        # Reproducing the bytes requires the pinned PDK and runs at attestation.
+        run: |
+          python3 verification/rtl_sources.py --all > "$RUNNER_TEMP/top-sources"
+          jq -r '.sources[] | select(endswith(".v"))' manifests/item1-inventory.json \
+              | diff -u "$RUNNER_TEMP/top-sources" -
+          klt signoff --attest 1 --inventory manifests/item1-inventory.json \
+              --check manifests/item1-attestation.json
+
       - name: Re-check the item-10 hygiene attestation
         # Hygiene artifacts must exist; checks marked local_only in the
         # inventory need the full toolchain and are carried, not re-run, here.

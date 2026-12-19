@@ -74,11 +74,12 @@ Individual steps: `make test`, `make test-negative`, `make test-le1m-rx`,
   warning fails. Every list comes from `rtl/baseband.f` (below), and `lint`
   first runs `check-rtl-list`, which fails if a `.v` under `rtl/` is declared
   there but missing, or present but undeclared.
-- `synth` maps `baseband_top` (flattened) to `sky130_fd_sc_hd` with Yosys at the
-  `tt_025C_1v80` Liberty corner into `flow/synth/baseband_top_netlist.v` and
-  `flow/synth/liberty_record.txt`; `synth-check` regenerates both and fails on any
-  byte of difference. The full run has not completed yet (`flow/synth/README.md`,
-  "Status"), so no netlist is committed. Neither sets a clock or area target.
+- `synth` maps each module of `baseband_top` to `sky130_fd_sc_hd` cells at
+  the `tt_025C_1v80` Liberty corner. It writes the hierarchical netlist to
+  `flow/synth/baseband_top_netlist.v` and its provenance to
+  `flow/synth/liberty_record.txt`. Run `make synth-check` to regenerate both
+  and compare with the stored artifact digest and committed liberty record.
+  See [synthesis results](../flow/synth/README.md) for the measured run.
 
 Run outputs land under `flow/build/<block>/` (gitignored, never committed):
 `sim/` and `sim_neg/` (simulator build and `results.xml`), `negative.log`;

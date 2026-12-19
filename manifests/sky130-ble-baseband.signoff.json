@@ -5,7 +5,7 @@
   "tier": null,
   "t1_item_count": 11,
   "build_t1_item_count": 11,
-  "t1_met_count": 2,
+  "t1_met_count": 3,
   "source_doc": "docs/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:d9287ec9dc6107e560e00b1a8b7a670f757722713b5c651dee3d2cbde058490a",
   "build": {
@@ -25,10 +25,402 @@
       "partition": null,
       "text": "committed RTL sources plus the synthesized gate-level netlist derived from them, regenerated on design change. For a hand-captured full-custom digital partition (no RTL, no synthesis step \u2014 see \"Full-custom digital sub-case\" above), this item is satisfied instead by the Analog column's artifact: committed schematic sources (or generator) plus the netlist derived from them, regenerated on design change, with every logic gate captured as a schematic exactly like an analog partition's.",
       "notes": [],
-      "status": "unmet",
-      "reason": "no_evidence",
+      "status": "met",
+      "reason": null,
       "graded_by_build": true,
-      "citation": null
+      "citation": {
+        "file": "manifests/item1-attestation.json",
+        "command": null,
+        "kind": "generic",
+        "check_status": "pass",
+        "content_hash": "sha256:252df65f73dfefc725111c4afd5bb1ff1c52481f6d38eb3ce3e1207e35cec7d3",
+        "input_verified": true,
+        "exit_status": 0,
+        "artifact_binding": {
+          "t1_item": 1,
+          "path": null,
+          "content_hash": "sha256:252df65f73dfefc725111c4afd5bb1ff1c52481f6d38eb3ce3e1207e35cec7d3",
+          "input_verified": true,
+          "members": [
+            {
+              "path": {
+                "path": "Makefile",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:72e6c7c1b156ec1589c9e2bd1626f3d24e70a4fd6324799f30e1929791ca6f07",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "flow/synth/check_artifact.py",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:48a84c4699fe1d92e6a599ca6eb874e073dcc76cba732485000bd8864b7cd03a",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "flow/synth/liberty_record.txt",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:8914d7dbb943a466ee73dd5e57e761d46701dcf3334897927126de56f535a885",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "flow/synth/netlist-artifact.json",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:f69fb298c78cfbe56b567eaf38cd64e0fc8135123b3408e88a0cea7b05ced22c",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "flow/synth/synth.tcl",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:bbcc7f770866461449516764a46bd8738aeac89bf35999ce36bd174cf980e683",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "flow/versions.mk",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:463213d7c78ced5f54379c32f68351afd9fe1227b8488290ce9dcbf0f3f336ff",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "manifests/item1-inventory.json",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:45fcf05950e923a1c810b5a756f0e62eeb1afb40ffe84f7fa0f1f253068db0f4",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/baseband.f",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:7df16018ec89af16d986457c21ceac5a9da985186d24dbbe6293c5146b2d3d58",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/host/host_desc_fifo.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:18eb9dc9f62f6e26a7259df062bbf531c2ff7ae7d585a6ffbf75bc988cd14d73",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/host/host_fifo.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:c0ece463b18c1291d3bd3ebd62788f4c07c56b3a710757a3f09cbd8fb780950e",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/host/host_irq.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:c3a8342b418b7b20373399929df39e8fbc24e41e169421d847f8c0c21cbc7142",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/host/host_regs.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:fc03802e4e3c79d8d5a6764d6086bec4c7baf4431b98130347acea7e655a31a8",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/host/host_timestamp.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:27b700ea89b142d216ee694a61f35f8a6b545659b2a8e43fd8caa42f1e815a78",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/host/host_top.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:e4ee49237b45462c16dab45352c52f42e3313c5d5b7e93fe2afab50d4707466d",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/le1m_rx/le1m_rx.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:0e86f67dce25e058f0ae0a45319b1f37e64198759de8c9c1e0b2745ef02d62f2",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/le1m_rx/le1m_rx_be.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:039016fc792f052007f8f0027482396e772fc671e3a398153989efb3c2d4b049",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/le1m_rx/le1m_rx_cordic.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:d9bfddaf1c9393d2b0eea9e7f19cb8fe79a2167bc4261bda566fc1c763093cb8",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/le1m_rx/le1m_rx_disc.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:0be93220468e2afef002edff4f64d2c6fea5630ffa5a281885aba47e529c6883",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/le1m_rx/le1m_rx_pkt.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:c294cef8cb0961ec38498a27401c388f64c83633b73533702a27d9311d86cbe6",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/le1m_rx/le1m_rx_sync.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:7d048c6e6772f31b93901232c6a63c58a50c45a87aadfb4afb8cb833376f0d18",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/le1m_rx/rx_fir.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:81c682ed18cb4f738e4102cdc9d7fc73b40fcc208576b185e89b833f32a20df7",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/le1m_rx/rx_moving_sum.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:86a630045fe6684c7a80ffb8c9c11410d94e29abced9847888395dee3873f5fa",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/le1m_rx/rx_sample_hist.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:7ab38bd625a0486f696eff273c27969525404faf5a79b397c6800b377cfd3163",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/le1m_tx/le1m_crc24.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:23fe7e8c5fe07a32ae3fb6d3b6e74e69c422e47c2a41d9eb40b7ad041bd36bd0",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/le1m_tx/le1m_frame.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:b7fe374fe96f4f25b2e7ec297e92a381beecc2b1f157adc4d1571bd947ec8b31",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/le1m_tx/le1m_gauss.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:a27939ac78ff973b10a8c9453fc9c33b31b2a44b71ada9bf5fb9a44a48947e7a",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/le1m_tx/le1m_tx.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:7f137b1080796ff7c4a5195f43379fc516087228e1bcc42f508ffa0b97954880",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/le1m_tx/le1m_whiten.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:3da7c91ebb3ff7080984855384090967f1206d254baeacf799f6560a94846c0d",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/mac/mac_ack_ctrl.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:84765d8fab3d3befbaf91ba0842b94550367a2889398d62a27925c2d360a0467",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/mac/mac_ackwait.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:ca79c9e082ca6941f4c00bbb6495ec9f55d4bb51a37b1d0ef841ab15ef53c119",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/mac/mac_addr_filter_154.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:bdf86008477181874f886d3d390a129f1ad8618daad486cf4251c36f54a975ad",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/mac/mac_le_filter.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:6d0b5b492b82eb3649148fadab2a247b22600bf1e9cd0927ed9ac86f9d70428b",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/mac/mac_le_resp.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:564ce6634de5f2077efacc4f3d84cd36e7d08a9cb14dc7bdf4c2041fac727674",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/mac/mac_timer.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:f5672c5a6632d79b042a7e57f83112a6a9af68c87c0204a5a1032646b71551d4",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/mac/mac_trigger.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:32b76219721bafdea720bf68e98bdc1fa4d6fc31ac5e74969749305d5a44a555",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/oqpsk/oqpsk_rx.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:614c35367730dfccdfaab15fb79f9d73fa6ba9d2a24a2182976108f6b6c2d939",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/oqpsk/oqpsk_rx_be.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:10c3663b3be4da65f0626304974f0f60037b90fa2f375c6573ed7459dc5ed6bd",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/oqpsk/oqpsk_rx_corr.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:a14ce03a8cc8ec5e03d09dc3f2450094b091d00b9c456c3141058847c0a7f930",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/oqpsk/oqpsk_rx_pkt.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:250403e6a0a41b64b8581967bd011383646cf0e523c27a1e30b48ecab67c234a",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/oqpsk/oqpsk_rx_sync.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:447734a3f327b6b9bc98f7570f2e9ba3513886c491e36bc3ae0612274c712d78",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/oqpsk/oqpsk_tx.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:79e3cc9a4194e39c169cad349e1a27385087c90d128a01a082990c630cb7839d",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/top/baseband_top.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:31c7fa7adf4ef70562a7ffe9e8af8dee9980fa4e9645beef71051ad05cf0622e",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/top/bb_ctrl.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:60fdbf5bc4aac3ded510a1fee83cb19ee68d876639d1ce20646ad06f2ac1c8cf",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/top/bb_rx_adapt.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:4ae68b2a313dbefa167463badf594eef282db6c78e479efaa8835d5d50ad8c6e",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/top/bb_timing_regs.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:228db5f650385e09d7554ce21c36c85ce4da927227cfbfe409048039eaf57912",
+              "status": "verified"
+            },
+            {
+              "path": {
+                "path": "rtl/top/bb_tx_path.v",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:314d5b36c3813391d81797e1b39b1d289342b6c437e50332b3982343e9ed8425",
+              "status": "verified"
+            }
+          ],
+          "summary": "T1 item 1 (Design sources): 46/46 attestation checks passed (klt signoff --attest)",
+          "source": "manifests/item1-inventory.json",
+          "attestation": {
+            "producer": "klt signoff --attest",
+            "inventory_schema_version": 1,
+            "check_count": 46,
+            "passed_count": 46
+          }
+        }
+      }
     },
     {
       "tier": "T1",

@@ -34,6 +34,10 @@
     ]
   },
   "evidence": {
+    "1": {
+      "file": "manifests/item1-attestation.json",
+      "content_hash": "sha256:252df65f73dfefc725111c4afd5bb1ff1c52481f6d38eb3ce3e1207e35cec7d3"
+    },
     "9": {
       "file": "manifests/item9-attestation.json",
       "content_hash": "sha256:9b73e4585844a171a655286daf78197a5d5101810d1a57d7a3e871893931caad"
