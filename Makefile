@@ -187,6 +187,7 @@ synth: check-synth-tool check-pdk
 synth-check: check-synth-tool check-pdk
 	$(call run_synth,$(SYNTH_BUILD)/fresh,$(SYNTH_BUILD)/fresh/netlist.v,$(SYNTH_BUILD)/fresh/liberty_record.txt)
 	@python3 flow/synth/check_artifact.py flow/synth/netlist-artifact.json $(SYNTH_BUILD)/fresh/netlist.v
+	@if test -e "$(NETLIST)"; then cmp "$(NETLIST)" $(SYNTH_BUILD)/fresh/netlist.v; fi
 	@cmp $(LIBREC) $(SYNTH_BUILD)/fresh/liberty_record.txt
 	@echo "synth-check OK: reproduced the stored netlist and liberty record"
 
