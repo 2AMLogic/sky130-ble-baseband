@@ -9,6 +9,10 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-19
+- **PR #359**: feat(synth): deliver the hierarchical baseband netlist and item-1 evidence
+- **Issue #72** (closed): baseband_top flat synthesis does not complete in 45 min (blocks item 1 netlist)
+
 ### 2026-12-17
 - **PR #357**: Bump Repo Skills 0.26.1 -> 0.29.20
 
