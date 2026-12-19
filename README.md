@@ -76,8 +76,8 @@ shuttle seat → measured silicon.
 
 The integrated RTL passes the modem trace-replay benches and the MAC, host
 interface and top-level cocotb benches. The turnaround bench records
-digital latency in simulated clock cycles at 32 MHz. Physical timing
-closure and layout still depend on synthesis producing the top-level netlist.
+digital latency in simulated clock cycles at 32 MHz. Hierarchical synthesis produces the mapped
+top-level netlist for layout and physical timing analysis.
 See the [latency record](verification/top/latency_record.md) and
 [synthesis status](flow/synth/README.md).
 
@@ -105,7 +105,7 @@ Yosys on `PATH`; details and pinned versions in
 | Whole flow (block and top benches, negative controls, lint, synthesis, model tests) | `make` | [verification/README.md](verification/README.md) |
 | Top-level integration bench and its negative control | `make test-top test-top-negative` | [verification/README.md](verification/README.md) |
 | Measured L_rx / L_tx / L_dig and spread vs timing-and-area section 3 (simulated, RTL, 32 MHz, cycle counts) | `make test-top-latency test-top-latency-negative` | [verification/top/latency_record.md](verification/top/latency_record.md) |
-| Synthesis and netlist freshness check (netlist not yet committed) | `make synth`, `make synth-check` | [flow/synth/README.md](flow/synth/README.md) |
+| Synthesis and stored netlist freshness check | `make synth`, `make synth-check` | [flow/synth/README.md](flow/synth/README.md) |
 | Reference-model tests (channel, LE 1M RX, LE 1M TX) | `make sim-test` | [sim/README.md](sim/README.md) |
 | TX model tests with CRC negative control | `make model-test` | [sim/README.md](sim/README.md) |
 | BER and PER sweep harnesses, quick checks | `make sim-quick` | [sim/README.md](sim/README.md) |
