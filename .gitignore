@@ -7,6 +7,8 @@ __pycache__/
 # flow/ synthesis: per-record Yosys logs are committed evidence
 # (append-only record trail), so they escape the *.log rule.
 !flow/*/records/**/*.log
+# Gate netlist bytes live in the artifact store (flow/synth/netlist-artifact.json).
+/flow/synth/baseband_top_netlist.v
 # synthesis / P&R scratch
 flow/build/
 # cocotb/Icarus build + result artifacts (verification/)

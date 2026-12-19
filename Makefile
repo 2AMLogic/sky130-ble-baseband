@@ -3,8 +3,8 @@
 #                      model-test, parser-test, test-le1m-tx, test-le1m-tx-negative, test-oqpsk, test-oqpsk-negative,
 #                      test-top, test-top-negative, test-top-latency, test-top-latency-negative
 #                      (test/test-negative/lint include the rtl/host and rtl/mac benches)
-# `make synth` rewrites the committed netlist flow/synth/baseband_top_netlist.v;
-# `make synth-check` regenerates it in flow/build/ and fails if it differs.
+# `make synth` produces flow/synth/baseband_top_netlist.v.
+# `make synth-check` regenerates it and checks the artifact-store digest.
 # Cold start: see verification/README.md. ALLOW_TOOL_DRIFT=1 downgrades tool
 # version mismatches to warnings (CI only; local runs must match the pins).
 
@@ -31,7 +31,7 @@ CIEL_HOME?= $(HOME)/.ciel
 PDK_ROOT ?= $(CIEL_HOME)/ciel/$(PDK_FAMILY)/versions/$(PDK_REV)
 LIB_FILE := $(PDK_ROOT)/$(PDK_VARIANT)/libs.ref/$(STD_CELL_LIB)/lib/$(STD_CELL_LIB)__$(LIB_CORNER).lib
 
-.PHONY: all venv check-tools check-pdk check-rtl-list check-tool-pins fv-requests fv-requests-check fv-reports fv-check test test-negative lint synth clean model-test parser-test host-test host-test-negative host-lint test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative synth-check mac-test mac-test-negative mac-lint
+.PHONY: all venv check-synth-tool check-tools check-pdk check-rtl-list check-tool-pins fv-requests fv-requests-check fv-reports fv-check test test-negative lint synth clean model-test parser-test host-test host-test-negative host-lint test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative synth-check mac-test mac-test-negative mac-lint
 
 all: check-tools test test-negative test-le1m-rx test-le1m-rx-negative lint synth model-test parser-test test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative
 
@@ -77,10 +77,12 @@ spec=$$($(PYTHON) $(FV)/suite.py --negative-criteria $(5)) || exit 1; \
 $(call negative_control,$(1),$(2),$(3),$(4),"$${spec#* }","$${spec%% *}",$(6),$(7),$(8),$(9))
 endef
 
-check-tools:
+check-synth-tool:
+	$(call need_tool,yosys,$(YOSYS_VERSION),yosys -V)
+
+check-tools: check-synth-tool
 	$(call need_tool,iverilog,$(ICARUS_VERSION),iverilog -V)
 	$(call need_tool,verilator,$(VERILATOR_VERSION),verilator --version)
-	$(call need_tool,yosys,$(YOSYS_VERSION),yosys -V)
 	@test -x $(PYTHON) || { echo "ERROR: $(PYTHON) missing; run 'make venv'"; exit 1; }
 	@$(PYTHON) -c 'import cocotb; assert cocotb.__version__=="$(shell sed -n 's/^cocotb==//p' requirements.txt)", cocotb.__version__' \
 	  || { echo "ERROR: cocotb version mismatch (pin: requirements.txt)"; exit 1; }
@@ -167,28 +169,26 @@ lint: check-tools check-rtl-list check-tool-pins fv-requests-check fv-check host
 	verilator --lint-only -Wall --top-module oqpsk_rx -f $(FLISTS)/oqpsk_rx.f
 	$(MAKE) mac-lint
 
-# Synthesis of baseband_top at the pinned liberty corner (flow/versions.mk), flattened
-# and mapped to sky130_fd_sc_hd. Cell counts and area are not timing claims (those
-# belong to the STA item and name their own corner). The committed netlist and its
-# liberty record are the item-1 derived artifacts; `synth-check` is their freshness check.
+# Keep ABC's readline command echo on one line even under a long TMPDIR.
+# With TERM=dumb the pinned Yosys otherwise waits forever for that echo.
 define run_synth
 mkdir -p $(1)
 SYNTH_TOP=baseband_top SYNTH_LIST=$(RTL_LIST) SYNTH_LIB=$(LIB_FILE) SYNTH_OUT=$(1) SYNTH_NETLIST=$(2) \
-  yosys -q -l $(1)/yosys.log -c flow/synth/synth.tcl
+  COLUMNS=1000 yosys -q -l $(1)/yosys.log -c flow/synth/synth.tcl
 @{ echo "pdk_rev: $(PDK_REV)"; echo "liberty: $(STD_CELL_LIB)__$(LIB_CORNER).lib"; echo "corner: $(LIB_CORNER)"; \
-   echo "yosys: $$(yosys -V)"; } > $(3)
+   echo "liberty_sha256: $$(sha256sum "$(LIB_FILE)" | cut -d' ' -f1)"; echo "yosys: $$(yosys -V)"; } > $(3)
 @grep -q sky130_fd_sc_hd $(2) || { echo "ERROR: netlist has no sky130_fd_sc_hd cells"; exit 1; }
 endef
 
-synth: check-tools check-pdk
+synth: check-synth-tool check-pdk
 	$(call run_synth,$(SYNTH_BUILD),$(NETLIST),$(LIBREC))
 	@echo "synth OK: $(NETLIST), $(LIBREC); reports in $(SYNTH_BUILD)/"
 
-synth-check: check-tools check-pdk
+synth-check: check-synth-tool check-pdk
 	$(call run_synth,$(SYNTH_BUILD)/fresh,$(SYNTH_BUILD)/fresh/netlist.v,$(SYNTH_BUILD)/fresh/liberty_record.txt)
-	@cmp $(NETLIST) $(SYNTH_BUILD)/fresh/netlist.v || { echo "ERROR: committed netlist is stale; run 'make synth' and commit"; exit 1; }
-	@cmp $(LIBREC) $(SYNTH_BUILD)/fresh/liberty_record.txt || { echo "ERROR: committed liberty record is stale; run 'make synth' and commit"; exit 1; }
-	@echo "synth-check OK: committed netlist reproduced byte-for-byte"
+	@python3 flow/synth/check_artifact.py flow/synth/netlist-artifact.json $(SYNTH_BUILD)/fresh/netlist.v
+	@cmp $(LIBREC) $(SYNTH_BUILD)/fresh/liberty_record.txt
+	@echo "synth-check OK: reproduced the stored netlist and liberty record"
 
 # Integration bench (verification/top): baseband_top with every sub-block, APB in,
 # samples / tx words at the front-end pins.
