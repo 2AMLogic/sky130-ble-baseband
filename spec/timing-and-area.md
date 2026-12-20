@@ -24,12 +24,12 @@ digital-only block, not a citation.
 
 | Corner (file suffix) | Process | V | T (°C) | Used | Role |
 |---|---|---|---|---|---|
-| `ss_n40C_1v60` | slow | 1.60 | −40 | yes | **Setup, binding (a priori)** |
+| `ss_n40C_1v60` | slow | 1.60 | −40 | yes | **Setup, binding (measured)** |
 | `ss_100C_1v60` | slow | 1.60 | 100 | yes | Setup |
 | `tt_025C_1v80` | typical | 1.80 | 25 | yes | Typical reference; nominal-power basis |
 | `tt_100C_1v80` | typical | 1.80 | 100 | yes | Typical, hot |
-| `ff_n40C_1v95` | fast | 1.95 | −40 | yes | Hold |
-| `ff_100C_1v95` | fast | 1.95 | 100 | yes | **Hold, binding (a priori)** |
+| `ff_n40C_1v95` | fast | 1.95 | −40 | yes | **Hold, binding (measured)** |
+| `ff_100C_1v95` | fast | 1.95 | 100 | yes | Hold |
 | `ss_n40C_1v76`, `ff_n40C_1v76` | slow, fast | 1.76 | −40 | no | Inside the supply range but dominated by the 1.60 V / 1.95 V corners above for the same process |
 | `ss_n40C_1v44`, `ss_n40C_1v40`, `ss_n40C_1v35`, `ss_n40C_1v28`, `ss_100C_1v40` | slow | 1.28–1.44 | −40 / 100 | no | Supply below the stated operating range |
 | `ff_n40C_1v56`, `ff_n40C_1v65`, `ff_100C_1v65` | fast | 1.56–1.65 | −40 / 100 | no | Supply below the stated operating range; the fast process is not the limit there |
@@ -38,23 +38,30 @@ digital-only block, not a citation.
 column. Narrowing the operating range, or adding a corner, is a substantive
 amendment (it changes what a timing claim covers).
 
-**Binding corner (a priori, to be replaced by STA).** Declared before RTL
-exists from a single-arc probe of the host library: `nand2_1` `cell_rise`, the
-middle entry of the delay table (index 3,3), in each Liberty file. Results in
-ns: `ss_n40C_1v60` 0.318, `ss_100C_1v60` 0.260, `tt_025C_1v80` 0.128,
-`tt_100C_1v80` 0.119, `ff_n40C_1v95` 0.112, `ff_100C_1v95` 0.099. At 1.60 V the
-cold corner is slower than the hot one (temperature inversion), hence
-`ss_n40C_1v60` for setup, and `ff_100C_1v95` is the fastest, hence hold. One
-arc of one cell is a prior, not a result: once an STA run exists the binding
-corner is the corner with the least slack, and that name replaces this one by
-editorial amendment. Hold violations are fixed by the flow, never by relaxing a
-requirement.
+**Binding corner (measured 2026-12-20; the a-priori declaration follows).**
+Two six-corner STA runs on the routed top, recorded in
+[flow/sta/README.md](../flow/sta/README.md), put the least setup slack at
+`ss_n40C_1v60` and the least hold-side slack at `ff_n40C_1v95`; those are the
+binding names above, replacing the a-priori ones by editorial amendment
+(decision [0008](decisions/0008-ratification-and-amendment.md)). The
+a-priori declaration, made before RTL existed from a single-arc probe of the
+host library: `nand2_1` `cell_rise`, the middle entry of the delay table
+(index 3,3), in each Liberty file. Results in ns: `ss_n40C_1v60` 0.318,
+`ss_100C_1v60` 0.260, `tt_025C_1v80` 0.128, `tt_100C_1v80` 0.119,
+`ff_n40C_1v95` 0.112, `ff_100C_1v95` 0.099. At 1.60 V the cold corner is
+slower than the hot one (temperature inversion), hence `ss_n40C_1v60` for
+setup, and `ff_100C_1v95` is the fastest, hence hold; the STA confirms the
+setup corner and not the hold one, where the least slack is a removal check
+at the cold fast corner. One arc of one cell is a prior, not a result: the
+binding corner is the corner with the least slack in the STA record, and a
+later record replaces the name the same way. Hold violations are fixed by
+the flow, never by relaxing a requirement.
 
 ## 2. Clock targets
 
 | Item | Target | Fallback | Corner binding the claim | Verification |
 |---|---|---|---|---|
-| Core clock `clk` | 32 MHz (31.25 ns) | 16 MHz (62.5 ns) | **Setup: every Used corner; binding `ss_n40C_1v60`.** Hold: every Used corner; binding `ff_100C_1v95`. | OpenROAD STA on the placed-and-routed netlist, per Used corner, no negative setup or hold slack; report names the corner per path group |
+| Core clock `clk` | 32 MHz (31.25 ns) | 16 MHz (62.5 ns) | **Setup: every Used corner; binding `ss_n40C_1v60`.** Hold: every Used corner; binding `ff_n40C_1v95`. | OpenROAD STA on the placed-and-routed netlist, per Used corner, no negative setup or hold slack; report names the corner per path group |
 | Clock uncertainty | 0.25 ns setup | same | each Used corner | STA constraints file, recorded with the result |
 | Gate-level timing claim | none until a post-route STA report exists | same | n/a | An RTL-only or pre-route number is labelled so and names its corner |
 

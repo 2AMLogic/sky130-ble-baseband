@@ -530,7 +530,8 @@ that repeats the comparison on a later checkout.
 ## What this is not
 
 A DRC or LVS claim (#40, #41), timing closure (#42: the constraint set above
-is a clock and nothing else, and the corner sweep is pre-SPEF), post-layout
+is a clock and nothing else, and the corner sweep is pre-SPEF; the standalone
+STA record is [flow/sta/README.md](../flow/sta/README.md)), post-layout
 verification (#44), characterization (#45) or power signoff (#47). When a
 route completes, its DRC and antenna counts are OpenROAD's own checkers on
 the routed DEF, not a foundry-deck DRC. Metal fill is not inserted.

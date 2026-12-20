@@ -93,8 +93,9 @@
   "build_t1_item_count": 11,
   "t1_met_count": 4,
   "unmet_reason_counts": {
+    "check_failed": 1,
     "no_evidence": 5,
-    "partial_coverage": 2
+    "partial_coverage": 1
   },
   "source_doc": "docs/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:6df22f04827861ce3f33e4a8753e1bcee7c78c79fdd806e2d04802efab2f05ca",
@@ -123,13 +124,13 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:a7c83c1c1a09946d8fced80ecf5a9af0e222a5857bc1fb23f1720c6030a1be41",
+        "content_hash": "sha256:327d049138dd649a1c0a471584db03e47b5e2e0425db3d038cf0197888751de6",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
           "t1_item": 1,
           "path": null,
-          "content_hash": "sha256:a7c83c1c1a09946d8fced80ecf5a9af0e222a5857bc1fb23f1720c6030a1be41",
+          "content_hash": "sha256:327d049138dd649a1c0a471584db03e47b5e2e0425db3d038cf0197888751de6",
           "input_verified": true,
           "members": [
             {
@@ -137,7 +138,7 @@
                 "path": "Makefile",
                 "scope": "repo"
               },
-              "content_hash": "sha256:c8f515d565e48ce0142fdcce113bef4863a9e93aec779f6d4b3c30f92712c123",
+              "content_hash": "sha256:1ed6c29e3e057b2d2eb1f2e05bafd492918aa3194b79263a23458478a4c6e42d",
               "status": "verified"
             },
             {
@@ -589,7 +590,7 @@
         "Both require the spec table itself to be ratified \u2014 verdicts against a draft spec are provisional by construction."
       ],
       "status": "unmet",
-      "reason": "partial_coverage",
+      "reason": "check_failed",
       "graded_by_build": true,
       "citation": null,
       "citations_graded": [
@@ -746,11 +747,31 @@
           "reason": null,
           "content_hash": "sha256:eb382f8e949bb1afa3dc8ef53796f17114acb42a605f496ecb12769501f2b19c",
           "input_verified": null
+        },
+        {
+          "citation": "manifests/reports/sta/estimate.json",
+          "status": "unmet",
+          "reason": "check_failed",
+          "content_hash": "sha256:11953b6029b9454f81386f546f5be4b225e026460eaee8613b36325431af905e",
+          "input_verified": null
         }
       ],
       "detail": {
-        "missing_kinds": [
-          "sta"
+        "cited_evidence": {
+          "file": "manifests/reports/sta/estimate.json",
+          "command": null,
+          "kind": "sta",
+          "check_status": "ok",
+          "content_hash": "sha256:11953b6029b9454f81386f546f5be4b225e026460eaee8613b36325431af905e",
+          "input_verified": null,
+          "exit_status": 0,
+          "detail": {
+            "geometry_source": "netlist_estimate"
+          }
+        },
+        "content_hash_pin": "verified",
+        "failed_citations": [
+          "manifests/reports/sta/estimate.json"
         ]
       }
     },

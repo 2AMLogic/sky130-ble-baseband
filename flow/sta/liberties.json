@@ -1,0 +1,16 @@
+{
+  "schema": "sky130-ble-baseband.sta.liberties/1",
+  "pdk": {
+    "variant": "sky130A",
+    "revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "cell_library": "sky130_fd_sc_hd"
+  },
+  "liberties": {
+    "ss_n40C_1v60": "sha256:23cba893b985a950a7951e3f29ae66ae6a639aaef75c1478e2306fb68d4a7ee5",
+    "ss_100C_1v60": "sha256:9b24f0db3967ac67b4cae1f74bb480fd47922d18d0ed577e3c121739b412c361",
+    "tt_025C_1v80": "sha256:8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135",
+    "tt_100C_1v80": "sha256:7c6b9fc62d7e83b8317cdca883d79107d8f2ff1061b04519fda7d3088560015b",
+    "ff_n40C_1v95": "sha256:fb61d91c55a7f85b1989e8149d040b13ba5e7f5478f5bf0c3c16c5da30720139",
+    "ff_100C_1v95": "sha256:15c9ccefec536ff35d694314af5812e7c03b4e5a356ec8ea28f2e40bbeec04e7"
+  }
+}

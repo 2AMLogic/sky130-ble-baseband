@@ -104,6 +104,21 @@ jobs:
               manifests/item2-attestation.json manifests/sky130-ble-baseband.json \
               manifests/reports/pnr.json
 
+      - name: Re-check the item-5 STA evidence
+        # The grader reads the STA report, not the routed DEF or the
+        # as-built netlist it timed: both live in the artifact store under
+        # flow/pnr/records/2026-12-20/attempt9-route-outputs-artifact.json.
+        # flow/sta/run.sh check re-reads the cited report against its
+        # request (the six Used corners and the section-2 constraints, so an
+        # edited request cannot relax them), the receipt digest it claims,
+        # the Liberty record, the manifest citation and the run record's
+        # digest of the report's own bytes, so an edited report, request or
+        # record fails here instead of riding the verdict. The driver's
+        # `check` is shell around a stdlib-only Python checker: no klt, no
+        # PDK, no OpenROAD.
+        run: |
+          flow/sta/run.sh check
+
       - name: Re-run klt signoff and compare against the committed record
         run: |
           set -uo pipefail
