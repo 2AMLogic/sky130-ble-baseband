@@ -11,7 +11,13 @@ failure.
 route-input digest, the two tool pins, the power grid and the bound
 global-route hook are each wrong in turn, the hook is bound only when the
 route stage's own log names the executed snapshot, and the compare step must ignore
-`engine_logs` but nothing else.
+`engine_logs` but nothing else. The committed stream is the OASIS that
+`to_oasis.py` converts from the run's GDS: its record must bind the run's GDS
+digest and the pinned KLayout, and the bytes on disk. The conversion itself
+stands in for the converter through `KLAYOUT_PYTHON`, and runs for real in the
+pinned KLayout where `uvx` can provide it. `to_oasis.py` is driven on a small
+GDS holding each kind of shape, an exact repeat and a rotated, sized text:
+what OASIS keeps must be named, and a shape it lost must fail the comparison.
 
 The OpenROAD shim is driven on fake engines: one shaped like the container
 wrappers dispatch workers install (standard input only, no extra descriptor,
@@ -212,6 +218,26 @@ REPORT = {
     "global_route_hook": report_check._hook_binding(),
     "engine_logs": [{"invocation_id": "one"}],
 }
+STREAM_BYTES = b"stream bytes"
+
+
+def _conversion(data, source=STREAM_BYTES):
+    """The record to_oasis.py prints for the OASIS bytes DATA, converted from the GDS bytes SOURCE."""
+    return {
+        "path": "out/baseband_top.oas", "format": "oasis", "tool": "klayout",
+        "version": report_check.KLAYOUT_PIN,
+        "options": {"strict_mode": True, "compression_level": 2, "standard_properties": True},
+        "source_sha256": hashlib.sha256(source).hexdigest(), "source_bytes": len(source),
+        "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data),
+        "dbu_um": 0.001, "top_cells": ["baseband_top"], "cells": 134, "instances": 1602060,
+        "shapes": {"box": 15702, "path": 1089843, "polygon": 1370, "text": 1689},
+        "texts_without_size_or_orientation": 1552, "exact_repeats_collapsed": 26,
+    }
+
+
+REPORT["gds_sha256"] = hashlib.sha256(STREAM_BYTES).hexdigest()
+REPORT["stream"] = _conversion(STREAM_BYTES)
+KLT_PIN = REPORT["provenance"]["klt_version"]
 
 
 def test_report_binds_the_route_input_and_the_pins():
@@ -262,6 +288,38 @@ def test_report_requires_measured_signal_net_counts(field, value):
         counts[field] = value
     with pytest.raises(SystemExit, match=field):
         report_check.check(report, DIGEST, REQUEST)
+
+
+@pytest.mark.parametrize("mutate, reason", [
+    (lambda r: r.pop("stream"), "no OASIS conversion record"),
+    (lambda r: r["stream"].__setitem__("version", "0.30.12"), "not OASIS from the pinned KLayout"),
+    (lambda r: r["stream"].__setitem__("format", "gds"), "not OASIS from the pinned KLayout"),
+    (lambda r: r["stream"].__setitem__("source_sha256", "9" * 64), "is not the run's gds_sha256"),
+])
+def test_stream_record_failures_are_named(tmp_path, mutate, reason):
+    report = copy.deepcopy(REPORT)
+    mutate(report)
+    (tmp_path / "layout.oas").write_bytes(STREAM_BYTES)
+    with pytest.raises(SystemExit) as exc:
+        report_check.check_stream(report, tmp_path / "layout.oas")
+    assert reason in str(exc.value)
+
+
+def test_stream_bytes_are_bound_to_the_record(tmp_path):
+    stream = tmp_path / "layout.oas"
+    stream.write_bytes(STREAM_BYTES)
+    report_check.check_stream(copy.deepcopy(REPORT), stream)
+    report = copy.deepcopy(REPORT)
+    report["stream"]["path"] = "layout/baseband_top.oas"  # the committed path is not the scratch one
+    report_check.check_stream(report, stream)
+    for data in (b"stream bytes edited", STREAM_BYTES + b"\0"):
+        stream.write_bytes(data)
+        with pytest.raises(SystemExit, match="does not match report stream sha256"):
+            report_check.check_stream(report, stream)
+    stream.write_bytes(STREAM_BYTES)
+    report["stream"]["bytes"] += 1
+    with pytest.raises(SystemExit, match="bytes, not the recorded"):
+        report_check.check_stream(report, stream)
 
 
 def test_hook_is_bound_only_from_the_route_log(tmp_path):
@@ -513,31 +571,59 @@ END COMPONENTS
 
 def test_compare_ignores_only_engine_logs(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    stream = tmp_path / "layout.gds"
-    fresh_gds = tmp_path / "run.gds"
-    stream.write_bytes(b"stream bytes")
-    fresh_gds.write_bytes(b"stream bytes")
-    (tmp_path / "run.def").write_bytes(b"")
-    (tmp_path / "run.v").write_bytes(b"")
+    stream = tmp_path / "layout.oas"
+    stream.write_bytes(STREAM_BYTES)
     fresh = copy.deepcopy(REPORT)
     committed = copy.deepcopy(REPORT)
     committed["engine_logs"] = [{"invocation_id": "two"}]
     assert "reproduces the committed report" in report_check.compare(fresh, committed, stream)
-    assert "41.7208" in report_check.summary(fresh)
+    summary = report_check.summary(fresh)
+    assert "41.7208" in summary and REPORT["stream"]["sha256"] in summary
+    assert "gds sha256 " + REPORT["gds_sha256"] in summary
+    # The same route, converted to a stream that is not the committed bytes.
     committed["wirelength_um"] = 1.0
     with pytest.raises(SystemExit) as exc:
         report_check.compare(fresh, committed, stream)
     assert "['wirelength_um']" in str(exc.value)
     committed["wirelength_um"] = fresh["wirelength_um"]
+    committed["stream"]["sha256"] = "0" * 64
+    with pytest.raises(SystemExit) as exc:
+        report_check.compare(fresh, committed, stream)
+    assert "['stream']" in str(exc.value)
+    committed["stream"] = copy.deepcopy(fresh["stream"])
     stream.write_bytes(b"edited")
     with pytest.raises(SystemExit) as exc:
         report_check.compare(fresh, committed, stream)
     assert "is not the committed stream's" in str(exc.value)
 
 
-def _cli(script, *args, cwd):
+def _cli(script, *args, cwd, env=None):
     return subprocess.run([sys.executable, str(FLOW_PNR / script), *map(str, args)],
-                          cwd=cwd, capture_output=True, text=True)
+                          cwd=cwd, capture_output=True, text=True,
+                          env={**os.environ, **env} if env else None)
+
+
+FAKE_CONVERTER = """import hashlib, json, sys
+from pathlib import Path
+gds, oasis = Path(sys.argv[2]), Path(sys.argv[3])
+if gds.read_bytes() == b"unconvertible":
+    sys.exit("ERROR: OASIS conversion: unsupported shape")
+data = b"oasis " + gds.read_bytes()
+oasis.write_bytes(data)
+print(json.dumps({
+    "format": "oasis", "tool": "klayout", "version": VERSION, "options": {},
+    "source_sha256": hashlib.sha256(gds.read_bytes()).hexdigest(), "source_bytes": gds.stat().st_size,
+    "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data),
+    "dbu_um": 0.001, "top_cells": ["baseband_top"], "cells": 1, "instances": 0, "shapes": {},
+    "texts_without_size_or_orientation": 0, "exact_repeats_collapsed": 0}))
+"""
+
+
+def _converter_env(tmp_path):
+    """KLAYOUT_PYTHON as a stand-in for the pinned KLayout running to_oasis.py."""
+    fake = tmp_path / "fake_to_oasis.py"
+    fake.write_text(FAKE_CONVERTER.replace("VERSION", repr(report_check.KLAYOUT_PIN)))
+    return {"KLAYOUT_PYTHON": f"{sys.executable} {fake}"}
 
 
 def test_installed_pdk_identity_with_identical_liberty(tmp_path):
@@ -551,7 +637,7 @@ def test_installed_pdk_identity_with_identical_liberty(tmp_path):
     (flow / "build/pnr/out/baseband_top.gds").write_bytes(b"new stream")
     (flow / "build/pnr/pnr.json").write_text("{}")
     previous = {}
-    for name in ("layout/baseband_top.gds", "manifests/reports/pnr.json", "manifests/item2-attestation.json",
+    for name in ("layout/baseband_top.oas", "manifests/reports/pnr.json", "manifests/item2-attestation.json",
                  "manifests/sky130-ble-baseband.json", "manifests/sky130-ble-baseband.signoff.json"):
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -602,12 +688,13 @@ def test_report_cli_records_and_compares_stream(tmp_path):
     request = tmp_path / "flow/pnr/request.json"
     request.parent.mkdir(parents=True)
     request.write_bytes(REQUEST.read_bytes())
-    (tmp_path / "run.gds").write_bytes(b"stream bytes")
-    (tmp_path / "layout.gds").write_bytes(b"stream bytes")
+    (tmp_path / "run.gds").write_bytes(b"route stream")
+    (tmp_path / "baseband_top.oas").write_bytes(b"oasis route stream")
+    (tmp_path / "layout.oas").write_bytes(b"oasis route stream")
     fresh = tmp_path / "fresh.json"
     raw = copy.deepcopy(REPORT)
-    del raw["request_sha256"]
-    del raw["global_route_hook"]
+    for bound in ("request_sha256", "global_route_hook", "gds_sha256", "stream"):
+        del raw[bound]
     route_log = tmp_path / "route.stdout.log"
     route_log.write_text(f"KLT_FLOW_GLOBAL_ROUTE_HOOK sha256={REPORT['global_route_hook']['sha256']}\n")
     raw["engine_logs"] = [{"invocation_id": "one", "script_name": "pnr_baseband_top_route.tcl",
@@ -615,39 +702,63 @@ def test_report_cli_records_and_compares_stream(tmp_path):
     fresh.write_text(json.dumps(raw))
     snapshot = tmp_path / "run-request.json"
     snapshot.write_bytes(request.read_bytes())
+    converter = _converter_env(tmp_path)
     result = _cli("report_check.py", fresh, DIGEST, "--request", snapshot,
-                  "--record-stream", "run.gds", cwd=tmp_path)
+                  "--record-stream", "run.gds", cwd=tmp_path, env=converter)
     assert result.returncode == 0, result.stderr
     recorded = json.loads(fresh.read_text())
     assert recorded["request_sha256"] == REPORT["request_sha256"]
     assert recorded["global_route_hook"] == REPORT["global_route_hook"]
+    assert recorded["gds_sha256"] == hashlib.sha256(b"route stream").hexdigest()
+    # The committed stream is bound as a conversion of the bound GDS bytes.
+    assert recorded["stream"]["path"] == "baseband_top.oas"
+    assert recorded["stream"]["source_sha256"] == recorded["gds_sha256"]
+    assert recorded["stream"]["sha256"] == hashlib.sha256(b"oasis route stream").hexdigest()
+    assert recorded["stream"]["version"] == report_check.KLAYOUT_PIN
+    assert "sha256 " + recorded["stream"]["sha256"] in result.stdout
     route_log.write_text("no banner\n")
     fresh.write_text(json.dumps(raw))
     result = _cli("report_check.py", fresh, DIGEST, "--request", snapshot,
-                  "--record-stream", "run.gds", cwd=tmp_path)
+                  "--record-stream", "run.gds", cwd=tmp_path, env=converter)
     assert result.returncode != 0 and "does not show the global-route hook banner" in result.stderr
     assert json.loads(fresh.read_text()) == raw
     route_log.write_text(f"KLT_FLOW_GLOBAL_ROUTE_HOOK sha256={REPORT['global_route_hook']['sha256']}\n")
     fresh.write_text(json.dumps(raw))
+    (tmp_path / "run.gds").write_bytes(b"unconvertible")
     result = _cli("report_check.py", fresh, DIGEST, "--request", snapshot,
-                  "--record-stream", "run.gds", cwd=tmp_path)
+                  "--record-stream", "run.gds", cwd=tmp_path, env=converter)
+    # The GDS stays bound for a later conversion; nothing is bound to a stream.
+    assert result.returncode != 0 and "unsupported shape" in result.stderr
+    recorded = json.loads(fresh.read_text())
+    assert recorded["gds_sha256"] == hashlib.sha256(b"unconvertible").hexdigest()
+    assert "stream" not in recorded
+    (tmp_path / "run.gds").write_bytes(b"route stream")
+    fresh.write_text(json.dumps(raw))
+    result = _cli("report_check.py", fresh, DIGEST, "--request", snapshot,
+                  "--record-stream", "run.gds", cwd=tmp_path, env=converter)
     assert result.returncode == 0, result.stderr
     committed = tmp_path / "committed.json"
     committed.write_bytes(fresh.read_bytes())
     result = _cli("report_check.py", fresh, DIGEST, "--compare", committed,
-                  "--stream", "layout.gds", cwd=tmp_path)
+                  "--stream", "layout.oas", cwd=tmp_path)
     assert result.returncode == 0, result.stderr
     assert "reproduces the committed report" in result.stdout
-    (tmp_path / "layout.gds").write_bytes(b"changed stream")
+    (tmp_path / "layout.oas").write_bytes(b"changed stream")
     result = _cli("report_check.py", fresh, DIGEST, "--compare", committed,
-                  "--stream", "layout.gds", cwd=tmp_path)
+                  "--stream", "layout.oas", cwd=tmp_path)
     assert result.returncode != 0
-    assert "does not match report gds_sha256" in result.stderr
-    (tmp_path / "layout.gds").write_bytes(b"stream bytes")
+    assert "does not match report stream sha256" in result.stderr
+    (tmp_path / "layout.oas").write_bytes(b"oasis route stream")
+    # The fresh run's own stream is what --compare holds against the committed one.
+    (tmp_path / "baseband_top.oas").write_bytes(b"edited")
+    result = _cli("report_check.py", fresh, DIGEST, "--compare", committed,
+                  "--stream", "layout.oas", cwd=tmp_path)
+    assert result.returncode != 0 and "baseband_top.oas" in result.stderr
+    (tmp_path / "baseband_top.oas").write_bytes(b"oasis route stream")
     changed = json.loads(request.read_text())
     changed["seed"] += 1
     request.write_text(json.dumps(changed))
-    result = _cli("report_check.py", committed, DIGEST, "--stream", "layout.gds", cwd=tmp_path)
+    result = _cli("report_check.py", committed, DIGEST, "--stream", "layout.oas", cwd=tmp_path)
     assert result.returncode != 0 and "request_sha256" in result.stderr
 
 
@@ -662,22 +773,33 @@ def _envelope(stream, data, top="baseband_top"):
 
 def test_evidence_checker_cli(tmp_path):
     data = b"stream bytes"
-    (tmp_path / "layout.gds").write_bytes(data)
-    envelope = _envelope("layout.gds", data)
+    (tmp_path / "layout.oas").write_bytes(data)
+    envelope = _envelope("layout.oas", data)
     (tmp_path / "envelope.json").write_text(json.dumps(envelope))
     (tmp_path / "manifest.json").write_text(json.dumps({"evidence": {"2": {
         "file": "envelope.json", "content_hash": envelope["provenance"]["input"]["content_hash"],
     }}}))
-    result = _cli("evidence_check.py", "layout.gds", "envelope.json", "manifest.json", cwd=tmp_path)
+    report = tmp_path / "pnr.json"
+    report.write_text(json.dumps({"stream": {"sha256": hashlib.sha256(data).hexdigest()}}))
+    result = _cli("evidence_check.py", "layout.oas", "envelope.json", "manifest.json", report, cwd=tmp_path)
     assert result.returncode == 0, result.stderr
-    (tmp_path / "layout.gds").write_bytes(b"changed stream")
-    result = _cli("evidence_check.py", "layout.gds", "envelope.json", "manifest.json", cwd=tmp_path)
+    (tmp_path / "layout.oas").write_bytes(b"changed stream")
+    result = _cli("evidence_check.py", "layout.oas", "envelope.json", "manifest.json", report, cwd=tmp_path)
     assert result.returncode != 0 and "hashes to" in result.stderr
+    # A stream that matches the envelope but not the report's conversion record.
+    (tmp_path / "layout.oas").write_bytes(data)
+    report.write_text(json.dumps({"stream": {"sha256": "0" * 64}}))
+    result = _cli("evidence_check.py", "layout.oas", "envelope.json", "manifest.json", report, cwd=tmp_path)
+    assert result.returncode != 0 and "records stream sha256" in result.stderr
+    # Without the report the stream is held against the envelope and manifest alone.
+    result = _cli("evidence_check.py", "layout.oas", "envelope.json", "manifest.json", cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.mark.parametrize("failure", ["empty_report", "input_digest", "stream_path", "changed_stream",
                                      "unrouted", "missing_count", "changed_seed", "changed_floorplan",
-                                     "wrong_pdk_revision", "pdk_mismatch", "wrong_top", "grade_unmet", "success"])
+                                     "wrong_pdk_revision", "pdk_mismatch", "wrong_top", "grade_unmet",
+                                     "changed_oasis", "missing_oasis", "unbound_oasis", "success"])
 def test_attest_validates_before_publication(tmp_path, monkeypatch, failure):
     monkeypatch.chdir(tmp_path)
     subprocess.run(["git", "init", "-q"], check=True)
@@ -686,12 +808,22 @@ def test_attest_validates_before_publication(tmp_path, monkeypatch, failure):
     scratch_stream = scratch / "out/baseband_top.gds"
     data = b"route stream"
     scratch_stream.write_bytes(data)
+    oasis = b"oasis " + data
+    scratch_oasis = scratch / "out/baseband_top.oas"
+    scratch_oasis.write_bytes(oasis)
     report = copy.deepcopy(REPORT)
     request = Path("flow/pnr/request.json")
     request.parent.mkdir(parents=True)
     request.write_bytes(REQUEST.read_bytes())
     report["gds_path"]["path"] = str(scratch_stream)
     report["gds_sha256"] = hashlib.sha256(data).hexdigest()
+    report["stream"] = {**_conversion(oasis, data), "path": "scratch/out/baseband_top.oas"}
+    if failure == "changed_oasis":
+        scratch_oasis.write_bytes(b"edited after the conversion")
+    elif failure == "missing_oasis":
+        scratch_oasis.unlink()
+    elif failure == "unbound_oasis":
+        report["stream"]["source_sha256"] = hashlib.sha256(b"another route").hexdigest()
     if failure == "input_digest":
         report["provenance"]["input"]["content_hash"] = "sha256:" + "1" * 64
     elif failure == "stream_path":
@@ -715,7 +847,7 @@ def test_attest_validates_before_publication(tmp_path, monkeypatch, failure):
         request.write_text(json.dumps(changed))
     (scratch / "pnr.json").write_text("" if failure == "empty_report" else json.dumps(report))
     report_path, stream, envelope, manifest, verdict = map(Path, (
-        "report.json", "layout.gds", "envelope.json", "manifest.json", "verdict.json"))
+        "report.json", "layout.oas", "envelope.json", "manifest.json", "verdict.json"))
     manifest.write_text('{"evidence": {}}')
     for path in (report_path, stream, envelope, verdict):
         path.write_bytes(b"older evidence")
@@ -727,19 +859,124 @@ def test_attest_validates_before_publication(tmp_path, monkeypatch, failure):
     fake = tmp_path / "fake_klt.py"
     fake.write_text("import json, sys\nfrom pathlib import Path\n"
                     "if '--attest' in sys.argv:\n"
-                    f"    Path({str(envelope)!r}).write_text({json.dumps(_envelope(stream, data, 'unrelated' if failure == 'wrong_top' else 'baseband_top'))!r})\n"
+                    f"    Path({str(envelope)!r}).write_text({json.dumps(_envelope(stream, oasis, 'unrelated' if failure == 'wrong_top' else 'baseband_top'))!r})\n"
                     "else:\n"
                     f"    print({json.dumps({'items': [{'tier': 'T1', 'id': 2, 'status': 'unmet' if failure == 'grade_unmet' else 'met'}]})!r})\n"
                     "    sys.exit(3)\n")
     args = ([sys.executable, str(fake)], DIGEST, scratch, report_path, stream, envelope, manifest, verdict)
     if failure == "success":
         attest.attest(*args)
-        assert stream.read_bytes() == data
+        assert stream.read_bytes() == oasis
+        assert json.loads(report_path.read_text())["stream"]["sha256"] == hashlib.sha256(oasis).hexdigest()
         assert json.loads(verdict.read_text())["items"][0]["status"] == "met"
     else:
         with pytest.raises((SystemExit, ValueError, subprocess.CalledProcessError)):
             attest.attest(*args)
         assert {p: p.read_bytes() for p in files} == previous
+
+
+def test_attest_converts_a_run_that_predates_the_stream_step(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    subprocess.run(["git", "init", "-q"], check=True)
+    scratch = Path("scratch")
+    (scratch / "out").mkdir(parents=True)
+    data = b"route stream"
+    (scratch / "out/baseband_top.gds").write_bytes(data)
+    report = copy.deepcopy(REPORT)
+    del report["stream"]
+    report["gds_path"]["path"] = "scratch/out/baseband_top.gds"
+    report["gds_sha256"] = hashlib.sha256(data).hexdigest()
+    (scratch / "pnr.json").write_text(json.dumps(report))
+    request = Path("flow/pnr/request.json")
+    request.parent.mkdir(parents=True)
+    request.write_bytes(REQUEST.read_bytes())
+    calls = []
+
+    def convert(target, gds):
+        calls.append(gds)
+        assert json.loads((scratch / "pnr.json").read_text())["gds_sha256"] == report["gds_sha256"]
+        Path(gds).with_name("baseband_top.oas").write_bytes(b"oasis " + data)
+        target["stream"] = {**_conversion(b"oasis " + data, data), "path": "scratch/out/baseband_top.oas"}
+    monkeypatch.setattr(report_check, "convert_stream", convert)
+    report_path, stream, envelope, manifest, verdict = map(Path, (
+        "report.json", "layout.oas", "envelope.json", "manifest.json", "verdict.json"))
+    manifest.write_text('{"evidence": {}}')
+    fake = tmp_path / "fake_klt.py"
+    fake.write_text("import json, sys\nfrom pathlib import Path\n"
+                    "if '--attest' in sys.argv:\n"
+                    f"    Path({str(envelope)!r}).write_text({json.dumps(_envelope(stream, b'oasis ' + data))!r})\n"
+                    "else:\n"
+                    "    print(json.dumps({'items': [{'tier': 'T1', 'id': 2, 'status': 'met'}]}))\n"
+                    "    sys.exit(3)\n")
+    attest.attest([sys.executable, str(fake)], DIGEST, scratch, report_path, stream, envelope, manifest, verdict)
+    assert calls == [scratch / "out/baseband_top.gds"]
+    assert stream.read_bytes() == b"oasis " + data
+    # The scratch report carries the conversion, so a second attest verifies rather than converts.
+    attest.attest([sys.executable, str(fake)], DIGEST, scratch, report_path, stream, envelope, manifest, verdict)
+    assert calls == [scratch / "out/baseband_top.gds"]
+
+
+TINY_GDS = """import sys
+import klayout.db as db
+layout = db.Layout()
+layout.dbu = 0.001
+metal, label = layout.layer(68, 20), layout.layer(68, 5)
+top, leaf = layout.create_cell("baseband_top"), layout.create_cell("leaf")
+leaf.shapes(metal).insert(db.Path([db.Point(0, 0), db.Point(1000, 0)], 140))
+leaf.shapes(metal).insert(db.Box(0, 2000, 170, 2170))
+leaf.shapes(metal).insert(db.Box(0, 2000, 170, 2170))
+leaf.shapes(metal).insert(db.Polygon([db.Point(0, 3000), db.Point(500, 3000), db.Point(0, 3500)]))
+text = db.Text()
+text.string = "VPWR"
+text.size = 100
+text.trans = db.Trans(db.Trans.R90, 230, 2720)
+leaf.shapes(label).insert(text)
+top.insert(db.CellInstArray(leaf.cell_index(), db.Trans(0, 0)))
+if len(sys.argv) > 2:
+    top.shapes(metal).insert(db.Box(0, 0, 170, 170))
+options = db.SaveLayoutOptions()
+options.format = "GDS2"
+options.gds2_no_timestamps = True
+layout.write(sys.argv[1], options)
+"""
+
+
+def test_to_oasis_holds_the_layout_and_names_what_it_drops(tmp_path):
+    if not shutil.which("uvx"):
+        pytest.skip("uvx is not installed: the pinned KLayout environment is unavailable")
+    python = report_check.klayout_python(KLT_PIN)
+    build = tmp_path / "build.py"
+    build.write_text(TINY_GDS)
+    gds, other, oasis = (tmp_path / name for name in ("run.gds", "other.gds", "run.oas"))
+    for path, extra in ((gds, []), (other, ["extra"])):
+        result = subprocess.run([*python, str(build), str(path), *extra], capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
+    result = subprocess.run([*python, str(FLOW_PNR / "to_oasis.py"), str(gds), str(oasis)],
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    record = json.loads(result.stdout)
+    assert record["version"] == report_check.KLAYOUT_PIN == "0.30.14"
+    assert (record["format"], record["tool"], record["dbu_um"]) == ("oasis", "klayout", 0.001)
+    assert (record["top_cells"], record["cells"], record["instances"]) == (["baseband_top"], 2, 1)
+    assert record["shapes"] == {"box": 1, "path": 1, "polygon": 1, "text": 1}
+    assert (record["texts_without_size_or_orientation"], record["exact_repeats_collapsed"]) == (1, 1)
+    assert record["source_sha256"] == hashlib.sha256(gds.read_bytes()).hexdigest()
+    assert record["sha256"] == hashlib.sha256(oasis.read_bytes()).hexdigest()
+    assert record["bytes"] == oasis.stat().st_size
+    assert oasis.read_bytes()[:13] == b"%SEMI-OASIS\r\n"
+    # The same GDS converts to the same bytes; the check reads a pair without writing.
+    again = tmp_path / "again.oas"
+    subprocess.run([*python, str(FLOW_PNR / "to_oasis.py"), str(gds), str(again)], check=True, capture_output=True)
+    assert again.read_bytes() == oasis.read_bytes()
+    check = subprocess.run([*python, str(FLOW_PNR / "to_oasis.py"), str(gds), str(oasis), "--check"],
+                           capture_output=True, text=True)
+    assert check.returncode == 0, check.stderr
+    for source, reason in ((other, "cell baseband_top layer 68/20: shapes differ"),
+                           (tmp_path / "missing.gds", "ERROR")):
+        check = subprocess.run([*python, str(FLOW_PNR / "to_oasis.py"), str(source), str(oasis), "--check"],
+                               capture_output=True, text=True)
+        assert check.returncode != 0 and reason in check.stderr
+    assert oasis.read_bytes() == again.read_bytes()
 
 
 def test_publication_failure_rolls_back(tmp_path, monkeypatch):

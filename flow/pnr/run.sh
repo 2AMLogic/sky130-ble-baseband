@@ -2,7 +2,7 @@
 # Place-and-route driver for baseband_top (T1 item 2).
 #
 #   flow/pnr/run.sh prepare    item-1 netlist, checked against its receipt -> tie-mapped route input
-#   flow/pnr/run.sh route      prepare, then `klt place-and-route flow/pnr/request.json`
+#   flow/pnr/run.sh route      prepare, `klt place-and-route flow/pnr/request.json`, then the OASIS
 #   flow/pnr/run.sh reproduce  route from clean scratch, then compare with the committed evidence
 #   flow/pnr/run.sh check      no OpenROAD: fresh route input vs the committed report, stream vs envelope
 #   flow/pnr/run.sh attest     commit the scratch run's stream and report; mint the item-2 envelope
@@ -13,6 +13,12 @@
 # OPENROAD_THREADS the pinned OpenROAD thread count (default 8). The OpenROAD
 # shim in flow/pnr/bin/ pins that count and sources
 # flow/pnr/global_route_hook.tcl before every stage script klt generates.
+#
+# The committed stream is OASIS. The engine's GDS (174 MB) is bound to the
+# report by digest at route completion and stays in the scratch; flow/pnr/
+# to_oasis.py converts it in the pinned KLayout (16.5 MB), reads it back and
+# proves it holds the same layout. KLAYOUT_PYTHON names the interpreter that
+# provides the pinned KLayout module; unset, the klt pin's environment is used.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -25,7 +31,7 @@ REQUEST=flow/pnr/request.json
 REPORT=manifests/reports/pnr.json
 ENVELOPE=manifests/item2-attestation.json
 MANIFEST=manifests/sky130-ble-baseband.json
-STREAM=layout/baseband_top.gds
+STREAM=layout/baseband_top.oas
 SCRATCH=flow/build/pnr
 ITEM1=$SCRATCH/item1/baseband_top_netlist.v
 PREP=$SCRATCH/route_input
@@ -119,13 +125,13 @@ check() {
     prepare
     klt place-and-route "$REQUEST" --pdk "$VARIANT" --pdk-root "$PDK_ROOT" --check "$REPORT"
     python3 flow/pnr/report_check.py "$REPORT" "$(sha "$ROUTE_INPUT")" --stream "$STREAM"
-    python3 flow/pnr/evidence_check.py "$STREAM" "$ENVELOPE" "$MANIFEST"
+    python3 flow/pnr/evidence_check.py "$STREAM" "$ENVELOPE" "$MANIFEST" "$REPORT"
 }
 
 # Commit the scratch run's stream and report, mint the item-2 envelope that
 # binds the stream by hash, cite it in the block manifest and regenerate the
 # verdict of record. REGENERATED_HASH (sha256 of an independent `route` run's
-# stream) adds the regeneration claim to the envelope.
+# OASIS stream) adds the regeneration claim to the envelope.
 attest() {
     [[ -f "$SCRATCH/pnr.json" && -f "$OUT/baseband_top.gds" ]] || die "run 'flow/pnr/run.sh route' first"
     prepare
