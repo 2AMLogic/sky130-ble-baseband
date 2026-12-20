@@ -33,13 +33,13 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:252df65f73dfefc725111c4afd5bb1ff1c52481f6d38eb3ce3e1207e35cec7d3",
+        "content_hash": "sha256:a7c83c1c1a09946d8fced80ecf5a9af0e222a5857bc1fb23f1720c6030a1be41",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
           "t1_item": 1,
           "path": null,
-          "content_hash": "sha256:252df65f73dfefc725111c4afd5bb1ff1c52481f6d38eb3ce3e1207e35cec7d3",
+          "content_hash": "sha256:a7c83c1c1a09946d8fced80ecf5a9af0e222a5857bc1fb23f1720c6030a1be41",
           "input_verified": true,
           "members": [
             {
@@ -47,7 +47,7 @@
                 "path": "Makefile",
                 "scope": "repo"
               },
-              "content_hash": "sha256:72e6c7c1b156ec1589c9e2bd1626f3d24e70a4fd6324799f30e1929791ca6f07",
+              "content_hash": "sha256:c8f515d565e48ce0142fdcce113bef4863a9e93aec779f6d4b3c30f92712c123",
               "status": "verified"
             },
             {

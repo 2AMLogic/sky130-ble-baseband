@@ -16,6 +16,14 @@ Individual steps: `make test`, `make test-negative`, `make test-le1m-rx`,
 `make test-top`, `make test-top-negative`, `make test-top-latency`,
 `make test-top-latency-negative`, `make lint`, `make synth`, `make synth-check`.
 
+Every standalone bench and `make lint` needs only Icarus Verilog, Verilator
+and the `make venv` Python environment: each runs the `check-verif-tools`
+prerequisite, which pins those and does not probe for Yosys (`make
+fv-reports` runs the same prerequisite around its pinned klt runs). A Yosys
+executable is checked only by `make synth`, `make synth-check` and
+`flow/synth/run-batch.sh`, and by `make check-tools`, the full preflight
+`make all` runs; a missing Yosys stops none of the standalone targets.
+
 - `test-le1m-rx` replays the shared RX stimulus of `verification/le1m_rx/cases.py`
   (CM-A noiseless and noisy, offset/drift/clock corners, bad CRC, missed detect,
   access-address errors, clipping, truncation) through `rtl/le1m_rx` and compares
@@ -127,9 +135,12 @@ is absent rather than using any other. Fetch it with
 ## CI
 
 `.github/workflows/flow.yml` runs `make test test-negative test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative lint ALLOW_TOOL_DRIFT=1` (apt tool versions differ
-from the pins, so mismatches are warnings there; local runs must match). Synthesis is
-not run in CI: it needs the full PDK fetch, which this workflow does not
-perform. Run `make synth-check` locally.
+from the pins, so mismatches are warnings there; local runs must match). Its
+`test-lint` job installs only Icarus Verilog and Verilator: synthesis is
+not run in CI (it needs the full PDK fetch, which this workflow does not
+perform), and `ALLOW_TOOL_DRIFT=1` only downgrades a version mismatch, so
+the targets above must not require the Yosys executable. Run `make
+synth-check` locally.
 
 ## LE 1M TX replay
 

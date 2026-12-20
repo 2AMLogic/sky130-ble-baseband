@@ -31,7 +31,7 @@ CIEL_HOME?= $(HOME)/.ciel
 PDK_ROOT ?= $(CIEL_HOME)/ciel/$(PDK_FAMILY)/versions/$(PDK_REV)
 LIB_FILE := $(PDK_ROOT)/$(PDK_VARIANT)/libs.ref/$(STD_CELL_LIB)/lib/$(STD_CELL_LIB)__$(LIB_CORNER).lib
 
-.PHONY: all venv check-synth-tool check-tools check-pdk check-rtl-list check-tool-pins fv-requests fv-requests-check fv-reports fv-check test test-negative lint synth clean model-test parser-test host-test host-test-negative host-lint test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative synth-check mac-test mac-test-negative mac-lint
+.PHONY: all venv check-synth-tool check-verif-tools check-tools check-pdk check-rtl-list check-tool-pins fv-requests fv-requests-check fv-reports fv-check test test-negative lint synth clean model-test parser-test host-test host-test-negative host-lint test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative synth-check mac-test mac-test-negative mac-lint
 
 all: check-tools test test-negative test-le1m-rx test-le1m-rx-negative lint synth model-test parser-test test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative
 
@@ -80,7 +80,11 @@ endef
 check-synth-tool:
 	$(call need_tool,yosys,$(YOSYS_VERSION),yosys -V)
 
-check-tools: check-synth-tool
+# The simulator-side preflight every standalone RTL test, lint and
+# functional-replay target runs first (issue #365): check-tools minus the
+# Yosys probe, which only synthesis needs. ALLOW_TOOL_DRIFT=1 downgrades a
+# version mismatch, never a missing executable.
+check-verif-tools:
 	$(call need_tool,iverilog,$(ICARUS_VERSION),iverilog -V)
 	$(call need_tool,verilator,$(VERILATOR_VERSION),verilator --version)
 	@test -x $(PYTHON) || { echo "ERROR: $(PYTHON) missing; run 'make venv'"; exit 1; }
@@ -89,26 +93,28 @@ check-tools: check-synth-tool
 	@command -v openroad >/dev/null && echo "openroad: $$(openroad -version | head -1) (pin for later P&R: $(OPENROAD_VERSION))" \
 	  || echo "note: openroad not on PATH (only needed for later P&R; pin $(OPENROAD_VERSION))"
 
+# The full preflight (`make all`): the synthesis tool pin plus check-verif-tools.
+check-tools: check-synth-tool check-verif-tools
 check-pdk:
 	@test -f "$(LIB_FILE)" || { echo "ERROR: pinned PDK $(PDK_REV) liberty not found: $(LIB_FILE)"; \
 	  echo "Fetch it: pip install ciel && ciel enable --pdk-family $(PDK_FAMILY) $(PDK_REV)"; exit 1; }
 
-test: check-tools host-test
+test: check-verif-tools host-test
 	$(MAKE) mac-test
 
 # The tests must FAIL when an expectation is wrong; invert the exit status.
-test-negative: check-tools host-test-negative
+test-negative: check-verif-tools host-test-negative
 	$(MAKE) mac-test-negative
 
 # LE 1M RX RTL: shared stimulus replayed through cocotb + Icarus, compared with
 # sim/model/le1m_rx.py by sample index (decision 0007). Vectors are regenerated
 # from the case table in verification/le1m_rx/cases.py.
-test-le1m-rx: check-tools
+test-le1m-rx: check-verif-tools
 	$(PYTHON) verification/le1m_rx/run_le1m_rx.py $(CURDIR)/$(LE1M_RX)/sim
 
 # A perturbed expectation must be rejected, and for the right reason: the
 # mismatch report carries `expected=`.
-test-le1m-rx-negative: check-tools
+test-le1m-rx-negative: check-verif-tools
 	@$(call fv_negative_control,$(LE1M_RX),LE1M_RX_NEGATIVE=1,$(PYTHON) verification/le1m_rx/run_le1m_rx.py $(CURDIR)/$(LE1M_RX)/sim_neg nominal_noiseless,$(LE1M_RX)/negative.log,le1m_rx,le1m_rx,the replay does not detect a broken expectation,le1m_rx,perturbed expectation was rejected)
 
 # 802.15.4 O-QPSK RTL (rtl/oqpsk): TX words and RX trace taps replayed through
@@ -116,12 +122,12 @@ test-le1m-rx-negative: check-tools
 # 0007), including the committed golden traces. The RX top shares four LE 1M RX
 # stages (the channel FIR, discriminator, CORDIC and moving sum); the
 # `# block: oqpsk_rx` section of rtl/baseband.f names them.
-test-oqpsk: check-tools
+test-oqpsk: check-verif-tools
 	$(PYTHON) verification/oqpsk/run_oqpsk.py $(CURDIR)/$(OQPSK)/sim
 
 # A perturbed expectation must be rejected by each half, and for the right
 # reason: the mismatch report carries `expected=`.
-test-oqpsk-negative: check-tools
+test-oqpsk-negative: check-verif-tools
 	@for half in "tx payload3" "rx psdu1_no_fcs"; do set -- $$half; \
 	  $(call fv_negative_control,$(OQPSK),OQPSK_NEGATIVE=1,$(PYTHON) verification/oqpsk/run_oqpsk.py $(CURDIR)/$(OQPSK)/sim_neg_$$1 $$1 $$2,$(OQPSK)/negative_$$1.log,oqpsk_$$1,oqpsk $$1,the replay does not detect a broken expectation,oqpsk $$1,perturbed expectation was rejected); \
 	done
@@ -150,7 +156,7 @@ fv-requests:
 fv-requests-check:
 	@$(PYTHON) $(FV)/make_requests.py --check
 
-fv-reports: check-tools fv-requests
+fv-reports: check-verif-tools fv-requests
 	@$(FV)/run_suite.sh
 
 fv-check:
@@ -161,7 +167,7 @@ $(FLISTS)/%.f: $(RTL_LIST) $(RTL_SOURCES)
 
 LINT_BLOCKS := le1m_tx le1m_rx oqpsk_tx oqpsk_rx
 
-lint: check-tools check-rtl-list check-tool-pins fv-requests-check fv-check host-lint $(addprefix $(FLISTS)/,$(addsuffix .f,$(LINT_BLOCKS)))
+lint: check-verif-tools check-rtl-list check-tool-pins fv-requests-check fv-check host-lint $(addprefix $(FLISTS)/,$(addsuffix .f,$(LINT_BLOCKS)))
 	verilator --lint-only -Wall --top-module baseband_top -f $(RTL_LIST)
 	verilator --lint-only -Wall --top-module le1m_tx -f $(FLISTS)/le1m_tx.f
 	verilator --lint-only -Wall --top-module le1m_rx -f $(FLISTS)/le1m_rx.f
@@ -193,11 +199,11 @@ synth-check: check-synth-tool check-pdk
 
 # Integration bench (verification/top): baseband_top with every sub-block, APB in,
 # samples / tx words at the front-end pins.
-test-top: check-tools
+test-top: check-verif-tools
 	$(PYTHON) verification/top/run_top.py $(CURDIR)/$(TOP)/sim
 
 # Each test perturbs one expected value; the run must fail with `expected=`.
-test-top-negative: check-tools
+test-top-negative: check-verif-tools
 	@mkdir -p $(TOP)
 	@$(PYTHON) verification/top/run_top.py $(CURDIR)/$(TOP)/sim_neg --check-negative >$(TOP)/negative.log 2>&1 || { tail -20 $(TOP)/negative.log; exit 1; }
 	@tail -1 $(TOP)/negative.log
@@ -206,26 +212,26 @@ test-top-negative: check-tools
 # shared stimulus at baseband_top, checked against the timing-and-area
 # section 3 bounds at 32 MHz. Writes <build dir>/latency.json; the committed
 # evidence is verification/top/latency_record.md.
-test-top-latency: check-tools
+test-top-latency: check-verif-tools
 	$(PYTHON) verification/top/run_latency.py $(CURDIR)/$(TOP)/latency
 
 # A tightened bound (LE L_dig below the measured minimum) must FAIL, and for
 # the right reason: the bound report carries `expected=`. The negative run
 # executes the LE test only (the tightened bound lives there).
-test-top-latency-negative: check-tools
+test-top-latency-negative: check-verif-tools
 	@$(call fv_negative_control,$(TOP),LATENCY_NEGATIVE=1,$(PYTHON) verification/top/run_latency.py $(CURDIR)/$(TOP)/latency_neg latency_le1m,$(TOP)/latency_negative.log,top_latency,top-latency,the bench does not detect an exceeded bound,top-latency,tightened bound was rejected)
 
 # Host interface (rtl/host/): APB registers, FIFOs, interrupts, timestamps.
 HOST_BUILD := flow/build/host
 
-host-test: check-tools
+host-test: check-verif-tools
 	$(PYTHON) verification/host/run_host.py $(CURDIR)/$(HOST_BUILD)/sim
 
 # A broken expectation (W1C on a disabled INT_STATUS bit) must FAIL the bench.
-host-test-negative: check-tools
+host-test-negative: check-verif-tools
 	@$(call fv_negative_control,$(HOST_BUILD),HOST_NEGATIVE=1,$(PYTHON) verification/host/run_host.py $(CURDIR)/$(HOST_BUILD)/sim_neg,$(HOST_BUILD)/negative.log,host,host,the test does not detect a broken expectation,host,broken expectation was rejected)
 
-host-lint: check-tools $(FLISTS)/host.f
+host-lint: check-verif-tools $(FLISTS)/host.f
 	verilator --lint-only -Wall --top-module host_top -f $(FLISTS)/host.f
 
 clean:
@@ -260,17 +266,17 @@ sim-quick:
 # LE 1M TX RTL: cocotb replay of the model's traces (golden + generated packets),
 # bit-exact per decision 0007. The negative control corrupts one expected txdev
 # record, so the replay must FAIL with a `first mismatch ... expected=` report.
-test-le1m-tx: check-tools
+test-le1m-tx: check-verif-tools
 	$(PYTHON) verification/le1m_tx/run_le1m_tx.py $(CURDIR)/$(LE1M_TX_BUILD)/sim
 
-test-le1m-tx-negative: check-tools
+test-le1m-tx-negative: check-verif-tools
 	@$(call fv_negative_control,$(LE1M_TX_BUILD),LE1M_TX_NEGATIVE=1,$(PYTHON) verification/le1m_tx/run_le1m_tx.py $(CURDIR)/$(LE1M_TX_BUILD)/sim_neg,$(LE1M_TX_BUILD)/negative.log,le1m_tx,LE 1M TX,the replay does not detect a wrong expected word,le1m_tx,corrupted txdev record was rejected)
 
 # rtl/mac/: lower-MAC timers, trigger, auto-ACK, address filters (issue #51).
 # Cycle-count benches at the 32 MHz target counts and the 16 MHz fallback counts.
 MAC_BUILD := flow/build/mac
 
-mac-test: check-tools
+mac-test: check-verif-tools
 	@mkdir -p $(MAC_BUILD)
 	@for mhz in 32 16; do \
 	  PYTHONPATH=verification/mac $(PYTHON) verification/mac/run_mac.py $(CURDIR)/$(MAC_BUILD)/sim $$mhz >$(MAC_BUILD)/mac$$mhz.log 2>&1 \
@@ -279,10 +285,10 @@ mac-test: check-tools
 	done
 
 # Same benches with wrong cycle-budget expectations (MAC_NEGATIVE=1); must fail.
-mac-test-negative: check-tools
+mac-test-negative: check-verif-tools
 	@$(call fv_negative_control,$(MAC_BUILD),MAC_NEGATIVE=1,PYTHONPATH=verification/mac $(PYTHON) verification/mac/run_mac.py $(CURDIR)/$(MAC_BUILD)/sim_neg 32,$(MAC_BUILD)/negative.log,mac,mac,the cycle-budget tests do not detect a wrong expectation,mac,wrong cycle budgets were rejected)
 
-mac-lint: check-tools $(FLISTS)/mac.f
+mac-lint: check-verif-tools $(FLISTS)/mac.f
 	@mods=$$(python3 $(RTL_SOURCES) --modules mac) || exit 1; \
 	 for m in $$mods; do verilator --lint-only -Wall --top-module $$m -f $(FLISTS)/mac.f || exit 1; done; \
 	 echo "mac lint OK"

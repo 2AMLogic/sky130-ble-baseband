@@ -86,7 +86,7 @@ jobs:
       - name: Re-check the item-9 testbench attestation
         # Every inventoried bench must still exist and the pins must still
         # resolve; the cold start is marked local_only in the inventory
-        # (it needs Icarus, Verilator, Yosys and the cocotb venv) and so is
+        # (it needs Icarus, Verilator and the cocotb venv) and so is
         # carried from the committed envelope, not re-run here.
         run: |
           klt signoff --attest 9 --inventory manifests/testbench-inventory.json \
