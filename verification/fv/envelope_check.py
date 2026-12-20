@@ -9,20 +9,19 @@ Every envelope the block manifest cites is one of two kinds:
   pinned release the caller installed (`--want-klt`), or the envelope was
   re-attested off-pin and the evidence provenance is broken;
 - a klt functional-verification report (`"tests" in d and "test_count" in d`,
-  the same classifier the gate always used), which carries NO provenance
-  block at the klayout-tools==0.9.2 pin -- its verdict depends on no PDK and
-  no rule deck (klt docs/cli/functional-verification.md at the pin; upstream
-  2AMLogic/klayout-tools#5550's fix is unreleased). Such an envelope is
-  instead shape-checked (status/counts/tests, the same envelope shape klt
-  signoff itself validates) and must contain no absolute host path -- the
-  same invariant `make fv-check` enforces on the reports directory, so
-  committed evidence cannot name the machine that produced it.
+  the same classifier the gate always used). Its verdict depends on no PDK
+  and no rule deck, and a report written before 2AMLogic/klayout-tools#5550
+  carries no provenance block at all. Such an envelope is shape-checked
+  (status/counts/tests, the same envelope shape klt signoff itself
+  validates) and must contain no absolute host path -- the same invariant
+  `make fv-check` enforces on the reports directory, so committed evidence
+  cannot name the machine that produced it.
 
 The functional-verification provenance exemption is self-retiring, not
-lenient: it applies only while `provenance` is absent or null. The day a
-future klt release adds a provenance block to FV reports and this repo bumps
-its pin, the block is already held to the same `klt_version == want`
-assertion instead of being skipped silently while the gate stays green.
+lenient: it applies only while `provenance` is absent or null. At the
+klayout-tools==0.10.0 pin (#372) `klt functional-verification` writes the
+block, so every committed FV report is held to the same `klt_version == want`
+assertion as every other envelope; only a legacy report without one is exempt.
 
 Pure Python stdlib on purpose: `.github/workflows/signoff.yml` runs this on
 bare system Python with only klayout-tools installed (no `.venv`, no

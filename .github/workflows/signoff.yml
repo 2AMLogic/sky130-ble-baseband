@@ -28,7 +28,7 @@ jobs:
           python-version: "3.10"
 
       - name: Install pinned klt
-        run: pip install klayout-tools==0.9.2
+        run: pip install klayout-tools==0.10.0
 
       - name: Assert every envelope records the installed klt version
         # Each committed evidence envelope that carries a provenance block
@@ -41,17 +41,17 @@ jobs:
         #
         # One kind is exempt by contract, not by leniency -- and the
         # exemption is self-retiring: a klt functional-verification report
-        # carries no provenance block at the pin (its verdict depends on no
-        # PDK and no rule deck -- klt docs/cli/functional-verification.md;
-        # upstream 2AMLogic/klayout-tools#5550's fix is unreleased), so it
-        # is exempt only for as long as `provenance` is absent or null. The
-        # day a future klt release ships provenance on FV reports and this
-        # repo bumps the pin, the same klt_version assertion applies to them
-        # instead of silently passing green. Such an envelope is instead
-        # shape-checked here (status/counts/tests, the same envelope shape
-        # klt signoff itself validates) and, like `make fv-check` enforces
-        # on the reports directory, must contain no absolute host path --
-        # committed evidence must not name the machine that produced it.
+        # written before 2AMLogic/klayout-tools#5550 carries no provenance
+        # block (its verdict depends on no PDK and no rule deck; klt
+        # docs/cli/functional-verification.md), so a report without one is
+        # exempt only for as long as `provenance` is absent or null. At the
+        # 0.10.0 pin (#372) the verb writes the block, so every committed FV
+        # report is held to the same klt_version assertion as the rest. Such
+        # an envelope is also shape-checked here (status/counts/tests, the
+        # same envelope shape klt signoff itself validates) and, like `make
+        # fv-check` enforces on the reports directory, must contain no
+        # absolute host path -- committed evidence must not name the machine
+        # that produced it.
         # Its staleness is pinned by the manifest's content_hash over the
         # report's own bytes.
         #

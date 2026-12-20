@@ -42,7 +42,10 @@ rather than from prose.
   `<name>.negative.json`). Every positive report is `status: "pass"` with
   zero failed and zero skipped tests; every negative is `status: "fail"`
   with a failure whose `error_message` carries the same right-reason
-  pattern the Makefile's own negative targets grep for. `make fv-check`
+  pattern the Makefile's own negative targets grep for. Since the 0.10.0
+  bump each report carries the `provenance` block: the klt build, the
+  request's digest and the RTL digest of the sources it ran, which is what
+  the manifest's citation pins. `make fv-check`
   (part of `make lint`) re-validates all of that, plus that no report
   contains an absolute host path. Regenerate everything with
   `make fv-reports`.
@@ -145,30 +148,55 @@ place.
 
 ## Pinned tool
 
-`klayout-tools==0.9.2`. Bumped from 0.8.0 (the first release with `--attest`,
-needed for items 9 and 10) because item 5's functional evidence needs
-request-level `env` for the cocotb benches (2AMLogic/klayout-tools#4338,
-first released in 0.9.0) and the evidence-file `content_hash` basis that lets
-a manifest pin a `functional-verification` citation
-(2AMLogic/klayout-tools#4893). CI and the committed record use the same pin.
-`make lint` checks these literals against CI's pin
+`klayout-tools==0.10.0`. Bumped from 0.9.2 in #372: at 0.9.2 the routed-DEF
+`klt sta` run stops on the max-slew violator table
+(2AMLogic/klayout-tools#10054); the routed STA baseline in #42 needs the pin
+that fixes it, and the reporter's single-corner probe at 0.10.0 completed
+(the six-corner run is #42's, not this bump's). 0.9.2 had been bumped from 0.8.0 (the first
+release with `--attest`, needed for items 9 and 10) because item 5's
+functional evidence needs request-level `env` for the cocotb benches
+(2AMLogic/klayout-tools#4338, first released in 0.9.0) and the evidence-file
+`content_hash` basis that lets a manifest pin a `functional-verification`
+citation (2AMLogic/klayout-tools#4893). CI and the committed record use the
+same pin. `make lint` checks these literals against CI's pin
 (`verification/tool_pins.py`, #171), so a bump changes `signoff.yml` and
-every command block here in the same commit.
+every command block here in the same commit. The P&R run records under
+`flow/pnr/records/` and the committed P&R report's `klt_reinstall_spec` are
+not pins: they name the build that made evidence already committed, the
+checker never compares them with the pin, and a bump leaves them as the run
+wrote them. The routed layout, its report and its stream are that earlier
+run's, made at 0.9.2 and retained at this pin; the
+[layout record](../layout/README.md#running-it) says how `check` verifies
+them and what `reproduce` does across the two builds.
 
 The T1-T4 checklist the grader parses is **not vendored in this repo**: it
 is the `docs/design-evidence-tiers.md` bundled inside the pinned
-`klayout-tools==0.9.2` wheel —
-[`2AMLogic/klayout-tools@v0.9.2`](https://github.com/2AMLogic/klayout-tools/blob/v0.9.2/docs/design-evidence-tiers.md)
+`klayout-tools==0.10.0` wheel —
+[`2AMLogic/klayout-tools@v0.10.0`](https://github.com/2AMLogic/klayout-tools/blob/v0.10.0/docs/design-evidence-tiers.md)
 — so the pin alone selects it (decision
 [0012](../spec/decisions/0012-drop-vendored-tiers-doc.md); the earlier
 vendored copy was removed by the operator ruling of 2026-11-23). A pin bump
 can change the bundled checklist — and with it the record's item texts —
 which is one reason it regenerates the record in the same PR.
 
+**What the 0.9.2 → 0.10.0 bump changed in the record.** No item's status or
+reason changed: items 1, 2, 9 and 10 stay `met`, items 5 and 6 stay `unmet` /
+`partial_coverage`, every other T1 item `unmet` / `no_evidence`. The
+checklist's content hash and the `build` block changed, and with them the
+text of items 3, 4, 6 and 11 (opt-in coverage-disclosure grading, the
+FinFET supply-connectivity derivation, `spec_rows."6.digital"` partitioning,
+and declared gaps keeping T1 blocked) and the notes of items 6 and 11. Item
+5's `citations_graded` entries now also carry the citation's `content_hash`
+and `input_verified`, the grader's evidence-file re-hash. The citations of
+items 1, 9 and 10 echo their inventory's description, and item 9 reports 63
+checks where 0.9.2's attestation ran 33: `--attest 9` at 0.10.0 adds one
+dependency-binding check per bench beside each file-presence check, all of
+them passing.
+
 ## Regenerate
 
 ```console
-uvx --from "klayout-tools==0.9.2" klt signoff \
+uvx --from "klayout-tools==0.10.0" klt signoff \
     --manifest manifests/sky130-ble-baseband.json \
     --format json > manifests/sky130-ble-baseband.signoff.json
 ```
@@ -187,9 +215,9 @@ order emitted by `python3 verification/rtl_sources.py --all`. With the pinned
 Yosys and PDK installed, mint and check the envelope from the repo root:
 
 ```sh
-uvx --from "klayout-tools==0.9.2" klt signoff --attest 1 \
+uvx --from "klayout-tools==0.10.0" klt signoff --attest 1 \
     --inventory manifests/item1-inventory.json -o manifests/item1-attestation.json
-uvx --from "klayout-tools==0.9.2" klt signoff --attest 1 \
+uvx --from "klayout-tools==0.10.0" klt signoff --attest 1 \
     --inventory manifests/item1-inventory.json --check manifests/item1-attestation.json
 ```
 
@@ -206,11 +234,11 @@ the same PR:
 ```console
 make fv-reports     # runs every request; regenerates manifests/reports/fv/
 .venv/bin/python - <<'PY'
-import hashlib, json, sys
+import json, sys
 sys.path[:0] = ["verification/fv"]
 import suite
 cites = [{"file": (f := suite.REPORTS_DIR / f"{b['name']}.json").relative_to(suite.ROOT).as_posix(),
-          "content_hash": "sha256:" + hashlib.sha256(f.read_bytes()).hexdigest()}
+          "content_hash": json.load(open(f))["provenance"]["input"]["content_hash"]}
          for b in suite.POSITIVE]
 manifest = json.load(open("manifests/sky130-ble-baseband.json"))
 manifest["evidence"]["5"] = cites
@@ -224,24 +252,32 @@ negative fails for the right reason, no absolute host paths); `make
 fv-check` re-validates the committed set without running anything, and is
 part of `make lint`.
 
-**How stale item-5 evidence is caught.** Each citation's `content_hash`
-pins the report file's own bytes (`content_hash_basis: "evidence_file"`,
-2AMLogic/klayout-tools#4893 — this verb's envelope carries no input-hash
-`provenance` at the pinned release), so a re-run or hand-edit of a
-committed report makes `klt signoff` grade it `stale_evidence`, and the
-byte-compare step in `signoff.yml` fails on the changed verdict. Editing a
-bench under `verification/` is caught by the item-9 `--check` step (the
-envelope records every inventoried file's sha256). An edit to an RTL source
-under `rtl/` that leaves the committed reports untouched is **not**
-detected by `klt signoff` at any released klt: that is the gap
-2AMLogic/klayout-tools#5550 tracked, and its fix (a `provenance` block that
-pins citations to the RTL digest, upstream commit `74a3512b`) is not in a
-release at this pin. When a release carries it, bump the pin, regenerate
-the reports (they will carry provenance), re-pin the citations, and this
-caveat goes away. Until then CI's flow job — which re-runs the benches
-themselves on every PR — is what turns a behavioural RTL break red; no
-repo-local hash checker is added to substitute for the missing verb
-capability.
+**How stale item-5 evidence is caught.** Since the 0.10.0 bump (#372) a
+`klt functional-verification` report carries the shared `provenance` block
+(2AMLogic/klayout-tools#5550): the klt build, the request's digest and the
+RTL digest of the sources it ran, `provenance.input.content_hash`. Each
+citation's `content_hash` pins that **RTL digest**, not the report file's
+own bytes: the byte-hash pin the 0.9.2 runbook took under #4893 grades
+`stale_evidence` against a provenance-bearing report. So a committed report re-run
+after an RTL edit grades `stale_evidence`, as does a hand-edit that touches
+the block, and the byte-compare step in `signoff.yml` fails on the changed
+verdict. `verification/fv/envelope_check.py` holds these envelopes to the
+installed klt version the same way as every other envelope; its earlier
+exemption retired with the provenance block.
+
+Two things that basis does **not** do, both checked at 0.10.0 on this
+manifest. The grader compares the pin with the digest the report records,
+not with the RTL on disk, so an edit to an RTL source under `rtl/` that
+leaves the committed reports untouched still grades every item-5 citation
+`met`. And the report's own bytes are no longer bound by the citation:
+`make fv-check` is what validates each committed report's shape, outcomes
+and right-reason failures. What turns an RTL edit red is item 1: the grader
+re-hashes the item-1 envelope's inventoried inputs, every RTL source among
+them, and grades item 1 `stale_evidence` (verified at 0.10.0 by editing one
+inventoried source with the reports untouched). Editing a bench under
+`verification/` is caught by the item-9 `--check` step (the envelope records
+every inventoried file's sha256). CI's flow job still re-runs the benches
+themselves on every PR; no repo-local hash checker substitutes for a verb.
 
 ### A hygiene artifact changed
 
@@ -269,7 +305,7 @@ rebased tree — never by hand-merging the JSON.
 Item 10 (run `make venv` first so its `local_only` checks can run):
 
 ```console
-uvx --from "klayout-tools==0.9.2" klt signoff --attest 10 \
+uvx --from "klayout-tools==0.10.0" klt signoff --attest 10 \
     --inventory manifests/hygiene-inventory.json \
     -o manifests/item10-attestation.json
 ```
@@ -278,7 +314,7 @@ Item 9 (its `cold_start` runs `make venv` itself, then every bench; allow
 ~10 minutes with the pinned tools on `PATH`):
 
 ```console
-uvx --from "klayout-tools==0.9.2" klt signoff --attest 9 \
+uvx --from "klayout-tools==0.10.0" klt signoff --attest 9 \
     --inventory manifests/testbench-inventory.json \
     -o manifests/item9-attestation.json
 ```
@@ -292,7 +328,7 @@ PR, in addition to the re-attest. Item 9 (its `cold_start` runs `make venv`
 itself, then every bench; allow ~10 minutes with the pinned tools on `PATH`):
 
 ```console
-uvx --from "klayout-tools==0.9.2" klt signoff --attest 9 \
+uvx --from "klayout-tools==0.10.0" klt signoff --attest 9 \
     --inventory manifests/testbench-inventory.json \
     -o manifests/item9-attestation.json
 ```
@@ -300,7 +336,7 @@ uvx --from "klayout-tools==0.9.2" klt signoff --attest 9 \
 Item 10 (run `make venv` first so its `local_only` checks can run):
 
 ```console
-uvx --from "klayout-tools==0.9.2" klt signoff --attest 10 \
+uvx --from "klayout-tools==0.10.0" klt signoff --attest 10 \
     --inventory manifests/hygiene-inventory.json \
     -o manifests/item10-attestation.json
 ```

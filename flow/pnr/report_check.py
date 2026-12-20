@@ -16,6 +16,13 @@ against flow/pnr/request.json by default, and --stream checks the OASIS
 binding. With --compare it also fails when a field other than `engine_logs`
 differs from the committed report, or the stream the fresh run wrote is not
 byte-identical to STREAM, or the fresh run's GDS differs from its recorded digest.
+
+One report is historical evidence (issue #372): the committed
+manifests/reports/pnr.json records klt 0.9.2 and is retained rather than
+re-routed, the 0.10.0 offline `--check` accepting it with `status: match`.
+Offline verification of that report, identified by its path, accepts the build
+it records; every other check on it is unchanged. A route (--record-stream)
+and an attest never do: a new report must be made by the signoff pin.
 """
 
 import argparse
@@ -39,6 +46,9 @@ HOOK_MARK = "KLT_FLOW_GLOBAL_ROUTE_HOOK "  # the `puts` the hook makes before ea
 GDS = "baseband_top.gds"
 OASIS = "baseband_top.oas"
 CONVERTER = Path("flow/pnr/to_oasis.py")
+# The one committed report made before the pin moved, and the klt build it records.
+RECORDED_REPORT = Path("manifests/reports/pnr.json")
+RECORDED_KLT = "0.9.2"
 
 
 def _fail(message):
@@ -88,7 +98,19 @@ def _pin(pattern, path):
 KLAYOUT_PIN = _pin(r'^KLAYOUT_PIN="([^"]+)"$', "flow/pnr/run.sh")
 
 
-def check(report, route_input_sha256, request=REQUEST, *, hook=True):
+def _signoff_pin():
+    return _pin(r"pip install klayout-tools==(\S+)", ".github/workflows/signoff.yml")
+
+
+def is_recorded(path):
+    """Whether PATH is the committed historical report, the one `check` verifies at its recorded klt build."""
+    return Path(path).resolve() == (ROOT / RECORDED_REPORT).resolve()
+
+
+def check(report, route_input_sha256, request=REQUEST, *, hook=True, recorded=False):
+    """`recorded` is for the committed historical report only: it accepts the
+    klt build that report records, next to the signoff pin, and nothing else
+    about it is relaxed."""
     if report.get("status") != "ok" or report.get("stage_reached") != "route":
         _fail(f"stage_reached is {report.get('stage_reached')!r} with status {report.get('status')!r}")
     completeness = (report.get("congestion") or {}).get("completeness") or {}
@@ -115,9 +137,10 @@ def check(report, route_input_sha256, request=REQUEST, *, hook=True):
         _fail(f"PDK compatibility is {compatibility!r}")
     if provenance["input"]["content_hash"] != "sha256:" + route_input_sha256:
         _fail(f"provenance.input.content_hash {provenance['input']['content_hash']} is not the route input's")
-    if provenance.get("klt_version") != _pin(r"pip install klayout-tools==(\S+)",
-                                             ".github/workflows/signoff.yml"):
-        _fail(f"produced by klt {provenance.get('klt_version')}, not the signoff pin")
+    klt, pin = provenance.get("klt_version"), _signoff_pin()
+    if klt != pin and not (recorded and klt == RECORDED_KLT):
+        _fail(f"produced by klt {klt}, not the signoff pin {pin}"
+              + (f" nor the recorded {RECORDED_KLT} of {RECORDED_REPORT}" if recorded else ""))
     if report.get("engine_version") != _pin(r"^OPENROAD_VERSION *:= *(\S+)", "flow/versions.mk"):
         _fail(f"produced by openroad {report.get('engine_version')}, not the flow/versions.mk pin")
     if report.get("hdl_toplevel") != "baseband_top":
@@ -207,12 +230,25 @@ def summary(report):
     return "\n".join(lines)
 
 
+def _cross_version(fresh, committed, differing):
+    """Why a reproduction at another klt build than the committed report differs."""
+    if "provenance" not in differing:
+        return ""
+    mine, theirs = (r["provenance"].get("klt_version") for r in (fresh, committed))
+    if mine == theirs:
+        return ""
+    return (f": this run is klt {mine} and the committed report records klt {theirs}. "
+            f"Reproduce at the recorded revision, klayout-tools=={theirs}, or re-route "
+            f"and attest at the signoff pin")
+
+
 def compare(fresh, committed, stream):
     check_route_stream(fresh, Path(fresh["gds_path"]["path"]))
     stable = [{k: v for k, v in r.items() if k not in VOLATILE} for r in (fresh, committed)]
     differing = sorted(k for k in stable[0].keys() | stable[1].keys() if stable[0].get(k) != stable[1].get(k))
     if differing:
-        _fail(f"differs from the committed report in {differing}")
+        _fail(f"differs from the committed report in {differing}"
+              + _cross_version(fresh, committed, differing))
     fresh_sha = fresh["stream"]["sha256"]
     if fresh_sha != _sha256(stream):
         _fail(f"stream sha256 {fresh_sha} is not the committed stream's {_sha256(stream)}")
@@ -262,12 +298,15 @@ def main(argv):
         parser.error("--record-stream is exclusive with --compare and --stream")
 
     report = json.loads(args.report.read_text())
+    # A route is a new report and must be made by the signoff pin; only the
+    # offline verification of the committed report accepts its recorded build.
+    recorded = not args.record_stream and is_recorded(args.report)
     if args.record_stream:
         report.setdefault("request_sha256", _sha256(args.request))
         # An incomplete route is named before its log is read for the hook.
         check(report, args.route_input_sha256, args.request, hook=False)
         bind_hook(report)
-    check(report, args.route_input_sha256, args.request)
+    check(report, args.route_input_sha256, args.request, recorded=recorded)
     if args.record_stream:
         # The pinned KLT response contains a portable output path but no output
         # digest. Bind the bytes immediately after a successful route, the GDS
@@ -281,7 +320,8 @@ def main(argv):
         convert_stream(report, args.record_stream)
         args.report.write_text(json.dumps(report, indent=2) + "\n")
     if args.compare:
-        committed = check(json.loads(args.compare.read_text()), args.route_input_sha256, args.request)
+        committed = check(json.loads(args.compare.read_text()), args.route_input_sha256, args.request,
+                          recorded=is_recorded(args.compare))
         check_stream(report, Path(report["stream"]["path"]))
         check_stream(committed, args.stream)
         print(compare(report, committed, args.stream))

@@ -172,5 +172,6 @@ stimulus-generating runners (le1m_tx, le1m_rx, oqpsk_tx/rx) and re-export
 the unmodified benches; `check_reports.py` re-validates the committed
 reports. `make fv-reports` regenerates everything; `make fv-requests-check`
 and `make fv-check` (both part of `make lint`) guard against file-list and
-report drift. The runbook, including how stale evidence is caught and the
-known RTL-digest gap at the pinned klt, lives in `manifests/README.md`.
+report drift. The runbook, including how stale evidence is caught and what
+the RTL-digest pin does and does not detect at the pinned klt, lives in
+`manifests/README.md`.

@@ -26,7 +26,9 @@ GitHub-Actions `::error file=<f>::...` diagnostics:
   string, and an envelope file that is not JSON
 - multiple offending envelopes are all reported before the non-zero exit
 - the repo's committed manifests/sky130-ble-baseband.json passes whole
-  (26 envelopes, 22 functional-verification) against the recorded pin
+  (26 envelopes, 22 functional-verification) against the recorded pin;
+  against a wrong pin all 26 are flagged, the FV reports included, because
+  the 0.10.0 bump (#372) is the release whose verb writes their provenance
 - usage errors exit 2; check_reports.py shares the shape and host-path
   validators (no second copy of the regex, the walker or either shape table),
   suite.py shares the runner tables (run_host.CONFIGS, rtl_sources), and
@@ -49,7 +51,7 @@ import envelope_check  # noqa: E402
 SCRIPT = Path(envelope_check.__file__).resolve()
 REPO_ROOT = Path(__file__).resolve().parents[2]
 COMMITTED_MANIFEST = "manifests/sky130-ble-baseband.json"
-PIN = "0.9.2"
+PIN = "0.10.0"
 
 
 def fv_envelope(**over):
@@ -416,17 +418,35 @@ def test_committed_manifest_passes_at_the_pin(monkeypatch):
     assert "(22 functional-verification, 4 provenance-pinned)" in rc.stdout
 
 
+FV_PROVENANCE = "0.10.0"  # the release whose klt functional-verification writes the block (#5550)
+
+
 def test_committed_manifest_rejects_wrong_pin(monkeypatch):
     monkeypatch.chdir(REPO_ROOT)
     problems, total, _ = envelope_check.check_manifest(
         COMMITTED_MANIFEST, "0.8.0")
     assert total == 26
+    # Every envelope records the installed build: the four attestations, and
+    # the 22 FV reports since the pin whose verb writes their provenance.
+    fv = {e["file"] for e in json.loads(
+        (REPO_ROOT / COMMITTED_MANIFEST).read_text())["evidence"]["5"]}
+    assert len(fv) == 22
     assert {p[0] for p in problems} == {
         "manifests/item1-attestation.json",
         "manifests/item2-attestation.json",
         "manifests/item9-attestation.json",
         "manifests/item10-attestation.json",
-    }
+    } | fv
+
+
+def test_committed_fv_reports_carry_the_pinned_provenance(monkeypatch):
+    # The exemption in envelope_check is spent on this evidence set: each
+    # committed report's block names the pin, so none is exempt.
+    fv = [e["file"] for e in json.loads(
+        (REPO_ROOT / COMMITTED_MANIFEST).read_text())["evidence"]["5"]]
+    assert len(fv) == 22
+    for f in fv:
+        assert json.loads((REPO_ROOT / f).read_text())["provenance"]["klt_version"] == FV_PROVENANCE, f
 
 
 # -------------------------------------------------------------------- CLI

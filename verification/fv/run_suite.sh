@@ -13,7 +13,7 @@ set -eu
 
 cd "$(dirname "$0")/../.."
 
-KLT="klayout-tools==0.9.2"
+KLT="klayout-tools==0.10.0"
 COCOTB="$(sed -n 's/^cocotb==//p' requirements.txt)"
 NUMPY="$(sed -n 's/^numpy==//p' requirements.txt)"
 REQUESTS=manifests/requests/fv
