@@ -8,16 +8,16 @@
 # flow/platforms/sky130hd/fastroute.tcl): `pin_access` before the global
 # route, a 20 % capacity reduction on every signal layer so the detailed
 # router has room to follow the guides, and clock nets on met3-met5. The
-# stage's stdout carries the banner below, so a report can be read for it.
+# stage's stdout identifies the snapshot used for each global route.
 
 if {[info commands ::klt_global_route] eq ""} {
     rename ::global_route ::klt_global_route
 }
 
 proc ::global_route {args} {
-    puts "KLT_FLOW_GLOBAL_ROUTE_HOOK pin_access adjustment=met1-met5:0.2 signal=met1-met5 clock=met3-met5"
+    puts "KLT_FLOW_GLOBAL_ROUTE_HOOK sha256=$::env(KLT_PNR_HOOK_SHA256)"
     pin_access
     set_global_routing_layer_adjustment met1-met5 0.2
     set_routing_layers -signal met1-met5 -clock met3-met5
-    uplevel 1 ::klt_global_route {*}$args
+    uplevel 1 [list ::klt_global_route {*}$args]
 }

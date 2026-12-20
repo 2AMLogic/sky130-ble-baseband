@@ -66,18 +66,17 @@ rebuilds the route input, verifies the report and stream, then stages and
 grades the evidence before publishing it at the final repository-relative paths.
 
 The OpenROAD that klt starts is the shim in `flow/pnr/bin/`. It pins the
-thread count and runs every stage script through a wrapper that sources
-`flow/pnr/global_route_hook.tcl` first. klt 0.9.2's route stage calls a bare
-`global_route`, and its request has no field for the pin-access step, the
-layer adjustment or the clock range
+thread count and passes each stage filename to `openroad_stage.tcl`, which
+sources a private snapshot of `flow/pnr/global_route_hook.tcl` first. klt
+0.9.2's route stage calls a bare `global_route`, and its request has no
+field for the pin-access step, the layer adjustment or the clock range
 ([2AMLogic/klayout-tools#10008](https://github.com/2AMLogic/klayout-tools/issues/10008)).
 The hook applies OpenROAD-flow-scripts' own sky130hd sequence where klt's
-script calls `global_route`, after printing one banner line. `route` reads
-that banner from the route stage's stdout log and binds the hook's committed
-bytes to the report as `global_route_hook`; `reproduce`, `check` and `attest`
-fail a report made without the hook or from other hook bytes. OpenROAD takes
-one command file, so the shim writes the wrapper to `$TMPDIR` and removes it
-when the stage ends.
+script calls `global_route` and logs the snapshot's SHA-256 on that call.
+`route` records `global_route_hook` only if every hook digest in the route
+stage's stdout matches the current hook. `reproduce`, `check` and `attest`
+also verify that binding. The shim executes OpenROAD with the snapshot open
+as an anonymous temporary file, so interrupting the engine releases it.
 
 ## Route input: tie cells and `signed`
 
@@ -216,18 +215,18 @@ The recipe takes about a third off every count and changes nothing structural.
 `flow/pnr/drc_fanout.py` on attempt 4's iteration-1 report, which OpenROAD
 caps at 10,000 records per type) breaks it down:
 
-- 9,917 `met1` shorts and 9,221 `met1` spacing violations between two signal
-  nets; clock nets are in 3 % of the records. `met3` and `met4` are not in
-  it.
+- On `met1`, 9,917 short records and 5,994 spacing records name two signal
+  nets. Another 3,224 spacing records name one signal net. Clock nets appear
+  in 3 % of all records. The report contains no `met3` or `met4` violations.
 - 9,137 distinct nets appear; 505 of them have 20 or more pins, against 825
   such nets in the design, and the largest single category is a short between
   two 3–4-pin nets. This is not a high-fanout problem.
 - 3,875 of the `met1` shorts are a 0.14 × 0.14 µm overlap: two minimum-width
   wire ends meeting on one track.
 
-The placement is not dense (`placement-statistics.txt`): 55 % of the
-non-tap cells stand alone, 45 % touch one to three others, and no run of
-touching cells is longer than 9. The rows therefore have room, and the `met1`
+Of the 123,569 cells included in `placement-statistics.txt`, 54.3 % stand
+alone, 44.6 % belong to runs of 2–4 touching cells, and 1.1 % belong to
+runs of 5–9. The reader found no longer runs. The rows have room, and the `met1`
 conflicts are between the short escapes that reach cell pins, which in
 `sky130_fd_sc_hd` sit on `li1` with `met1` as the lowest routing layer. Which
 pin escapes fail, and what resolves them, is the open question for the next

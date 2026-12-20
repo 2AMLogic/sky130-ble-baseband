@@ -9,7 +9,7 @@ route-input digest, was not made by the pinned klt and OpenROAD builds, or
 lacks the power grid the power-delivery item grades. A completed route must
 measure zero unwired multi-pin signal nets and have run the committed
 global-route hook. --record-stream binds the request and just-produced GDS to
-the report, and the hook once its banner is read in the route stage's stdout.
+the report, and the hook digest logged when the route stage ran it.
 Verification checks the request against flow/pnr/request.json by default, and
 --stream checks the GDS binding. With --compare it also fails when a field
 other than `engine_logs` differs from the committed report, or the stream the
@@ -49,14 +49,6 @@ def _hook_binding():
     return {"path": HOOK.as_posix(), "sha256": _sha256(ROOT / HOOK)}
 
 
-def _hook_line():
-    """The banner the committed hook prints, as it must appear in a route log."""
-    lines = [line for line in (ROOT / HOOK).read_text().splitlines() if f'puts "{HOOK_MARK}' in line]
-    if len(lines) != 1:
-        _fail(f"{HOOK}: expected exactly one banner `puts \"{HOOK_MARK}…\", found {len(lines)}")
-    return lines[0].split('"')[1]
-
-
 def bind_hook(report):
     """The route stage's own stdout must show the committed hook ran before its global route."""
     logs = [entry for entry in report.get("engine_logs") or []
@@ -68,9 +60,14 @@ def bind_hook(report):
         text = (ROOT / path).read_text() if path else ""
     except (OSError, TypeError, ValueError):
         text = ""
-    if _hook_line() not in text.splitlines():
+    records = [line for line in text.splitlines() if line.startswith(HOOK_MARK)]
+    if not records:
         _fail(f"route stage log {path!r} does not show the global-route hook banner")
-    report["global_route_hook"] = _hook_binding()
+    binding = _hook_binding()
+    expected = f"{HOOK_MARK}sha256={binding['sha256']}"
+    if any(record != expected for record in records):
+        _fail(f"route stage log {path!r} does not match the current {HOOK} sha256")
+    report["global_route_hook"] = binding
 
 
 def _pin(pattern, path):

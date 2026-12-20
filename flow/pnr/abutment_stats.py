@@ -1,60 +1,63 @@
-"""Abutment statistics of a placed DEF: run lengths of touching non-tap, non-clock cells per row.
+"""Run lengths of touching non-tap, non-clock cells per row of a placed DEF.
 
-    flow/pnr/abutment_stats.py ROUTED_OR_PLACED_DEF CELL_LEF
+    python3 flow/pnr/abutment_stats.py ROUTED_OR_PLACED_DEF CELL_LEF
 """
 import collections
 import re
 import sys
+from itertools import pairwise
+from pathlib import Path
 
-def_path, lef_path = sys.argv[1], sys.argv[2]
+def_path, lef_path = map(Path, sys.argv[1:])
 size = {}
 macro = None
-for line in open(lef_path):
-    if line.startswith("MACRO "):
-        macro = line.split()[1]
-    elif line.startswith("  SIZE ") and macro:
-        parts = line.split()
-        size[macro] = float(parts[1])
-        macro = None
-text = open(def_path).read()
-m = re.search(r"COMPONENTS (\d+) ;(.*?)END COMPONENTS", text, re.S)
+with lef_path.open() as lef:
+    for line in lef:
+        if line.startswith("MACRO "):
+            macro = line.split()[1]
+        elif line.startswith("  SIZE ") and macro:
+            size[macro] = float(line.split()[1])
+            macro = None
+text = def_path.read_text()
+m = re.search(r"COMPONENTS (\d+) ;(.*?)END COMPONENTS", text, re.DOTALL)
 rows = collections.defaultdict(list)
-for name, master, x, y in re.findall(r"-\s+(\S+)\s+(\S+)\s+\+ PLACED \( (\d+) (\d+) \)", m.group(2)):
-    if master.endswith("tapvpwrvgnd_1") or "fill" in master or "clkbuf" in master or "clkload" in master or "dlycell" in master:
+for master, x, y in re.findall(r"-\s+\S+\s+(\S+)\s+\+ PLACED \( (\d+) (\d+) \)", m.group(2)):
+    if master.endswith("tapvpwrvgnd_1") or any(kind in master for kind in ("fill", "clkbuf", "clkload", "dlycell")):
         continue
-    rows[int(y)].append((int(x), int(round(size[master] * 1000)), master))
-print("signal/other non-tap instances", sum(map(len, rows.values())))
+    rows[int(y)].append((int(x), round(size[master] * 1000)))
+
 run_hist = collections.Counter()
-both = left = right = alone = 0
-runs = []
-for y, cells in rows.items():
+for cells in rows.values():
     cells.sort()
-    run = [cells[0]]
-    for i, (x, w, master) in enumerate(cells):
-        prev_end = cells[i - 1][1] + cells[i - 1][0] if i else None
-        next_start = cells[i + 1][0] if i + 1 < len(cells) else None
-        l = prev_end is not None and x - prev_end <= 5
-        r = next_start is not None and next_start - (x + w) <= 5
-        if l and r:
-            both += 1
-        if l:
-            left += 1
-        if r:
-            right += 1
-        if not l and not r:
-            alone += 1
-        if l:
-            run.append((x, w, master))
+    length = 1
+    for (x, width), (next_x, _) in pairwise(cells):
+        if next_x - (x + width) <= 5:
+            length += 1
         else:
-            if len(run) >= 1:
-                runs.append((y, run))
-            run = [(x, w, master)]
-    runs.append((y, run))
-total = both + 0
+            run_hist[length] += 1
+            length = 1
+    run_hist[length] += 1
+
 n = sum(map(len, rows.values()))
-print(f"cells {n}: abutted both sides {both / n:.1%}, left {left / n:.1%}, right {right / n:.1%}, isolated {alone / n:.1%}")
-for lo, hi in ((1, 1), (2, 4), (5, 9), (10, 19), (20, 49), (50, 9999)):
-    sel = [r for _, r in runs if lo <= len(r) <= hi]
-    print(f"runs of {lo}-{hi} cells: {len(sel)} runs, {sum(map(len, sel)) / n:.1%} of cells")
-long = [(y, r) for y, r in runs if len(r) >= 50]
-print("long runs (>=50 cells):", len(long), "covering", f"{sum(len(r) for _, r in long) / n:.1%}", "of cells; sample run lengths", sorted(len(r) for _, r in long)[-10:])
+if sum(length * count for length, count in run_hist.items()) != n:
+    sys.exit("run lengths do not account for every included cell")
+# Every adjacent pair contributes one left contact and one right contact.
+contacts = sum((length - 1) * count for length, count in run_hist.items())
+both = sum((length - 2) * count for length, count in run_hist.items() if length > 2)
+
+
+def fraction(count):
+    return count / n if n else 0.0
+
+
+print("signal/other non-tap instances", n)
+print(f"cells {n}: abutted both sides {fraction(both):.1%}, left {fraction(contacts):.1%}, "
+      f"right {fraction(contacts):.1%}, isolated {fraction(run_hist[1]):.1%}")
+for lo, hi in ((1, 1), (2, 4), (5, 9), (10, 19), (20, 49), (50, None)):
+    selected = {length: count for length, count in run_hist.items() if length >= lo and (hi is None or length <= hi)}
+    cell_count = sum(length * count for length, count in selected.items())
+    label = f"{lo}-{hi}" if hi else f"{lo}+"
+    print(f"runs of {label} cells: {sum(selected.values())} runs, {fraction(cell_count):.1%} of cells")
+long_runs = sorted(length for length in run_hist.elements() if length >= 50)
+print(f"long runs (>=50 cells): {len(long_runs)} covering {fraction(sum(long_runs)):.1%} of cells; "
+      f"sample run lengths {long_runs[-10:]}")

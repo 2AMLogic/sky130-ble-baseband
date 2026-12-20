@@ -3,12 +3,12 @@ baseband_top.cts.def sha256 9943be2083ee75e1ecf7eb2fe8e481dd8377cc31d904f4a150c2
 (flow/pnr/abutment_stats.py on that DEF and the pinned sky130_fd_sc_hd.lef)
 signal/other non-tap instances 123569
 cells 123569: abutted both sides 6.3%, left 26.0%, right 26.0%, isolated 54.3%
-runs of 1-1 cells: 67678 runs, 54.8% of cells
+runs of 1-1 cells: 67044 runs, 54.3% of cells
 runs of 2-4 cells: 24095 runs, 44.6% of cells
 runs of 5-9 cells: 259 runs, 1.1% of cells
 runs of 10-19 cells: 0 runs, 0.0% of cells
 runs of 20-49 cells: 0 runs, 0.0% of cells
-runs of 50-9999 cells: 0 runs, 0.0% of cells
+runs of 50+ cells: 0 runs, 0.0% of cells
 long runs (>=50 cells): 0 covering 0.0% of cells; sample run lengths []
 nets by pin count (NETS section)
        1 pins: 151

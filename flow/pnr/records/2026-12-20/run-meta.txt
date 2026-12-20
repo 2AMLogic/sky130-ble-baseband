@@ -65,4 +65,4 @@ attempt6
   files: attempt6-route.tcl, attempt6-route.log (the route stage stdout, as flushed when killed)
 
 placement: placement-statistics.txt (flow/pnr/abutment_stats.py on baseband_top.cts.def)
-outcome: no routed stream. The recipe lowers every detailed-route count by about a third and does not make the route converge; the violations are met1 signal-to-signal shorts and spacing between the short escapes that reach li1 cell pins.
+outcome: no routed stream. The recipe lowers every detailed-route count by about a third and does not make the route converge; the leading met1 categories are shorts between two signal nets (9917), spacing records naming two signal nets (5994), and spacing records naming one signal net (3224).
