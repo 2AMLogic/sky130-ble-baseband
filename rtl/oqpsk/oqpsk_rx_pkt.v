@@ -98,7 +98,6 @@ module oqpsk_rx_pkt (
     reg [7:0]  b_sym;
     reg [31:0] b_idx;
     reg [7:0]  b_oct;
-    reg [8:0]  b_rssi;
     reg [4:0]  ph;
 
     wire [4:0] kk = {(b_edge == 2'd2), 4'd0} + {1'b0, ph[3:0] - 4'd2};   // chip within the symbol, ph 2..17
@@ -168,7 +167,6 @@ module oqpsk_rx_pkt (
                 b_crc_v  <= is_last;
                 b_crc    <= len_ge2 && (crc_n == 16'd0);
                 b_rssi_v <= is_last && len_ge2;
-                b_rssi   <= rssi_l;
                 ph       <= 5'd0;
                 if (is_last) begin
                     state      <= P_DONE;
@@ -198,7 +196,7 @@ module oqpsk_rx_pkt (
                     end
                     5'd20: begin
                         if (b_rssi_v) begin
-                            ev_valid <= 1'b1; ev_kind <= 4'd6; ev_index <= b_idx; ev_value <= {15'd0, b_rssi};
+                            ev_valid <= 1'b1; ev_kind <= 4'd6; ev_index <= b_idx; ev_value <= {15'd0, rssi_l};
                             rssi_valid <= 1'b1;
                         end
                         b_act <= 1'b0;

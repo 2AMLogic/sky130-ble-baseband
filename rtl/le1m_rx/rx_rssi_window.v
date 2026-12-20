@@ -22,7 +22,7 @@ module rx_rssi_window #(
     output wire [16:0] out_sum,         // window sum ending at the sample out_* belong to
     output wire [8:0]  out_rssi
 );
-    localparam PW = $clog2(WIN);
+    localparam PW = (WIN > 1) ? $clog2(WIN) : 1;
 
     reg [8:0]    mem [0:WIN-1];
     reg [PW-1:0] wp;
