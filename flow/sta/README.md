@@ -30,9 +30,12 @@ simulated.
 
 Scratch, under the gitignored `flow/build/sta/`: `estimate.json` and
 `routed.json` the reports of the last runs, `*.error.json` their error
-documents, `liberties.json` the fresh Liberty record `pins` compares. klt's
-own run tree, `flow/sta/.klt/sta/`, is removed before every run so it holds
-only that run's sessions.
+documents, `liberties.json` the fresh Liberty record `pins` compares.
+After a failure the driver moves klt's engine sessions from
+`flow/sta/.klt/sta/` into `flow/build/sta/STEM.failed/` and records the
+request digest there. A run of the other geometry can then use klt's
+working directory while the failed run remains available to record.
+Starting klt again for the same stem replaces that stem's scratch evidence.
 
 ## Running it
 

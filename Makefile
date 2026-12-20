@@ -179,7 +179,7 @@ sta-estimate:
 	flow/sta/run.sh estimate
 
 sta-record:
-	flow/sta/run.sh record $(STA_STEM)
+	flow/sta/run.sh record "$(STEM)"
 
 sta-check:
 	@flow/sta/run.sh check

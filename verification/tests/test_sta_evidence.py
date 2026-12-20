@@ -15,6 +15,7 @@ citable), and the record rule on the report's own bytes.
 import copy
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -212,6 +213,7 @@ def test_report_of_each_geometry_kind_passes():
 
 
 def test_report_defects_are_named():
+    assert "false_path_from" in _problem(_changed(_report(), false_path_from=["rst_n"]))
     assert "klt" in _problem(_changed(_report(), **{"provenance.klt_version": "0.10.0"}))
     assert "openroad" in _problem(_changed(_report(), engine_version="26Q3-9999-g000000000"))
     pdk = {"name": "sky130B", "source": "--pdk-root flag", "version": "open_pdks " + sta_check.PDK_REVISION}
@@ -279,6 +281,13 @@ def test_closes_timing_is_the_graders_rule():
     assert not sta_check.closes_timing(report)
 
 
+@pytest.mark.parametrize("setup", [None, float("nan"), float("inf")])
+def test_closure_requires_measured_setup_at_every_corner(setup):
+    report = _report()
+    report["corners"][-1]["worst_slack_ns"] = setup
+    assert not sta_check.closes_timing(report)
+
+
 # ---- the manifest citation and the run record ----
 
 def _manifest(entry):
@@ -334,6 +343,83 @@ def test_record_names_the_report_bytes(tmp_path):
     assert "bytes" in _message(sta_check.check_record, record, report, named)
     record.write_text(json.dumps(_changed(good, **{"report.sha256": "0" * 64})))
     assert "sha256" in _message(sta_check.check_record, record, report, named)
+
+
+@pytest.fixture
+def sta_checkout(tmp_path):
+    """A writable copy of the driver's evidence, with the read-only dependencies linked."""
+    shutil.copytree(FLOW_STA, tmp_path / "flow/sta", ignore=shutil.ignore_patterns(".klt", "__pycache__"))
+    shutil.copytree(ROOT / sta_check.REPORTS, tmp_path / sta_check.REPORTS)
+    manifest = Path("manifests/sky130-ble-baseband.json")
+    shutil.copy2(ROOT / manifest, tmp_path / manifest)
+    for path in ("flow/pnr", "flow/versions.mk", ".github", "verification", "Makefile"):
+        (tmp_path / path).symlink_to(ROOT / path)
+    return tmp_path
+
+
+def test_record_requires_a_stem(sta_checkout):
+    for command in (["make", "sta-record"], [sys.executable, "flow/sta/publish.py", "klayout-tools"]):
+        done = subprocess.run(command, cwd=sta_checkout, text=True, capture_output=True)
+        assert done.returncode and "usage:" in done.stderr
+        assert "Traceback" not in done.stderr
+
+
+def test_shell_check_requires_the_cited_report(sta_checkout):
+    def check():
+        return subprocess.run(["flow/sta/run.sh", "check"], cwd=sta_checkout, text=True, capture_output=True)
+
+    done = check()
+    assert done.returncode == 0, done.stderr
+    assert "6 corners" in done.stdout
+    manifest = sta_checkout / "manifests/sky130-ble-baseband.json"
+    document = json.loads(manifest.read_text())
+    citation = next(c for c in document["evidence"]["5"] if c["file"].startswith("manifests/reports/sta/"))
+    report = sta_checkout / citation["file"]
+    renamed = report.with_name("estimate-dec20.json")
+    report.rename(renamed)
+    done = check()
+    assert done.returncode and "missing cited STA report" in done.stderr
+    citation["file"] = renamed.relative_to(sta_checkout).as_posix()
+    manifest.write_text(json.dumps(document))
+    done = check()
+    assert done.returncode and "unsupported STA report" in done.stderr
+
+
+def test_failed_record_uses_only_the_archived_sessions(sta_checkout):
+    scratch = sta_checkout / "flow/build/sta"
+    scratch.mkdir(parents=True)
+    (scratch / "routed.json").touch()
+    (scratch / "routed.error.json").write_text("routed run failed\n")
+    logs = Path("flow/sta/.klt/sta")
+    session = Path("openroad-logs/test-invocation")
+    script = f"sta_baseband_top__{CORNERS[0]}.tcl"
+    shared = sta_checkout / logs
+    (shared / session).mkdir(parents=True)
+    invocation = {"script_name": script, "invocation_id": session.name, "returncode": 0,
+                  "script_path": {"path": str(logs / script)},
+                  "stdout_path": {"path": str(logs / session / "stdout.log")},
+                  "stderr_path": {"path": str(logs / session / "stderr.log")}}
+    (shared / session / "invocation.json").write_text(json.dumps(invocation))
+    (shared / session / "stdout.log").write_text("routed transcript\n")
+    (shared / session / "stderr.log").touch()
+    (shared / script).write_text("read_def routed.def\n")
+    command = ["flow/sta/run.sh", "record", "routed", "--failed", "failed-run"]
+    output = sta_checkout / "flow/sta/records/failed-run"
+    done = subprocess.run(command, cwd=sta_checkout, capture_output=True, text=True)
+    assert done.returncode and not output.exists()
+
+    archive = scratch / "routed.failed"
+    shutil.copytree(shared, archive)
+    (archive / "request.sha256").write_text(hashlib.sha256((FLOW_STA / "request.json").read_bytes()).hexdigest())
+    (shared / script).write_text("read_verilog estimate.v\n")
+    (shared / session / "stdout.log").write_text("estimate transcript\n")
+    done = subprocess.run(command, cwd=sta_checkout, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    attempt = json.loads((output / "attempt.json").read_text())
+    recorded, = attempt["sessions"]
+    assert attempt["request"]["path"] == "flow/sta/request.json"
+    assert (sta_checkout / recorded["script"]["path"]).read_text() == "read_def routed.def\n"
+    assert (sta_checkout / recorded["stdout"]["path"]).read_text() == "routed transcript\n"
 
 
 def test_cli_exit_codes_and_messages(tmp_path):

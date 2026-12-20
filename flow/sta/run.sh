@@ -74,15 +74,25 @@ pins() {
 }
 
 run() { # <stem>
-    local stem=$1 request rc=0
+    local stem=$1 request request_sha rc=0 failed="$SCRATCH/$1.failed"
     request=$(request_of "$stem")
+    mkdir -p "$SCRATCH"
+    # klt writes both requests' sessions beside the requests. Serialize runs
+    # with publication until each failure has its own transcripts.
+    exec 9>>"$SCRATCH/publish.lock"
+    flock -x 9
     inputs
     pins
-    rm -rf "$LOGS"
+    rm -rf "$LOGS" "$failed"
+    request_sha=$(sha "$request")
     klt sta "$request" --pdk "$VARIANT" --pdk-root "$PDK_ROOT" --format json \
         > "$SCRATCH/$stem.json" 2> "$SCRATCH/$stem.error.json" || rc=$?
     if [ "$rc" -ne 0 ]; then
-        echo "ERROR: klt sta $request exited $rc (engine logs under $LOGS/sta/, error in $SCRATCH/$stem.error.json):" >&2
+        if [ -d "$LOGS/sta" ]; then
+            mv "$LOGS/sta" "$failed"
+            printf '%s\n' "$request_sha" > "$failed/request.sha256"
+        fi
+        echo "ERROR: klt sta $request exited $rc (any engine logs under $failed/, error in $SCRATCH/$stem.error.json):" >&2
         python3 -c 'import json, sys
 text = open(sys.argv[1]).read()
 try:
@@ -96,29 +106,28 @@ print("\n".join(message.splitlines()[-3:]))' "$SCRATCH/$stem.error.json" >&2
 }
 
 check() {
-    local stem report request cited
-    cited=$(python3 -c 'import json, sys
-print(next((c["file"] for c in json.load(open(sys.argv[1]))["evidence"]["5"]
-            if str(c.get("file", "")).startswith("manifests/reports/sta/")), ""))' "$MANIFEST")
+    local stem report cited
+    cited=$(python3 -c 'import sys; sys.path.insert(0, "flow/sta"); import sta_check
+print(sta_check.sta_citation(sys.argv[1])["file"])' "$MANIFEST")
+    [ -f "$cited" ] || die "missing cited STA report: $cited"
+    stem=${cited##*/}
+    stem=${stem%.json}
+    python3 flow/sta/sta_check.py "$cited" --request "$(request_of "$stem")" \
+        --manifest "$MANIFEST" --record "flow/sta/records/$stem/record.json"
     for stem in routed estimate; do
         report=manifests/reports/sta/$stem.json
-        [ -f "$report" ] || continue
-        request=$(request_of "$stem")
-        if [ "$report" = "$cited" ]; then
-            python3 flow/sta/sta_check.py "$report" --request "$request" \
-                --manifest "$MANIFEST" --record "flow/sta/records/$stem/record.json"
-        else
-            python3 flow/sta/sta_check.py "$report" --request "$request"
-        fi
+        [[ "$report" != "$cited" && -f "$report" ]] || continue
+        python3 flow/sta/sta_check.py "$report" --request "$(request_of "$stem")"
     done
-    [ -n "$cited" ] || die "the block manifest cites no STA report under manifests/reports/sta/"
 }
 
 case "${1:-}" in
     inputs) inputs ;;
     sta) run routed ;;
     estimate) run estimate ;;
-    record) shift; python3 flow/sta/publish.py "$KLT_PIN" "$@" ;;
+    record) shift
+        case "${1:-}" in routed|estimate) ;; *) die "usage: flow/sta/run.sh record {routed|estimate} [--failed NAME]" ;; esac
+        python3 flow/sta/publish.py "$KLT_PIN" "$@" ;;
     verdict) python3 flow/sta/publish.py "$KLT_PIN" verdict ;;
     check) check ;;
     *) die "usage: flow/sta/run.sh {inputs|sta|estimate|record|verdict|check}" ;;

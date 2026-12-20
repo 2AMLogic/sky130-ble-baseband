@@ -243,74 +243,93 @@ def count_violation_rows(text):
 
 def record_failure(pin, stem, name):
     """Record a run klt did not complete: its error document and every corner session's transcript."""
+    if not name or Path(name).name != name or name in (".", ".."):
+        _fail("a failed record needs a directory name under flow/sta/records")
+    destination = RECORDS / name
+    if destination.exists():
+        _fail(f"{destination} already exists")
+    archive = SCRATCH / f"{stem}.failed"
     error_path = SCRATCH / f"{stem}.error.json"
-    if not error_path.exists() or (SCRATCH / f"{stem}.json").stat().st_size:
-        _fail(f"no failed run under {SCRATCH} for {stem}")  # the shell creates an empty report before klt runs
-    text = error_path.read_text()
-    out = ROOT / RECORDS / name
-    out.mkdir(parents=True, exist_ok=False)
+    metadata_files = sorted(archive.glob("openroad-logs/*/invocation.json"))
+    if not metadata_files or not error_path.is_file() or (SCRATCH / f"{stem}.json").stat().st_size:
+        _fail(f"no failed {stem} run with retained engine sessions under {SCRATCH}")
+    request_path = sta_check.REQUESTS[stem]
+    request_sha = (archive / "request.sha256").read_text().strip()
+    if request_sha != _sha256(request_path):
+        _fail(f"{request_path} changed since the failed {stem} run")
+    with tempfile.TemporaryDirectory(dir=RECORDS) as temp:
+        out = Path(temp) / name
+        out.mkdir()
+        error = _copy_error(error_path.read_text(), out)
+        sessions = [_copy_session(metadata, archive, out, destination) for metadata in metadata_files]
+        _write_json(out / "attempt.json", {
+            "schema": SCHEMA,
+            "recorded_utc": _now(),
+            "outcome": "klt sta did not complete; no report was written",
+            "request": {"path": request_path.as_posix(), "sha256": request_sha},
+            "tools": {"klt": pin.removeprefix("klayout-tools=="), "openroad": sta_check.OPENROAD_PIN},
+            "error_message": error.get("message"),
+            "sessions": sessions,
+        })
+        out.rename(destination)
+    print(f"recorded the failed {stem} run under {destination}")
+
+
+def _copy_error(text, out):
     try:
         error = json.loads(text).get("error") or {}
         (out / "klt-error.json").write_text(json.dumps(error, indent=2) + "\n")
     except ValueError:
         # An uncaught exception in klt: a traceback on stderr, not an error document.
-        error = {"message": text.strip().splitlines()[-1]}
+        error = {"message": text.strip().splitlines()[-1] if text.strip() else None}
         (out / "klt-traceback.txt").write_text(text)
-    sessions = []
-    for metadata in sorted(LOGS.glob("openroad-logs/*/invocation.json")):
-        invocation = json.loads(metadata.read_text())
-        corner = invocation["script_name"].removeprefix("sta_baseband_top__").removesuffix(".tcl")
-        script = ROOT / invocation["script_path"]["path"]
-        shutil.copy2(script, out / f"{corner}.tcl")
-        copies = {"script": {"path": (out / f"{corner}.tcl").relative_to(ROOT).as_posix(),
-                             "sha256": _sha256(script)}}
-        for key, suffix in (("stdout_path", ".stdout.log"), ("stderr_path", ".stderr.log")):
-            source = ROOT / invocation[key]["path"]
-            kept = out / f"{corner}{suffix}"
-            # A slow corner's electrical-violator table runs to tens of thousands of rows.
-            if suffix == ".stdout.log" and source.stat().st_size > (1 << 18):
-                kept = kept.with_suffix(".log.gz")
-                with gzip.open(kept, "wb", compresslevel=9) as zipped:
-                    zipped.write(source.read_bytes())
-            else:
-                shutil.copy2(source, kept)
-            copies[key.removesuffix("_path")] = {"path": kept.relative_to(ROOT).as_posix(),
-                                                 "sha256": _sha256(kept), "bytes": kept.stat().st_size}
-        sessions.append({"corner": corner, "invocation_id": invocation["invocation_id"],
-                         "returncode": invocation.get("returncode"),
-                         "violator_rows": count_violation_rows((ROOT / invocation["stdout_path"]["path"]).read_text()),
-                         **copies})
-    if not sessions:
-        _fail(f"no engine session under {LOGS} to record")
-    request_path = sta_check.REQUESTS[stem]
-    _write_json(out / "attempt.json", {
-        "schema": SCHEMA,
-        "recorded_utc": _now(),
-        "outcome": "klt sta did not complete; no report was written",
-        "request": {"path": request_path.as_posix(), "sha256": _sha256(ROOT / request_path)},
-        "tools": {"klt": pin.removeprefix("klayout-tools=="), "openroad": sta_check.OPENROAD_PIN},
-        "error_message": error.get("message"),
-        "sessions": sessions,
-    })
-    print(f"recorded the failed {stem} run under {RECORDS / name}")
+    return error
+
+
+def _copy_session(metadata, archive, out, destination):
+    invocation = json.loads(metadata.read_text())
+    corner = invocation["script_name"].removeprefix("sta_baseband_top__").removesuffix(".tcl")
+    if corner not in sta_check.USED_CORNERS:
+        _fail(f"unexpected corner in {metadata}: {corner}")
+    session = {"corner": corner, "invocation_id": invocation["invocation_id"],
+               "returncode": invocation.get("returncode")}
+    for key, suffix in (("script", ".tcl"), ("stdout", ".stdout.log"), ("stderr", ".stderr.log")):
+        relative = Path(invocation[f"{key}_path"]["path"]).relative_to(LOGS)
+        if ".." in relative.parts:
+            _fail(f"{metadata} names a path outside the engine logs")
+        source = archive / relative
+        kept = out / f"{corner}{suffix}"
+        if key == "stdout":
+            session["violator_rows"] = count_violation_rows(source.read_text())
+        if key == "stdout" and source.stat().st_size > (1 << 18):
+            kept = kept.with_suffix(".log.gz")
+            with gzip.open(kept, "wb", compresslevel=9) as zipped:
+                zipped.write(source.read_bytes())
+        else:
+            shutil.copy2(source, kept)
+        entry = {"path": (destination / kept.name).as_posix(), "sha256": _sha256(kept)}
+        if key != "script":
+            entry["bytes"] = kept.stat().st_size
+        session[key] = entry
+    return session
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (2, 3, 5):
-        sys.exit("usage: publish.py KLT_PIN STEM [--failed NAME] | publish.py KLT_PIN verdict")
+    usage = "usage: publish.py KLT_PIN {routed|estimate} [--failed NAME] | publish.py KLT_PIN verdict"
+    if len(sys.argv) not in (3, 5):
+        sys.exit(usage)
     pin, stem, *rest = sys.argv[1:]
+    if stem not in (*sta_check.REQUESTS, "verdict") or (rest and (stem == "verdict" or rest[0] != "--failed")):
+        sys.exit(usage)
     try:
+        SCRATCH.mkdir(parents=True, exist_ok=True)
         with (SCRATCH / "publish.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             if stem == "verdict":
                 regenerate_verdict(["uvx", "--from", pin, "klt"])
-            elif stem in sta_check.REQUESTS and not rest:
-                publish(["uvx", "--from", pin, "klt"], stem)
-            elif stem in sta_check.REQUESTS:
-                if rest[:1] != ["--failed"]:
-                    sys.exit("usage: publish.py KLT_PIN STEM [--failed NAME]")
+            elif rest:
                 record_failure(pin, stem, rest[1])
             else:
-                sys.exit("usage: publish.py KLT_PIN STEM [--failed NAME] | publish.py KLT_PIN verdict")
+                publish(["uvx", "--from", pin, "klt"], stem)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as exc:
         sys.exit(f"ERROR: STA publication: {exc}")

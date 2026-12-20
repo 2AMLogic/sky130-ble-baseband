@@ -212,6 +212,8 @@ def check(report, request, liberties):
     applied = {"applied": True, "setup_ns": UNCERTAINTY["setup_ns"], "hold_ns": None}
     if report.get("clock_uncertainty") != applied:
         _fail(f"clock_uncertainty is {report.get('clock_uncertainty')!r}, not {applied!r}")
+    if report.get("false_path_from") != constraints.get("false_path_from"):
+        _fail(f"false_path_from {report.get('false_path_from')!r} differs from the request")
     if (report.get("spef_path") is not None) != ("spef" in request):
         _fail(f"spef_path is {report.get('spef_path')!r} for a request that "
               f"{'names' if 'spef' in request else 'names no'} SPEF")
@@ -259,22 +261,22 @@ def _check_corner(corner, liberties):
 
 
 def closes_timing(report):
-    """The signoff grader's own rule: every corner constrained, setup and hold slack >= 0."""
+    """Every corner needs measured, nonnegative setup and any measured hold must pass."""
     corners = report.get("corners") or []
     for corner in corners:
         if corner.get("timing_status") != "constrained":
             return False
         for key in ("worst_slack_ns", "worst_hold_slack_ns"):
             value = corner.get(key)
-            if value is None:
+            if key == "worst_hold_slack_ns" and value is None:
                 continue
             if not _number(value) or abs(value) >= SENTINEL or value < 0:
                 return False
     return bool(corners)
 
 
-def check_citation(report, report_path, manifest_path):
-    """Fail unless the block manifest cites this report alone under item 5, bound to its artifact."""
+def sta_citation(manifest_path):
+    """Return the sole supported STA citation in item 5."""
     citations = (_load(manifest_path).get("evidence") or {}).get("5")
     if not isinstance(citations, list):
         _fail(f"item 5 of {manifest_path} cites no evidence list")
@@ -282,7 +284,14 @@ def check_citation(report, report_path, manifest_path):
            and str(citation.get("file", "")).startswith(REPORTS.as_posix() + "/")]
     if len(sta) != 1:
         _fail(f"item 5 of {manifest_path} must cite exactly one report under {REPORTS}/, found {len(sta)}")
-    citation = sta[0]
+    if sta[0]["file"] not in {f"{REPORTS}/{stem}.json" for stem in REQUESTS}:
+        _fail(f"item 5 cites an unsupported STA report: {sta[0]['file']!r}")
+    return sta[0]
+
+
+def check_citation(report, report_path, manifest_path):
+    """Fail unless the block manifest cites this report alone under item 5, bound to its artifact."""
+    citation = sta_citation(manifest_path)
     if citation.get("file") != report_path:
         _fail(f"item 5 cites {citation.get('file')!r}, not {report_path}")
     bound = (report.get("provenance") or {}).get("input", {}).get("content_hash")
