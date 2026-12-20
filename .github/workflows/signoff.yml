@@ -111,10 +111,11 @@ jobs:
         # edited request cannot relax them), the receipt digest it claims,
         # the Liberty record, the manifest citation and the run record's
         # digest of the report's own bytes, so an edited report, request or
-        # record fails here instead of riding the verdict. Bare Python: no
-        # klt, no PDK, no OpenROAD.
+        # record fails here instead of riding the verdict. The driver's
+        # `check` is shell around a stdlib-only Python checker: no klt, no
+        # PDK, no OpenROAD.
         run: |
-          python3 flow/sta/run.sh check
+          flow/sta/run.sh check
 
       - name: Re-run klt signoff and compare against the committed record
         run: |
