@@ -1,0 +1,15 @@
+{
+  "item1_sha256": "70e85b1559447827cd882f917ee2d2bef9eb5ac2f0a4cfeada6c103e1655ced2",
+  "item1_bytes": 14290441,
+  "route_input_sha256": "ed3df08fed5eab40ca8a25516f026f7cff499f1e36df597a014705038ed28d4b",
+  "route_input_bytes": 14604657,
+  "modules": 39,
+  "signed_declarations_stripped": 129,
+  "constant_bits_in_item1": 84,
+  "tie_cells": 84,
+  "constant_bits_on_ties": 84,
+  "item1_cells": 123485,
+  "route_input_cells": 123569,
+  "item1_area_um2": 1192023.2448,
+  "route_input_area_um2": 1192338.5472
+}

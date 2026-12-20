@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Thread-count shim for `klt place-and-route`, which starts `openroad` with no
+# `-threads` flag: OpenROAD then defaults to every core it can see, and its
+# placement and routing results depend on the thread count. The driver puts
+# this directory first on PATH and names the real binary in OPENROAD_REAL.
+# Same binary, same arguments, one pinned count: OPENROAD_THREADS (default 8).
+exec "${OPENROAD_REAL:?flow/pnr/run.sh must export OPENROAD_REAL}" \
+    -threads "${OPENROAD_THREADS:-8}" "$@"

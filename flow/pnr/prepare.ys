@@ -1,0 +1,27 @@
+# Tie-cell preparation of the item-1 netlist for place-and-route (run as
+# `yosys -c` by flow/pnr/run.sh). Inputs from the environment:
+#   PREP_LIB      pinned liberty corner (flow/versions.mk)
+#   PREP_ITEM1    the mapped netlist, already checked against the receipt
+#   PREP_OUT      run directory for the stat reports
+#   PREP_NETLIST  tie-mapped netlist to write (run.sh then strips `signed`)
+# OpenROAD types the nets OpenSTA's Verilog reader makes for bare constant
+# drivers as POWER/GROUND, and TritonRoute refuses to route them (DRT-0305).
+# hilomap replaces every constant bit with an output of the library's own tie
+# cell, the step `klt synthesize` runs at the end of its own script. The
+# canonical synthesis netlist is left as it is: this derivative is rebuilt in
+# scratch from the receipt on every run and hashed separately.
+set lib  $::env(PREP_LIB)
+set item $::env(PREP_ITEM1)
+set out  $::env(PREP_OUT)
+set net  $::env(PREP_NETLIST)
+yosys read_liberty -lib $lib
+# Preserve library pin directions for the final emitted-Verilog driver check.
+yosys write_json $out/cell_ports.json
+yosys read_verilog $item
+yosys hierarchy -check -top baseband_top
+yosys check -mapped -assert
+yosys tee -o $out/stat_item1.txt stat -liberty $lib
+yosys hilomap -hicell sky130_fd_sc_hd__conb_1 HI -locell sky130_fd_sc_hd__conb_1 LO
+yosys check -mapped -assert
+yosys tee -o $out/stat_route_input.txt stat -liberty $lib
+yosys write_verilog -noattr $net

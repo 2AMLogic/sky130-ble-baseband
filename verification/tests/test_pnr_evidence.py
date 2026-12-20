@@ -1,0 +1,489 @@
+"""Controls for the place-and-route evidence checkers under flow/pnr/.
+
+`check_route_input.py` is driven on a tiny netlist pair built the way Yosys
+leaves one: constants in `assign`s and on a cell input, a `signed` wire, and
+after `hilomap` a tie cell per constant bit with new internal wires and
+renamed connections. The positive control passes; each negative control
+changes one thing a broken preparation could do and must be named by the
+failure.
+
+`report_check.py` is driven on a minimal `klt place-and-route` response: the
+route-input digest, the two tool pins and the power grid are each wrong in
+turn, and the compare step must ignore `engine_logs` but nothing else.
+"""
+
+import copy
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+FLOW_PNR = Path(__file__).resolve().parents[2] / "flow" / "pnr"
+sys.path.insert(0, str(FLOW_PNR))
+import check_route_input  # noqa: E402
+import report_check  # noqa: E402
+import attest  # noqa: E402
+
+ITEM1 = """module top(a, y, k);
+  input a;
+  wire a;
+  output y;
+  wire y;
+  output [1:0] k;
+  wire [1:0] k;
+  wire signed [1:0] w;
+  sky130_fd_sc_hd__inv_1 _1_ (
+    .A(a),
+    .Y(w[0])
+  );
+  sky130_fd_sc_hd__buf_2 _2_ (
+    .A(1'h1),
+    .X(y)
+  );
+  assign k = { w[1], 1'h0 };
+  assign w[1] = 1'h1;
+endmodule
+"""
+
+ROUTE_INPUT = """module top(a, y, k);
+  input a;
+  wire a;
+  output y;
+  wire y;
+  output [1:0] k;
+  wire [1:0] k;
+  wire [1:0] w;
+  wire t0;
+  wire t1;
+  wire t2;
+  wire _w0_;
+  sky130_fd_sc_hd__conb_1 _c0_ (
+    .HI(t0)
+  );
+  sky130_fd_sc_hd__conb_1 _c1_ (
+    .LO(t1)
+  );
+  sky130_fd_sc_hd__conb_1 _c2_ (
+    .HI(t2)
+  );
+  sky130_fd_sc_hd__inv_1 _1_ (
+    .A(a),
+    .Y(_w0_)
+  );
+  assign w[0] = _w0_;
+  sky130_fd_sc_hd__buf_2 _2_ (
+    .A(t0),
+    .X(y)
+  );
+  assign k = { w[1], t1 };
+  assign w[1] = t2;
+endmodule
+"""
+
+STAT = """=== design hierarchy ===
+{cells:8d} {area:6.2f} baseband_top
+
+   Chip area for top module '\\baseband_top': {area:.6f}
+"""
+
+
+def _write(tmp_path, route_input=ROUTE_INPUT, item1=ITEM1):
+    paths = [tmp_path / name for name in ("item1.v", "route.v", "stat1.txt", "stat2.txt", "cell_ports.json")]
+    paths[0].write_text(item1)
+    paths[1].write_text(route_input)
+    paths[2].write_text(STAT.format(cells=3, area=20.0))
+    paths[3].write_text(STAT.format(cells=6, area=31.26))
+    directions = {
+        "sky130_fd_sc_hd__inv_1": {"A": "input", "Y": "output"},
+        "sky130_fd_sc_hd__buf_2": {"A": "input", "X": "output"},
+    }
+    paths[4].write_text(json.dumps({"modules": {
+        name: {"ports": {pin: {"direction": direction} for pin, direction in pins.items()}}
+        for name, pins in directions.items()
+    }}))
+    return paths
+
+
+def test_route_input_is_item1_plus_tie_cells(tmp_path):
+    summary = check_route_input.main(*_write(tmp_path))
+    assert summary["tie_cells"] == 3
+    assert summary["constant_bits_in_item1"] == summary["constant_bits_on_ties"] == 3
+    assert summary["signed_declarations_stripped"] == 1
+    assert summary["item1_cells"] == 3 and summary["route_input_cells"] == 6
+    assert summary["item1_area_um2"] == 20.0 and summary["route_input_area_um2"] == 31.26
+    assert len(summary["item1_sha256"]) == len(summary["route_input_sha256"]) == 64
+
+
+@pytest.mark.parametrize("needle, replacement, reason", [
+    ("    .A(t0),\n    .X(y)", "    .A(a),\n    .X(y)", "connectivity differs"),
+    ("    .A(t0),\n    .X(y)", "    .A(1'h1),\n    .X(y)",
+     "still connected without a tie cell"),
+    ("  assign w[1] = t2;", "  assign w[1] = t1;", "connectivity differs"),
+    ("  assign w[1] = t2;", "  assign t2 = w[1];", "connectivity differs"),
+    ("module top(a, y, k);", "module top(y, a, k);", "port list differs"),
+    ("    .HI(t0)", "    .HI(1'h1)", "tie cell pin HI"),
+    ("    .HI(t0)", "    .LO(t0)", "connectivity differs"),
+    ("  assign k = { w[1], t1 };", "  assign k = { w[1], 1'h0 };",
+     "still connected without a tie cell"),
+    ("  wire [1:0] w;", "  wire signed [1:0] w;", "`signed` qualifier"),
+    ("  wire [1:0] w;", "  wire [0:0] w;", "outside declared range"),
+    (".Y(_w0_)", ".Y(w[2])", "outside declared range"),
+    (".X(y)", ".X(w[2:1])", "outside declared range"),
+    ("assign w[1] = t2", "assign w[2:2] = t2", "outside declared range"),
+    ("{ w[1], t1 }", "{ w[1:2], t1 }", "outside declared range"),
+    (".X(y)", ".X(y[0])", "select on scalar"),
+    ("  output [1:0] k;", "  input [1:0] k;", "port list differs"),
+])
+def test_route_input_drift_is_named(tmp_path, needle, replacement, reason):
+    paths = _write(tmp_path, ROUTE_INPUT.replace(needle, replacement))
+    with pytest.raises(SystemExit) as exc:
+        check_route_input.main(*paths)
+    assert reason in str(exc.value.code)
+
+
+def test_cell_output_alias_must_drive_towards_the_port(tmp_path):
+    route_input = ROUTE_INPUT.replace("  wire t0;", "  wire t0;\n  wire y_driver;")
+    route_input = route_input.replace("    .X(y)", "    .X(y_driver)")
+    route_input = route_input.replace("  assign k =", "  assign y = y_driver;\n  assign k =")
+    check_route_input.main(*_write(tmp_path, route_input))
+    reversed_assign = route_input.replace("assign y = y_driver;", "assign y_driver = y;")
+    with pytest.raises(SystemExit, match="connectivity differs"):
+        check_route_input.main(*_write(tmp_path, reversed_assign))
+
+
+@pytest.mark.parametrize("bounds", ["3:2", "2:3"])
+def test_part_selects_follow_the_declared_direction(bounds):
+    first, last = map(int, bounds.split(":"))
+    widths = {"w": (first, last)}
+    assert check_route_input._bits(f"w[{bounds}]", widths) == [("net", "w", first), ("net", "w", last)]
+    with pytest.raises(SystemExit, match="reverses declared range"):
+        check_route_input._bits(f"w[{last}:{first}]", widths)
+
+
+def test_a_tie_cell_driving_both_values_is_a_conflict(tmp_path):
+    route_input = ROUTE_INPUT.replace("    .HI(t0)", "    .HI(t1)")
+    with pytest.raises(SystemExit) as exc:
+        check_route_input.main(*_write(tmp_path, route_input))
+    assert "tie conflict" in str(exc.value.code)
+
+
+DIGEST = "0" * 64
+REQUEST = FLOW_PNR / "request.json"
+VARIANT = report_check._pin(r"^PDK_VARIANT *:= *(\S+)", "flow/versions.mk")
+REVISION = report_check._pin(r"^PDK_REV *:= *(\S+)", "flow/versions.mk")
+REPORT = {
+    "status": "ok",
+    "stage_reached": "route",
+    "engine_version": report_check._pin(r"^OPENROAD_VERSION *:= *(\S+)", "flow/versions.mk"),
+    "hdl_toplevel": "baseband_top",
+    "request_sha256": hashlib.sha256(REQUEST.read_bytes()).hexdigest(),
+    "congestion": {"completeness": {"signal_net_count": 2, "unrouted_net_count": 0}},
+    "power": {"pdn": True, "tapcell_master": "sky130_fd_sc_hd__tapvpwrvgnd_1", "placed": {}},
+    "provenance": {
+        "pdk": {"name": VARIANT, "version": f"open_pdks {REVISION}", "source": "explicit"},
+        "klt_version": report_check._pin(r"pip install klayout-tools==(\S+)",
+                                         ".github/workflows/signoff.yml"),
+        "input": {"content_hash": "sha256:" + DIGEST, "role": "netlist"},
+        "deck": {"content_hash": "sha256:" + "1" * 64},
+    },
+    "die_area_um2": 3050300.0,
+    "core_area_um2": 2977110.0,
+    "utilization_pct": 41.7208,
+    "wirelength_um": 6315218.0,
+    "timing_status": "constrained",
+    "worst_slack_ns": 1.5,
+    "nominal_hold_slack_ns": 0.2,
+    "corners": [],
+    "gds_path": {"path": "run.gds", "scope": "repo"},
+    "def_path": {"path": "run.def", "scope": "repo"},
+    "verilog_path": {"path": "run.v", "scope": "repo"},
+    "engine_logs": [{"invocation_id": "one"}],
+}
+
+
+def test_report_binds_the_route_input_and_the_pins():
+    report = copy.deepcopy(REPORT)
+    assert report_check.check(report, DIGEST, REQUEST) is report
+
+
+@pytest.mark.parametrize("mutate, reason", [
+    (lambda r: r["provenance"]["input"].__setitem__("content_hash", "sha256:" + "9" * 64),
+     "is not the route input's"),
+    (lambda r: r["provenance"].__setitem__("klt_version", "0.8.0"), "not the signoff pin"),
+    (lambda r: r["provenance"].pop("pdk"), "PDK"),
+    (lambda r: r["provenance"]["pdk"].update(name="sky130B"), "sky130B"),
+    (lambda r: r["provenance"]["pdk"].update(version=f"open_pdks {REVISION[:7]}"), "open_pdks"),
+    (lambda r: r["provenance"]["pdk"].update(compatibility={"status": "mismatch"}), "mismatch"),
+    (lambda r: r.__setitem__("engine_version", "26Q3-0000-g000000000"),
+     "not the flow/versions.mk pin"),
+    (lambda r: r["power"].__setitem__("pdn", False), "no power grid"),
+    (lambda r: r["power"].__setitem__("tapcell_master", None), "no power grid"),
+    (lambda r: r.__setitem__("stage_reached", "cts"), "stage_reached is 'cts'"),
+    (lambda r: r.pop("core_area_um2"), "missing or invalid core_area_um2"),
+    (lambda r: r.__setitem__("def_path", None), "missing or non-portable def_path"),
+    (lambda r: r.pop("request_sha256"), "request_sha256"),
+    (lambda r: r.pop("congestion"), "signal_net_count"),
+    (lambda r: r["congestion"].pop("completeness"), "signal_net_count"),
+])
+def test_report_failures_are_named(mutate, reason):
+    report = copy.deepcopy(REPORT)
+    mutate(report)
+    with pytest.raises(SystemExit) as exc:
+        report_check.check(report, DIGEST, REQUEST)
+    assert reason in str(exc.value)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("signal_net_count", None), ("signal_net_count", 0), ("signal_net_count", True),
+    ("unrouted_net_count", None), ("unrouted_net_count", 1), ("unrouted_net_count", -1),
+    ("unrouted_net_count", False), ("unrouted_net_count", 0.0),
+])
+def test_report_requires_measured_signal_net_counts(field, value):
+    report = copy.deepcopy(REPORT)
+    counts = report["congestion"]["completeness"]
+    if value is None:
+        del counts[field]
+    else:
+        counts[field] = value
+    with pytest.raises(SystemExit, match=field):
+        report_check.check(report, DIGEST, REQUEST)
+
+
+def test_compare_ignores_only_engine_logs(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    stream = tmp_path / "layout.gds"
+    fresh_gds = tmp_path / "run.gds"
+    stream.write_bytes(b"stream bytes")
+    fresh_gds.write_bytes(b"stream bytes")
+    (tmp_path / "run.def").write_bytes(b"")
+    (tmp_path / "run.v").write_bytes(b"")
+    fresh = copy.deepcopy(REPORT)
+    committed = copy.deepcopy(REPORT)
+    committed["engine_logs"] = [{"invocation_id": "two"}]
+    assert "reproduces the committed report" in report_check.compare(fresh, committed, stream)
+    assert "41.7208" in report_check.summary(fresh)
+    committed["wirelength_um"] = 1.0
+    with pytest.raises(SystemExit) as exc:
+        report_check.compare(fresh, committed, stream)
+    assert "['wirelength_um']" in str(exc.value)
+    committed["wirelength_um"] = fresh["wirelength_um"]
+    stream.write_bytes(b"edited")
+    with pytest.raises(SystemExit) as exc:
+        report_check.compare(fresh, committed, stream)
+    assert "is not the committed stream's" in str(exc.value)
+
+
+def _cli(script, *args, cwd):
+    return subprocess.run([sys.executable, str(FLOW_PNR / script), *map(str, args)],
+                          cwd=cwd, capture_output=True, text=True)
+
+
+def test_installed_pdk_identity_with_identical_liberty(tmp_path):
+    # Exercise the driver's attest entry point with prior evidence in place.
+    flow = tmp_path / "flow"
+    (flow / "pnr").mkdir(parents=True)
+    for script in ("pdk_check.py", "run.sh"):
+        shutil.copy2(FLOW_PNR / script, flow / "pnr")
+    shutil.copy2(FLOW_PNR.parent / "versions.mk", flow)
+    (flow / "build/pnr/out").mkdir(parents=True)
+    (flow / "build/pnr/out/baseband_top.gds").write_bytes(b"new stream")
+    (flow / "build/pnr/pnr.json").write_text("{}")
+    previous = {}
+    for name in ("layout/baseband_top.gds", "manifests/reports/pnr.json", "manifests/item2-attestation.json",
+                 "manifests/sky130-ble-baseband.json", "manifests/sky130-ble-baseband.signoff.json"):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        previous[path] = f"previous {name}".encode()
+        path.write_bytes(previous[path])
+    liberty = b"identical Liberty bytes"
+    (flow / "synth").mkdir()
+    (flow / "synth/liberty_record.txt").write_text(f"liberty_sha256: {hashlib.sha256(liberty).hexdigest()}\n")
+    for install, node, revision, valid in [
+        ("pinned", VARIANT, REVISION, True),
+        ("other-revision", VARIANT, "1" * 40, False),
+        ("other-variant", "sky130B", REVISION, False),
+    ]:
+        tree = tmp_path / install / VARIANT
+        (tree / ".config").mkdir(parents=True)
+        (tree / ".config/nodeinfo.json").write_text(json.dumps({"node": node}))
+        (tree / "SOURCES").write_text(f"open_pdks {revision}\n")
+        lib = tree / "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib"
+        lib.parent.mkdir(parents=True)
+        lib.write_bytes(liberty)
+        if valid:
+            result = _cli("pdk_check.py", tree, VARIANT, REVISION, cwd=tmp_path)
+            assert result.returncode == 0, result.stderr
+        else:
+            result = subprocess.run(["bash", flow / "pnr/run.sh", "attest"], cwd=tmp_path, capture_output=True,
+                                    text=True, env={**os.environ, "PDK_ROOT": str(tree.parent)})
+            assert result.returncode != 0 and (node if node != VARIANT else revision) in result.stderr
+            assert {p: p.read_bytes() for p in previous} == previous
+
+
+@pytest.mark.parametrize("counts", [{"signal_net_count": 2, "unrouted_net_count": 1},
+                                    {"signal_net_count": 2}])
+def test_incomplete_route_cannot_record_stream(tmp_path, counts):
+    report = copy.deepcopy(REPORT)
+    report["congestion"]["completeness"] = counts
+    del report["request_sha256"]
+    path = tmp_path / "pnr.json"
+    raw = json.dumps(report)
+    path.write_text(raw)
+    (tmp_path / "run.gds").write_bytes(b"stream bytes")
+    result = _cli("report_check.py", path, DIGEST, "--request", REQUEST,
+                  "--record-stream", "run.gds", cwd=tmp_path)
+    assert result.returncode != 0 and "unrouted_net_count" in result.stderr
+    assert path.read_text() == raw
+
+
+def test_report_cli_records_and_compares_stream(tmp_path):
+    request = tmp_path / "flow/pnr/request.json"
+    request.parent.mkdir(parents=True)
+    request.write_bytes(REQUEST.read_bytes())
+    (tmp_path / "run.gds").write_bytes(b"stream bytes")
+    (tmp_path / "layout.gds").write_bytes(b"stream bytes")
+    fresh = tmp_path / "fresh.json"
+    raw = copy.deepcopy(REPORT)
+    del raw["request_sha256"]
+    fresh.write_text(json.dumps(raw))
+    snapshot = tmp_path / "run-request.json"
+    snapshot.write_bytes(request.read_bytes())
+    result = _cli("report_check.py", fresh, DIGEST, "--request", snapshot,
+                  "--record-stream", "run.gds", cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(fresh.read_text())["request_sha256"] == REPORT["request_sha256"]
+    committed = tmp_path / "committed.json"
+    committed.write_bytes(fresh.read_bytes())
+    result = _cli("report_check.py", fresh, DIGEST, "--compare", committed,
+                  "--stream", "layout.gds", cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert "reproduces the committed report" in result.stdout
+    (tmp_path / "layout.gds").write_bytes(b"changed stream")
+    result = _cli("report_check.py", fresh, DIGEST, "--compare", committed,
+                  "--stream", "layout.gds", cwd=tmp_path)
+    assert result.returncode != 0
+    assert "does not match report gds_sha256" in result.stderr
+    (tmp_path / "layout.gds").write_bytes(b"stream bytes")
+    changed = json.loads(request.read_text())
+    changed["seed"] += 1
+    request.write_text(json.dumps(changed))
+    result = _cli("report_check.py", committed, DIGEST, "--stream", "layout.gds", cwd=tmp_path)
+    assert result.returncode != 0 and "request_sha256" in result.stderr
+
+
+def _envelope(stream, data, top="baseband_top"):
+    bound = "sha256:" + hashlib.sha256(data).hexdigest()
+    return {
+        "status": "pass", "t1_item": 2,
+        "provenance": {"input": {"path": {"path": str(stream), "scope": "repo"}, "content_hash": bound}},
+        "attestation": {"checks": [{"check": "top_cell_non_empty", "passed": True, "top_cells": [top]}]},
+    }
+
+
+def test_evidence_checker_cli(tmp_path):
+    data = b"stream bytes"
+    (tmp_path / "layout.gds").write_bytes(data)
+    envelope = _envelope("layout.gds", data)
+    (tmp_path / "envelope.json").write_text(json.dumps(envelope))
+    (tmp_path / "manifest.json").write_text(json.dumps({"evidence": {"2": {
+        "file": "envelope.json", "content_hash": envelope["provenance"]["input"]["content_hash"],
+    }}}))
+    result = _cli("evidence_check.py", "layout.gds", "envelope.json", "manifest.json", cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    (tmp_path / "layout.gds").write_bytes(b"changed stream")
+    result = _cli("evidence_check.py", "layout.gds", "envelope.json", "manifest.json", cwd=tmp_path)
+    assert result.returncode != 0 and "hashes to" in result.stderr
+
+
+@pytest.mark.parametrize("failure", ["empty_report", "input_digest", "stream_path", "changed_stream",
+                                     "unrouted", "missing_count", "changed_seed", "changed_floorplan",
+                                     "wrong_pdk_revision", "pdk_mismatch", "wrong_top", "grade_unmet", "success"])
+def test_attest_validates_before_publication(tmp_path, monkeypatch, failure):
+    monkeypatch.chdir(tmp_path)
+    subprocess.run(["git", "init", "-q"], check=True)
+    scratch = Path("scratch")
+    (scratch / "out").mkdir(parents=True)
+    scratch_stream = scratch / "out/baseband_top.gds"
+    data = b"route stream"
+    scratch_stream.write_bytes(data)
+    report = copy.deepcopy(REPORT)
+    request = Path("flow/pnr/request.json")
+    request.parent.mkdir(parents=True)
+    request.write_bytes(REQUEST.read_bytes())
+    report["gds_path"]["path"] = str(scratch_stream)
+    report["gds_sha256"] = hashlib.sha256(data).hexdigest()
+    if failure == "input_digest":
+        report["provenance"]["input"]["content_hash"] = "sha256:" + "1" * 64
+    elif failure == "stream_path":
+        report["gds_path"]["path"] = "other.gds"
+    elif failure == "changed_stream":
+        scratch_stream.write_bytes(b"changed")
+    elif failure == "unrouted":
+        report["congestion"]["completeness"]["unrouted_net_count"] = 1
+    elif failure == "missing_count":
+        del report["congestion"]["completeness"]["unrouted_net_count"]
+    elif failure == "wrong_pdk_revision":
+        report["provenance"]["pdk"]["version"] = "open_pdks " + "1" * 40
+    elif failure == "pdk_mismatch":
+        report["provenance"]["pdk"]["compatibility"] = {"status": "mismatch"}
+    elif failure in ("changed_seed", "changed_floorplan"):
+        changed = json.loads(request.read_text())
+        if failure == "changed_seed":
+            changed["seed"] += 1
+        else:
+            changed["floorplan"]["utilization_pct"] -= 10
+        request.write_text(json.dumps(changed))
+    (scratch / "pnr.json").write_text("" if failure == "empty_report" else json.dumps(report))
+    report_path, stream, envelope, manifest, verdict = map(Path, (
+        "report.json", "layout.gds", "envelope.json", "manifest.json", "verdict.json"))
+    manifest.write_text('{"evidence": {}}')
+    for path in (report_path, stream, envelope, verdict):
+        path.write_bytes(b"older evidence")
+    files = (report_path, stream, envelope, manifest, verdict)
+    previous = {p: p.read_bytes() for p in files}
+
+    # Simulate KLT's two responses; its actual stream/grade contract is also
+    # exercised with the pinned tool in the attended verification.
+    fake = tmp_path / "fake_klt.py"
+    fake.write_text("import json, sys\nfrom pathlib import Path\n"
+                    "if '--attest' in sys.argv:\n"
+                    f"    Path({str(envelope)!r}).write_text({json.dumps(_envelope(stream, data, 'unrelated' if failure == 'wrong_top' else 'baseband_top'))!r})\n"
+                    "else:\n"
+                    f"    print({json.dumps({'items': [{'tier': 'T1', 'id': 2, 'status': 'unmet' if failure == 'grade_unmet' else 'met'}]})!r})\n"
+                    "    sys.exit(3)\n")
+    args = ([sys.executable, str(fake)], DIGEST, scratch, report_path, stream, envelope, manifest, verdict)
+    if failure == "success":
+        attest.attest(*args)
+        assert stream.read_bytes() == data
+        assert json.loads(verdict.read_text())["items"][0]["status"] == "met"
+    else:
+        with pytest.raises((SystemExit, ValueError, subprocess.CalledProcessError)):
+            attest.attest(*args)
+        assert {p: p.read_bytes() for p in files} == previous
+
+
+def test_publication_failure_rolls_back(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    stage = Path("stage")
+    stage.mkdir()
+    first, second = Path("first"), Path("second")
+    first.write_bytes(b"previous")
+    for path in (first, second):
+        (stage / path).write_bytes(b"staged")
+    replace = attest.os.replace
+
+    def interrupted(src, dst):
+        if src == stage / second:
+            raise InterruptedError("interrupt after first replacement")
+        replace(src, dst)
+
+    monkeypatch.setattr(attest.os, "replace", interrupted)
+    with pytest.raises(InterruptedError):
+        attest.publish(stage, (first, second))
+    assert first.read_bytes() == b"previous"
+    assert not second.exists()
