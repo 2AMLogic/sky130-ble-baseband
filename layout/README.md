@@ -68,8 +68,8 @@ grades the evidence before publishing it at the final repository-relative paths.
 
 The OpenROAD that klt starts is the shim in `flow/pnr/bin/`. It pins the
 thread count and gives the engine its stage on standard input instead of as a
-filename: the committed hook first, then klt's stage script sourced under
-`catch`, so a failing stage still stops the run and exits 1. Standard input is
+filename: the committed hook first, then klt's stage script. Both execute under
+`catch`, so a failure in either stops the run and exits 1. Standard input is
 the one channel every engine gets. This worker's `openroad` is a container
 wrapper that mounts only the checkout, the PDK and the temp directory, passes
 no descriptor above 2 and exports no `KLT_*` variable; on it the earlier shim,

@@ -104,7 +104,7 @@ global_route -verbose -congestion_report_file $out/congestion.rpt
 
 set drargs [list -output_drc $out/drc.rpt -output_maze $out/maze.log -or_seed 1 -droute_end_iter $enditer]
 if {$dr ne ""} { set drargs [concat $drargs $dr] }
-eval detailed_route {*}$drargs
+detailed_route {*}$drargs
 
 write_db $out/route.odb
 if {$post ne ""} { eval $post }

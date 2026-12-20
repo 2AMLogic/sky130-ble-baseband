@@ -442,6 +442,53 @@ def test_shim_stops_a_failing_stage_and_exits_nonzero(tmp_path):
     assert "engine said no" in result.stderr
 
 
+@pytest.mark.parametrize("engine_setup,hook_prefix,reason", [
+    ("", "", 'can\'t rename "::global_route"'),
+    ("proc global_route {} {}", 'error "hook initialization failed"\n', "hook initialization failed"),
+])
+def test_shim_stops_on_hook_initialization_failure(tmp_path, engine_setup, hook_prefix, reason):
+    pnr = tmp_path / "flow/pnr"
+    (pnr / "bin").mkdir(parents=True)
+    shim = pnr / "bin/openroad"
+    shutil.copy2(FLOW_PNR / "bin/openroad", shim)
+    (pnr / "global_route_hook.tcl").write_bytes(
+        hook_prefix.encode() + (FLOW_PNR / "global_route_hook.tcl").read_bytes()
+    )
+    stage = tmp_path / "route.tcl"
+    stage.write_text('puts "STAGE_RAN"\n')
+    engine = tmp_path / "engine"
+    # Direct stdin has the same error-and-continue behavior as the stage test.
+    engine.write_text(f"""#!/bin/sh
+{{ printf '%s\\n' '{engine_setup}'; cat; }} | tclsh
+""")
+    engine.chmod(0o755)
+    result = subprocess.run([shim, "-no_init", "-exit", stage], text=True, capture_output=True,
+                            env={**os.environ, "OPENROAD_REAL": str(engine)})
+    assert result.returncode == 1
+    assert "STAGE_RAN" not in result.stdout
+    assert reason in result.stderr
+
+
+def test_leaf_reproduction_preserves_report_paths(tmp_path):
+    checkout = tmp_path / "alternate checkout"
+    checkout.mkdir()
+    engine = tmp_path / "engine.tcl"
+    engine.write_text("""# Record the detailed routing call; stub the remaining OpenROAD commands.
+proc detailed_route {args} {foreach arg $args {puts $arg}}
+proc unknown {args} {}
+source [lindex $argv 0]
+""")
+    repro = FLOW_PNR / "records/2026-12-20/repro-le1m_rx_disc.tcl"
+    result = subprocess.run(["tclsh", engine, repro], cwd=checkout, text=True, capture_output=True,
+                            env={**os.environ, "PDK_ROOT": str(tmp_path / "pdk")})
+    out = checkout / "flow/build/pnr/repro-le1m_rx_disc"
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [
+        "-output_drc", str(out / "drc.rpt"), "-output_maze", str(out / "maze.log"),
+        "-or_seed", "1", "-droute_end_iter", "64", "REPRO_DONE",
+    ]
+
+
 def test_abutment_counts_each_cell_once_per_row(tmp_path):
     lef = tmp_path / "cell.lef"
     lef.write_text("MACRO cell\n  SIZE 1 BY 2 ;\nEND cell\n")

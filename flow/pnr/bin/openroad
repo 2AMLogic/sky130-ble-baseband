@@ -3,8 +3,8 @@
 
 klt launches `openroad -no_init -exit -metrics M stage.tcl`. The shim pins the
 thread count and, rather than handing the engine that filename, feeds it one
-command on standard input: the committed global-route hook, then the stage
-sourced under `catch`, so a failing stage still stops the run and exits 1.
+script on standard input: the committed global-route hook, then the stage.
+Both run under `catch`, so a failure in either stops the run and exits 1.
 
 Standard input is the one channel every engine gets. An `openroad` that is a
 container wrapper mounts only the checkout, the PDK and the temp directory,
@@ -28,11 +28,22 @@ def tcl_literal(text):
 
 def wrapper(stage, hook):
     digest = hashlib.sha256(hook).hexdigest()
-    # The stage path becomes one argument whatever the checkout is named.
-    return b"set ::klt_pnr_hook_sha256 {%s}\n%s\nset ::klt_pnr_stage \"%s\"\n" \
-           b"if {[catch {source $::klt_pnr_stage} msg opts]} {\n" \
-           b"    puts stderr \"Error: stage failed: $msg\\n[dict get $opts -errorinfo]\"\n    exit 1\n}\n" % (
-               digest.encode(), hook, tcl_literal(stage).encode())
+    # Keep both the hook script and stage pathname as data until execution.
+    # An error while evaluating the hook must prevent the stage from starting.
+    return b"""set ::klt_pnr_hook_sha256 {%s}
+set ::klt_pnr_hook "%s"
+set ::klt_pnr_stage "%s"
+if {[catch {
+    eval $::klt_pnr_hook
+    source $::klt_pnr_stage
+} msg opts]} {
+    puts stderr "Error: hook or stage failed: $msg"
+    if {[dict exists $opts -errorinfo]} {
+        puts stderr [dict get $opts -errorinfo]
+    }
+    exit 1
+}
+""" % (digest.encode(), tcl_literal(hook.decode()).encode(), tcl_literal(stage).encode())
 
 
 def main():
