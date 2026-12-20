@@ -1,8 +1,41 @@
-#!/usr/bin/env bash
-# Thread-count shim for `klt place-and-route`, which starts `openroad` with no
-# `-threads` flag: OpenROAD then defaults to every core it can see, and its
-# placement and routing results depend on the thread count. The driver puts
-# this directory first on PATH and names the real binary in OPENROAD_REAL.
-# Same binary, same arguments, one pinned count: OPENROAD_THREADS (default 8).
-exec "${OPENROAD_REAL:?flow/pnr/run.sh must export OPENROAD_REAL}" \
-    -threads "${OPENROAD_THREADS:-8}" "$@"
+#!/usr/bin/env python3
+"""Run klt's OpenROAD stage at a fixed thread count with its global-route hook."""
+
+import hashlib
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+
+def main():
+    real = os.environ.get("OPENROAD_REAL")
+    if not real:
+        sys.exit("flow/pnr/run.sh must export OPENROAD_REAL")
+    # OpenROAD accepts its version and help queries only as standalone options.
+    if sys.argv[1:] in (["-version"], ["-help"]):
+        os.execvp(real, [real, *sys.argv[1:]])
+    args = [real, "-threads", os.environ.get("OPENROAD_THREADS") or "8", *sys.argv[1:]]
+    if not sys.argv[1:] or not args[-1].endswith(".tcl"):
+        os.execvp(real, args)
+
+    pnr = Path(__file__).resolve().parents[1]
+    hook = (pnr / "global_route_hook.tcl").read_bytes()
+    # The engine inherits the open snapshot. The kernel releases it even if the
+    # stage is interrupted, and exec gives OpenROAD the shim's PID and signals.
+    with tempfile.TemporaryFile() as snapshot, (pnr / "openroad_stage.tcl").open("rb") as wrapper:
+        snapshot.write(hook)
+        snapshot.seek(0)
+        os.set_inheritable(snapshot.fileno(), True)
+        os.environ["KLT_PNR_HOOK"] = f"/dev/fd/{snapshot.fileno()}"
+        os.environ["KLT_PNR_HOOK_SHA256"] = hashlib.sha256(hook).hexdigest()
+        os.environ["KLT_PNR_STAGE"] = args[-1]
+        # OpenROAD 26Q3 interpolates the command filename in Tcl internally.
+        # The descriptor path is safe even when the checkout name has spaces.
+        os.set_inheritable(wrapper.fileno(), True)
+        args[-1] = f"/dev/fd/{wrapper.fileno()}"
+        os.execvp(real, args)
+
+
+if __name__ == "__main__":
+    main()

@@ -8,8 +8,10 @@ changes one thing a broken preparation could do and must be named by the
 failure.
 
 `report_check.py` is driven on a minimal `klt place-and-route` response: the
-route-input digest, the two tool pins and the power grid are each wrong in
-turn, and the compare step must ignore `engine_logs` but nothing else.
+route-input digest, the two tool pins, the power grid and the bound
+global-route hook are each wrong in turn, the hook is bound only when the
+route stage's own log names the executed snapshot, and the compare step must ignore
+`engine_logs` but nothing else.
 """
 
 import copy
@@ -17,6 +19,7 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -202,6 +205,7 @@ REPORT = {
     "gds_path": {"path": "run.gds", "scope": "repo"},
     "def_path": {"path": "run.def", "scope": "repo"},
     "verilog_path": {"path": "run.v", "scope": "repo"},
+    "global_route_hook": report_check._hook_binding(),
     "engine_logs": [{"invocation_id": "one"}],
 }
 
@@ -227,6 +231,8 @@ def test_report_binds_the_route_input_and_the_pins():
     (lambda r: r.pop("core_area_um2"), "missing or invalid core_area_um2"),
     (lambda r: r.__setitem__("def_path", None), "missing or non-portable def_path"),
     (lambda r: r.pop("request_sha256"), "request_sha256"),
+    (lambda r: r.pop("global_route_hook"), "global_route_hook"),
+    (lambda r: r["global_route_hook"].__setitem__("sha256", "0" * 64), "not the committed"),
     (lambda r: r.pop("congestion"), "signal_net_count"),
     (lambda r: r["congestion"].pop("completeness"), "signal_net_count"),
 ])
@@ -252,6 +258,150 @@ def test_report_requires_measured_signal_net_counts(field, value):
         counts[field] = value
     with pytest.raises(SystemExit, match=field):
         report_check.check(report, DIGEST, REQUEST)
+
+
+def test_hook_is_bound_only_from_the_route_log(tmp_path):
+    banner = f"KLT_FLOW_GLOBAL_ROUTE_HOOK sha256={REPORT['global_route_hook']['sha256']}"
+    log = tmp_path / "stdout.log"
+    route_log = {"script_name": "pnr_baseband_top_route.tcl",
+                 "stdout_path": {"path": str(log), "scope": "host"}}
+    log.write_text(f"[INFO GRT-0020]\n{banner}\n[INFO GRT-0018]\n")
+    report = copy.deepcopy(REPORT)
+    del report["global_route_hook"]
+    report["engine_logs"] = [{"invocation_id": "one", "script_name": "pnr_baseband_top_cts.tcl"}, route_log]
+    report_check.bind_hook(report)
+    assert report["global_route_hook"] == REPORT["global_route_hook"]
+    for text, reason in (
+        ("banner never printed\n", "does not show the global-route hook banner"),
+        (f"prefix {banner}\n", "does not show the global-route hook banner"),
+        (f"{banner}\nKLT_FLOW_GLOBAL_ROUTE_HOOK sha256=wrong\n", "does not match"),
+    ):
+        log.write_text(text)
+        with pytest.raises(SystemExit) as exc:
+            report_check.bind_hook(report)
+        assert reason in str(exc.value)
+    report["engine_logs"] = [{"invocation_id": "one", "script_name": "pnr_baseband_top_cts.tcl"}]
+    with pytest.raises(SystemExit, match="one route-stage engine log"):
+        report_check.bind_hook(report)
+
+
+@pytest.mark.parametrize("signal_layers", ["met1-met5", "met2-met5"])
+def test_shim_preserves_requested_signal_layers_at_global_route(tmp_path, signal_layers):
+    # KLT sets the signal range before calling global_route (attempts 1 and 2).
+    stage = tmp_path / "route.tcl"
+    stage.write_text(f"set_routing_layers -signal {signal_layers}\nglobal_route\n")
+    engine = tmp_path / "engine"
+    engine.write_text("""#!/usr/bin/env tclsh
+proc set_routing_layers {args} {array set ::layers $args}
+proc pin_access {} {}
+proc set_global_routing_layer_adjustment {layers adjustment} {}
+proc global_route {} {puts "routing signals=$::layers(-signal) clocks=$::layers(-clock)"}
+source [lindex $argv end]
+""")
+    engine.chmod(0o755)
+    result = subprocess.run([FLOW_PNR / "bin/openroad", stage], text=True, capture_output=True,
+                            check=True, env={**os.environ, "OPENROAD_REAL": str(engine)})
+    assert f"routing signals={signal_layers} clocks=met3-met5" in result.stdout.splitlines()
+
+
+def test_shim_sources_and_records_the_same_hook_snapshot(tmp_path, monkeypatch):
+    root = tmp_path / "checkout with [brackets]"
+    pnr = root / "flow/pnr"
+    (pnr / "bin").mkdir(parents=True)
+    shim = pnr / "bin/openroad"
+    for name in ("bin/openroad", "global_route_hook.tcl", "openroad_stage.tcl"):
+        shutil.copy2(FLOW_PNR / name, pnr / name)
+    hook = root / report_check.HOOK
+    original = hook.read_bytes()
+    changed = original.replace(b"adjustment met1-met5 0.2", b"adjustment met1-met5 0.4")
+    assert changed != original
+    # Edit the checkout after the shim takes its snapshot, before Tcl sources it.
+    replacement = tmp_path / "changed.tcl"
+    replacement.write_bytes(changed)
+    engine = tmp_path / "engine"
+    engine.write_text("""#!/usr/bin/env tclsh
+file copy -force $::env(REPLACEMENT) $::env(CHECKOUT_HOOK)
+proc pin_access {} {}
+proc set_global_routing_layer_adjustment {layers adjustment} {puts "adjustment=$adjustment"}
+proc set_routing_layers {args} {}
+proc global_route {option path} {puts "route called: $option $path"}
+# Match the pinned engine's evaluation of the outer command filename.
+eval source [lindex $argv end]
+""")
+    engine.chmod(0o755)
+    stage = tmp_path / "stage with $spaces.tcl"
+    stage.write_text("global_route -congestion_report_file {report with spaces.rpt}\n")
+    result = subprocess.run([shim, "-no_init", "-exit", stage], text=True, capture_output=True, check=True,
+                            env={**os.environ, "OPENROAD_REAL": str(engine), "CHECKOUT_HOOK": str(hook),
+                                 "REPLACEMENT": str(replacement)})
+    digest = hashlib.sha256(original).hexdigest()
+    assert result.stdout.splitlines() == [
+        f"KLT_FLOW_GLOBAL_ROUTE_HOOK sha256={digest}", "adjustment=0.2",
+        "route called: -congestion_report_file report with spaces.rpt",
+    ]
+    log = tmp_path / "route.log"
+    log.write_text(result.stdout)
+    report = {"engine_logs": [{"script_name": "stage_route.tcl", "stdout_path": {"path": str(log)}}]}
+    monkeypatch.setattr(report_check, "ROOT", root)
+    assert hook.read_bytes() == changed
+    with pytest.raises(SystemExit, match="does not match"):
+        report_check.bind_hook(report)
+    assert "global_route_hook" not in report
+    hook.write_bytes(original)
+    report_check.bind_hook(report)
+    assert report["global_route_hook"]["sha256"] == digest
+
+
+@pytest.mark.parametrize(("args", "expected"), [
+    ([], ["-threads", "3"]),
+    (["-version"], ["-version"]),
+    (["-help"], ["-help"]),
+])
+def test_shim_passes_engine_arguments_and_status(tmp_path, args, expected):
+    engine = tmp_path / "engine"
+    engine.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit 17\n')
+    engine.chmod(0o755)
+    result = subprocess.run([FLOW_PNR / "bin/openroad", *args], capture_output=True, text=True, check=False,
+                            env={**os.environ, "OPENROAD_REAL": str(engine), "OPENROAD_THREADS": "3"})
+    assert result.returncode == 17
+    assert result.stdout.splitlines() == expected
+
+
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
+def test_interrupt_running_openroad_stage(tmp_path, sig):
+    engine = tmp_path / "engine"
+    engine.write_text("#!/bin/sh\necho ready\nexec sleep 60\n")
+    engine.chmod(0o755)
+    scratch = tmp_path / "tmp"
+    scratch.mkdir()
+    with subprocess.Popen([FLOW_PNR / "bin/openroad", "stage.tcl"], start_new_session=True, stdout=subprocess.PIPE, text=True,
+                          env={**os.environ, "OPENROAD_REAL": str(engine), "TMPDIR": str(scratch)}) as proc:
+        try:
+            assert proc.stdout.readline() == "ready\n"
+            proc.send_signal(sig)
+            assert proc.wait(timeout=5) == -sig
+        finally:
+            if proc.poll() is None:
+                os.killpg(proc.pid, signal.SIGKILL)
+    assert list(scratch.iterdir()) == []
+
+
+def test_abutment_counts_each_cell_once_per_row(tmp_path):
+    lef = tmp_path / "cell.lef"
+    lef.write_text("MACRO cell\n  SIZE 1 BY 2 ;\nEND cell\n")
+    placed = tmp_path / "placed.def"
+    placed.write_text("""COMPONENTS 4 ;
+- first cell + PLACED ( 0 0 ) N ;
+- second cell + PLACED ( 1000 0 ) N ;
+- third cell + PLACED ( 4000 0 ) N ;
+- fourth cell + PLACED ( 0 2000 ) N ;
+END COMPONENTS
+""")
+    result = _cli("abutment_stats.py", placed, lef, cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert "isolated 50.0%" in result.stdout
+    assert "runs of 1-1 cells: 2 runs, 50.0% of cells" in result.stdout
+    assert "runs of 2-4 cells: 1 runs, 50.0% of cells" in result.stdout
 
 
 def test_compare_ignores_only_engine_logs(tmp_path, monkeypatch):
@@ -350,13 +500,31 @@ def test_report_cli_records_and_compares_stream(tmp_path):
     fresh = tmp_path / "fresh.json"
     raw = copy.deepcopy(REPORT)
     del raw["request_sha256"]
+    del raw["global_route_hook"]
+    route_log = tmp_path / "route.stdout.log"
+    route_log.write_text(f"KLT_FLOW_GLOBAL_ROUTE_HOOK sha256={REPORT['global_route_hook']['sha256']}\n")
+    raw["engine_logs"] = [{"invocation_id": "one", "script_name": "pnr_baseband_top_route.tcl",
+                           "stdout_path": {"path": str(route_log), "scope": "host"}}]
     fresh.write_text(json.dumps(raw))
     snapshot = tmp_path / "run-request.json"
     snapshot.write_bytes(request.read_bytes())
     result = _cli("report_check.py", fresh, DIGEST, "--request", snapshot,
                   "--record-stream", "run.gds", cwd=tmp_path)
     assert result.returncode == 0, result.stderr
-    assert json.loads(fresh.read_text())["request_sha256"] == REPORT["request_sha256"]
+    recorded = json.loads(fresh.read_text())
+    assert recorded["request_sha256"] == REPORT["request_sha256"]
+    assert recorded["global_route_hook"] == REPORT["global_route_hook"]
+    route_log.write_text("no banner\n")
+    fresh.write_text(json.dumps(raw))
+    result = _cli("report_check.py", fresh, DIGEST, "--request", snapshot,
+                  "--record-stream", "run.gds", cwd=tmp_path)
+    assert result.returncode != 0 and "does not show the global-route hook banner" in result.stderr
+    assert json.loads(fresh.read_text()) == raw
+    route_log.write_text(f"KLT_FLOW_GLOBAL_ROUTE_HOOK sha256={REPORT['global_route_hook']['sha256']}\n")
+    fresh.write_text(json.dumps(raw))
+    result = _cli("report_check.py", fresh, DIGEST, "--request", snapshot,
+                  "--record-stream", "run.gds", cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
     committed = tmp_path / "committed.json"
     committed.write_bytes(fresh.read_bytes())
     result = _cli("report_check.py", fresh, DIGEST, "--compare", committed,

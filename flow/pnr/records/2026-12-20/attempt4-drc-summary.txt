@@ -1,0 +1,249 @@
+records 20332
+--- by (type, layer, source kinds)
+   9917  ('Short', 'met1', 'net:sig+net:sig')
+            net:u_rx_fir/_2219_ net:u_rx_fir/_7343_[0] @ (20.8600,417.2800)-(21.0000,417.4200)
+            net:u_rx_disc/_1954_ net:u_rx_disc/_2114_ @ (26.8400,602.2400)-(26.9800,602.3800)
+            net:u_rx_fir/_7415_[0] net:u_rx_fir/net2298 @ (29.0650,365.5700)-(29.2800,365.7100)
+   5994  ('Metal Spacing', 'met1', 'net:sig+net:sig')
+            net:u_rx_fir/_2219_ net:u_rx_fir/_7343_[0] @ (20.7850,417.4200)-(21.0750,417.5250)
+            net:u_rx_cordic/_01239_ net:u_rx_cordic/_01256_ @ (35.1200,1097.1700)-(35.7200,1097.2800)
+            net:u_rx_cordic/_01239_ net:u_rx_cordic/_01256_ @ (35.1200,1097.1700)-(35.7200,1097.2900)
+   3224  ('Metal Spacing', 'met1', 'net:sig')
+            net:u_rx_cordic/_01941_ @ (34.3400,1010.2400)-(34.4300,1010.3800)
+            net:u_rx_cordic/_01941_ @ (34.3400,1010.2400)-(34.4300,1011.0600)
+            net:u_rx_cordic/_01247_ @ (34.3400,1105.7700)-(34.4300,1105.9200)
+    311  ('Cut Spacing', 'mcon', 'net:sig+net:sig')
+            net:u_rx_fir/_1588_ net:u_rx_fir/_1688_ @ (47.9300,450.0750)-(47.9850,450.2450)
+            net:u_rx_disc/_1479_ net:u_rx_disc/_1633_ @ (56.7250,637.7550)-(56.8950,637.9250)
+            net:u_rx_cordic/_01154_ net:u_rx_cordic/_01156_ @ (80.6450,1121.9150)-(80.8150,1122.0850)
+      8  ('Min Hole', 'met1', 'net:sig')
+            net:u_le_be/u_sync/_26066_ @ (469.2700,599.6600)-(469.3600,599.8000)
+            net:u_le_be/u_sync/_30455_ @ (613.9400,526.6200)-(614.0300,526.7600)
+            net:rx_hist[2140] @ (855.6700,1306.5200)-(855.7600,1306.6600)
+      5  ('Cut Short', 'via', 'net:sig+net:sig')
+            net:u_le_be/u_sync/_21571_ net:u_le_be/u_sync/_22139_ @ (545.2550,936.7950)-(545.4050,936.9150)
+            net:u_le_be/u_sync/_16732_ net:u_le_be/u_sync/_23811_ @ (679.5750,833.4350)-(679.7250,833.5850)
+            net:u_le_be/u_sync/_01299_ net:u_le_be/u_sync/_07120_ @ (758.6950,1110.9250)-(758.8450,1111.0250)
+      4  ('Metal Spacing', 'met1', 'net:sig+pin:_10609_')
+            inst:u_host/u_tx_fifo/_10609_ net:u_host/u_tx_fifo/net2120 @ (393.6000,114.6800)-(393.6750,114.8200)
+            inst:u_host/u_tx_fifo/_10609_ net:u_host/u_tx_fifo/net2120 @ (393.6000,114.6800)-(393.6750,114.8650)
+            inst:u_host/u_rx_fifo/_10609_ net:u_host/u_rx_fifo/net2459 @ (1079.9200,506.3600)-(1079.9950,506.5000)
+      4  ('Metal Spacing', 'met1', 'net:sig+pin:_3086_')
+            net:rx_hist[3067] inst:u_rx_hist/_3086_ @ (530.6800,1213.5600)-(530.7550,1213.7000)
+            net:rx_hist[3067] inst:u_rx_hist/_3086_ @ (530.6800,1213.5600)-(530.7550,1213.7450)
+            inst:u_rx_hist/_3086_ net:u_rx_hist/net2503 @ (533.0700,1213.8550)-(533.2050,1214.0850)
+      4  ('Metal Spacing', 'met1', 'net:sig+pin:_10917_')
+            inst:u_host/u_rx_fifo/_10917_ net:u_host/u_rx_fifo/net2470 @ (814.3150,455.2050)-(814.5900,455.3000)
+            inst:u_host/u_rx_fifo/_10917_ net:u_host/u_rx_fifo/net2470 @ (814.3600,455.2050)-(814.5000,455.3000)
+            inst:u_host/u_rx_fifo/_10917_ net:u_host/u_rx_fifo/net2470 @ (814.5900,455.3150)-(814.6950,455.5450)
+      4  ('Metal Spacing', 'met1', 'net:sig+pin:_2213_')
+            inst:u_rx_hist/_2213_ net:u_rx_hist/net2476 @ (895.9200,1235.3200)-(895.9950,1235.4600)
+            inst:u_rx_hist/_2213_ net:u_rx_hist/net2476 @ (895.9200,1235.3200)-(895.9950,1235.5050)
+            inst:u_rx_hist/_2213_ net:u_rx_hist/net2476 @ (898.3100,1235.6150)-(898.4450,1235.8450)
+      4  ('Metal Spacing', 'met1', 'net:sig+pin:_10634_')
+            inst:u_host/u_rx_fifo/_10634_ net:u_host/u_rx_fifo/_00412_ @ (901.3000,531.7050)-(901.4400,531.8200)
+            inst:u_host/u_rx_fifo/_10634_ net:u_host/u_rx_fifo/_00412_ @ (901.3000,531.7050)-(901.4650,531.8200)
+            inst:u_host/u_rx_fifo/_10634_ net:u_host/u_rx_fifo/net2455 @ (901.4400,532.4950)-(901.5150,532.6800)
+      4  ('Metal Spacing', 'met1', 'net:sig+pin:_11321_')
+            inst:u_host/u_rx_fifo/_11321_ net:u_host/u_rx_fifo/net2457 @ (948.8200,413.8350)-(948.8950,414.0200)
+            inst:u_host/u_rx_fifo/_11321_ net:u_host/u_rx_fifo/net2457 @ (948.8200,413.8350)-(948.8950,414.0650)
+            inst:u_host/u_rx_fifo/_11321_ net:u_host/u_rx_fifo/net1953 @ (951.2100,414.1750)-(951.3450,414.4050)
+      4  ('Metal Spacing', 'met1', 'net:sig+pin:_1472_')
+            inst:u_rx_hist/_1472_ net:u_rx_hist/net2493 @ (970.3000,1165.4600)-(970.4400,1165.5750)
+            inst:u_rx_hist/_1472_ net:u_rx_hist/net2493 @ (970.3000,1165.4600)-(970.4650,1165.5750)
+            inst:u_rx_hist/_1472_ net:u_rx_hist/net2493 @ (970.4400,1164.6000)-(970.5150,1164.7400)
+      4  ('Metal Spacing', 'met1', 'net:sig+pin:_11233_')
+            inst:u_host/u_rx_fifo/_11233_ net:u_host/u_rx_fifo/net2459 @ (1090.2700,473.9050)-(1090.4050,474.0000)
+            inst:u_host/u_rx_fifo/_11233_ net:u_host/u_rx_fifo/net2459 @ (1090.2700,473.9050)-(1090.4050,474.0150)
+            inst:u_host/u_rx_fifo/_11233_ net:u_host/u_rx_fifo/net1938 @ (1092.4300,474.0150)-(1092.5650,474.2450)
+      4  ('Recheck', 'met2', 'net:sig')
+            net:u_host/u_tx_fifo/_01618_ @ (441.7600,275.9300)-(441.9000,276.4900)
+            net:u_host/u_tx_fifo/_01618_ @ (441.7600,275.9300)-(443.2800,276.0700)
+            net:u_host/u_tx_fifo/_01618_ @ (441.7600,276.3500)-(443.2800,276.4900)
+      3  ('Metal Spacing', 'met1', 'net:sig+pin:_10292_')
+            net:PWDATA[6] inst:u_host/u_tx_fifo/_10292_ @ (433.1600,363.8550)-(433.2350,364.0400)
+            net:PWDATA[6] inst:u_host/u_tx_fifo/_10292_ @ (433.1600,363.9000)-(433.2350,364.0400)
+            inst:u_host/u_tx_fifo/_10292_ net:u_host/u_tx_fifo/net2146 @ (433.1850,363.0650)-(433.1900,363.1700)
+      3  ('Metal Spacing', 'met1', 'net:sig+pin:_4654_')
+            inst:u_rx_hist/_4654_ net:clknet_leaf_2494_clk @ (662.5150,523.9000)-(662.7900,523.9950)
+            inst:u_rx_hist/_4654_ net:clknet_leaf_2494_clk @ (662.7900,523.6550)-(662.8950,523.8850)
+            inst:u_rx_hist/_4654_ net:clknet_leaf_2494_clk @ (662.7900,523.7000)-(662.8950,523.8400)
+      3  ('Short', 'met1', 'net:sig+pin:_11709_')
+            inst:u_host/u_tx_fifo/_11709_ net:u_host/u_tx_fifo/_04489_ @ (325.5950,146.2550)-(325.6100,146.4850)
+            inst:u_host/u_tx_fifo/_11709_ net:u_host/u_tx_fifo/_04489_ @ (325.5950,146.3000)-(325.6100,146.4400)
+            inst:u_host/u_tx_fifo/_11709_ net:u_host/u_tx_fifo/_04489_ @ (325.5950,146.3000)-(325.6100,146.4850)
+      3  ('Short', 'met1', 'net:sig+pin:_50887_')
+            inst:u_oq_be/u_corr/_50887_ net:u_oq_be/u_corr/net2704 @ (374.8150,1511.6950)-(374.8300,1511.9250)
+            inst:u_oq_be/u_corr/_50887_ net:u_oq_be/u_corr/net2704 @ (374.8150,1511.7400)-(374.8300,1511.8800)
+            inst:u_oq_be/u_corr/_50887_ net:u_oq_be/u_corr/net2704 @ (374.8150,1511.7400)-(374.8300,1511.9250)
+      3  ('Short', 'met1', 'net:sig+pin:_11011_')
+            inst:u_host/u_tx_fifo/_11011_ net:u_host/u_tx_fifo/_04274_ @ (586.8750,223.4350)-(586.8900,223.6200)
+            inst:u_host/u_tx_fifo/_11011_ net:u_host/u_tx_fifo/_04274_ @ (586.8750,223.4350)-(586.8900,223.6650)
+            inst:u_host/u_tx_fifo/_11011_ net:u_host/u_tx_fifo/_04274_ @ (586.8750,223.4800)-(586.8900,223.6200)
+      2  ('Cut Spacing', 'mcon', 'net:sig')
+            net:net2774 @ (1001.5650,471.8350)-(1001.7350,472.0050)
+            net:net2775 @ (1002.0250,441.9150)-(1002.1950,442.0850)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_4985_')
+            net:dsc_im[17] inst:u_rx_disc/_4985_ @ (82.7150,749.7550)-(82.7300,749.9400)
+            net:dsc_im[17] inst:u_rx_disc/_4985_ @ (82.7150,749.8000)-(82.7300,749.9400)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_10674_')
+            inst:u_rx_cordic/_10674_ net:u_rx_cordic/net2202 @ (124.9600,766.4150)-(125.0350,766.6000)
+            inst:u_rx_cordic/_10674_ net:u_rx_cordic/net2202 @ (124.9600,766.4600)-(125.0350,766.6000)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_10695_')
+            inst:u_rx_cordic/_10695_ net:u_rx_cordic/net2202 @ (137.0100,760.6350)-(137.1450,760.8650)
+            inst:u_rx_cordic/_10695_ net:u_rx_cordic/net2202 @ (137.0100,760.6800)-(137.1450,760.8200)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_52457_')
+            inst:u_oq_be/u_corr/_52457_ net:u_oq_be/u_corr/net2540 @ (209.6900,1507.6150)-(209.8250,1507.8450)
+            inst:u_oq_be/u_corr/_52457_ net:u_oq_be/u_corr/net2540 @ (209.6900,1507.6600)-(209.8250,1507.8000)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_51323_')
+            net:u_oq_be/u_corr/_00217_ inst:u_oq_be/u_corr/_51323_ @ (227.5100,1407.9950)-(227.6300,1408.1800)
+            net:u_oq_be/u_corr/_00217_ inst:u_oq_be/u_corr/_51323_ @ (227.5100,1408.0400)-(227.6300,1408.1800)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_51310_')
+            inst:u_oq_be/u_corr/_51310_ net:u_oq_be/u_corr/net2571 @ (231.6800,1403.9600)-(231.7550,1404.1000)
+            inst:u_oq_be/u_corr/_51310_ net:u_oq_be/u_corr/net2571 @ (231.6800,1403.9600)-(231.7550,1404.1450)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_51292_')
+            inst:u_oq_be/u_corr/_51292_ net:u_oq_be/u_corr/net2571 @ (233.5200,1398.5200)-(233.5950,1398.6600)
+            inst:u_oq_be/u_corr/_51292_ net:u_oq_be/u_corr/net2571 @ (233.5200,1398.5200)-(233.5950,1398.7050)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_52331_')
+            net:u_oq_be/u_corr/_00263_ inst:u_oq_be/u_corr/_52331_ @ (246.3500,1665.0800)-(246.4750,1665.2200)
+            net:u_oq_be/u_corr/_00263_ inst:u_oq_be/u_corr/_52331_ @ (246.3500,1665.0800)-(246.4750,1665.2650)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_52241_')
+            inst:u_oq_be/u_corr/_52241_ net:u_oq_be/u_corr/net2539 @ (251.4600,1567.1600)-(251.5350,1567.3000)
+            inst:u_oq_be/u_corr/_52241_ net:u_oq_be/u_corr/net2539 @ (251.4600,1567.1600)-(251.5350,1567.3450)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_51127_')
+            net:u_oq_be/u_corr/_00240_ inst:u_oq_be/u_corr/_51127_ @ (255.1450,1334.1050)-(255.1650,1334.2150)
+            net:u_oq_be/u_corr/_00240_ inst:u_oq_be/u_corr/_51127_ @ (255.1450,1334.1100)-(255.1650,1334.2150)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_52300_')
+            inst:u_oq_be/u_corr/_52300_ net:u_oq_be/u_corr/net2571 @ (257.4400,1692.2800)-(257.5150,1692.4200)
+            inst:u_oq_be/u_corr/_52300_ net:u_oq_be/u_corr/net2571 @ (257.4400,1692.2800)-(257.5150,1692.4650)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_52217_')
+            net:u_oq_be/u_corr/_00396_ inst:u_oq_be/u_corr/_52217_ @ (266.1800,1560.6550)-(266.2550,1560.8400)
+            net:u_oq_be/u_corr/_00396_ inst:u_oq_be/u_corr/_52217_ @ (266.1800,1560.7000)-(266.2550,1560.8400)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_52211_')
+            inst:u_oq_be/u_corr/_52211_ net:u_oq_be/u_corr/net2563 @ (271.2400,1620.4950)-(271.3150,1620.6800)
+            inst:u_oq_be/u_corr/_52211_ net:u_oq_be/u_corr/net2563 @ (271.2400,1620.5400)-(271.3150,1620.6800)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_11569_')
+            inst:u_host/u_tx_fifo/_11569_ net:u_host/u_tx_fifo/_00111_ @ (274.9200,147.3200)-(274.9950,147.4600)
+            inst:u_host/u_tx_fifo/_11569_ net:u_host/u_tx_fifo/_00111_ @ (274.9200,147.3200)-(274.9950,147.5050)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_52270_')
+            inst:u_oq_be/u_corr/_52270_ net:u_oq_be/u_corr/net2594 @ (278.1400,1648.7600)-(278.2150,1648.9000)
+            inst:u_oq_be/u_corr/_52270_ net:u_oq_be/u_corr/net2594 @ (278.1400,1648.7600)-(278.2150,1648.9450)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_4278_')
+            inst:u_rx_hist/_4278_ net:clknet_leaf_382_clk @ (278.6000,898.0400)-(278.6750,898.1800)
+            inst:u_rx_hist/_4278_ net:clknet_leaf_382_clk @ (278.6000,898.0400)-(278.6750,898.2250)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_11317_')
+            inst:u_host/u_tx_fifo/_11317_ net:u_host/u_tx_fifo/_00143_ @ (290.1000,234.3600)-(290.1750,234.5000)
+            inst:u_host/u_tx_fifo/_11317_ net:u_host/u_tx_fifo/_00143_ @ (290.1000,234.3600)-(290.1750,234.5450)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_50753_')
+            net:u_oq_be/u_corr/_00287_ inst:u_oq_be/u_corr/_50753_ @ (290.6500,1556.5750)-(290.7850,1556.8050)
+            net:u_oq_be/u_corr/_00287_ inst:u_oq_be/u_corr/_50753_ @ (290.6500,1556.6200)-(290.7850,1556.7600)
+      2  ('Metal Spacing', 'met1', 'net:sig+pin:_50785_')
+            inst:u_oq_be/u_corr/_50785_ net:u_oq_be/u_corr/net2594 @ (290.7900,1538.7850)-(290.9250,1538.8950)
+            inst:u_oq_be/u_corr/_50785_ net:u_oq_be/u_corr/net2594 @ (290.7900,1538.8000)-(290.9250,1538.8950)
+--- top offending nets
+     21  ('PWDATA[4]',)
+     21  ('u_le_be/u_sync/_27238_', 'u_le_be/u_sync/net1778')
+     20  ('u_host/u_tx_fifo/net2146', 'u_host/u_tx_fifo/net2370')
+     20  ('u_le_be/u_sync/_22175_', 'u_le_be/u_sync/_22177_')
+     19  ('u_rx_cordic/_03176_', 'u_rx_cordic/_03426_')
+     19  ('u_le_be/u_sync/_00727_', 'u_rx_hist/net2500')
+     18  ('u_oq_be/u_corr/net2571', 'clknet_leaf_508_clk')
+     18  ('u_oq_be/u_corr/_00288_', 'u_oq_be/u_corr/net2695')
+     17  ('PWDATA[7]',)
+     17  ('PWDATA[6]',)
+     17  ('PWDATA[5]', 'u_host/u_tx_fifo/_04288_')
+     16  ('u_oq_be/u_corr/_00282_', 'u_oq_be/u_corr/net2704')
+     16  ('u_oq_be/u_corr/_00481_', 'clknet_leaf_643_clk')
+     16  ('u_le_be/u_sync/_03174_', 'u_le_be/u_sync/_20226_')
+     16  ('rx_hist[3661]', 'u_le_be/u_sync/_27689_')
+--- inst name stems in srcs [('u_host/u_rx_fifo', 249), ('u_rx_hist', 199), ('u_oq_be/u_corr', 176), ('u_le_be/u_sync', 116), ('u_host/u_tx_fifo', 106), ('u_le_be/u_pkt', 8), ('u_rx_disc', 4), ('u_rx_cordic', 4), ('u_host/u_regs', 2), ('u_host/u_ts', 1)]
+--- mcon per 14x14 bin
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0   10    8    0    0    1    0
+    0    0    0    0    0    0    0    1    8   15    1    0    1    0
+    0    0    0    0    1    7    7    2    3   14    9    3    0    1
+    2    0    0    0    4    6   11   10   10    1    6    6    0    0
+    0    1    0    0   13    5    5    7    5    2    5    4    2    0
+    0    0    0    1   11    6    2   11    6    2    1    2    0    0
+    2    2    0    0    2    6    3    5    3    0    2    0    1    0
+    1    1    0    0    0    1    1    1    2    1    1    0    0    0
+    2    0    0    0    0    0    0    0    2    0    1    1    0    0
+    0    0    3    2    1    0    0    0    1    1    1    2    1    0
+    0    0    2    0    3    1    0    1    1    0    0    3    0    0
+    0    0    1    2    2    2    1    1    1    0    0    0    0    0
+--- via per 14x14 bin
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    1    0    0    0    0    0    0    0
+    0    0    0    0    1    0    0    0    0    0    1    0    0    0
+    0    0    0    0    0    1    0    0    0    0    0    1    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    1    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    1    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+--- met1 per 14x14 bin
+    0   11   87   44   71   13   54   66   89    2    0    0    0    0
+    0  121  218  274  167   30  113  146  177   13    0    0    0    0
+    0  103  328  501  243   46   32   73   96    2    0    0    0    0
+    0   17   63  211  273   52   56  136   96    3    0    1    0    0
+   68   41    7   42  186  145  109  158  164   14    0    1    0    0
+  437   35   13  188  659  147  164  119  122    9    0    0    0    0
+  133  464   88  611 1012  154   99  165   98    5    0    0    0    0
+  225  279   45  543  754  160  137  150  139    3    0    0    0    0
+  168  133   91  405  328  116  106  100   69    4    0    0    0    0
+  133  203   15  184  388   52  111  195  132   14    1    0    0    0
+  137  120    1   10   62   51  174  161  176   24    0    0    0    0
+   66  127  337  267  284   45  162  112  126    0    0    0    0    0
+    0   72  340  439  320  135   79   55   98    9    0    0    0    0
+    0   71  150  278  180   52   37  102   80    1    0    0    0    0
+--- met2 per 14x14 bin
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    4    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+    0    0    0    0    0    0    0    0    0    0    0    0    0    0
+nets 128092
+all nets by pin count [('1', 151), ('10-19', 2833), ('2', 71416), ('20-49', 407), ('3-4', 40642), ('5-9', 12225), ('50+', 418)]
+   1220 ('Short', '3-4+3-4')
+   1142 ('Metal Spacing', '50+')
+   1128 ('Short', '3-4+5-9')
+    964 ('Short', '2+50+')
+    887 ('Metal Spacing', '3-4')
+    867 ('Metal Spacing', '5-9')
+    781 ('Metal Spacing', '3-4+3-4')
+    767 ('Short', '5-9+5-9')
+    754 ('Short', '2+5-9')
+    709 ('Short', '2+3-4')
+    706 ('Metal Spacing', '2+50+')
+    664 ('Metal Spacing', '5-9+50+')
+    556 ('Metal Spacing', '10-19')
+    542 ('Short', '2+2')
+    535 ('Short', '10-19+50+')
+    516 ('Short', '10-19+2')
+    478 ('Metal Spacing', '10-19+50+')
+    464 ('Metal Spacing', '3-4+5-9')
+    433 ('Short', '5-9+50+')
+    416 ('Metal Spacing', '2+5-9')
+    406 ('Metal Spacing', '2')
+    406 ('Metal Spacing', '2+3-4')
+    403 ('Metal Spacing', '2+2')
+    344 ('Short', '20-49+3-4')
+    320 ('Short', '10-19+3-4')
+distinct nets in met1 violations 9137
+of which >=20 pins 505
+top nets [('u_host/u_tx_fifo/net2370', 203, 134), ('PWDATA[7]', 291, 133), ('PWDATA[5]', 291, 117), ('PWDATA[3]', 291, 111), ('PWDATA[0]', 295, 109), ('PWDATA[1]', 295, 97), ('u_oq_be/u_corr/net2563', 217, 90), ('u_rx_hist/net2500', 94, 90), ('PWDATA[4]', 291, 89), ('u_host/u_rx_fifo/net2454', 215, 81), ('u_oq_be/u_corr/net2571', 136, 76), ('PWDATA[2]', 292, 73)]

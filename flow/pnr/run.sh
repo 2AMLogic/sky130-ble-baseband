@@ -10,7 +10,9 @@
 # Everything generated lands under flow/build/pnr/ (gitignored), which is where
 # request.json's relative paths point. Tools are the flow/versions.mk pins and
 # the klayout-tools signoff pin; PDK_ROOT overrides the PDK root,
-# OPENROAD_THREADS the pinned OpenROAD thread count (default 8).
+# OPENROAD_THREADS the pinned OpenROAD thread count (default 8). The OpenROAD
+# shim in flow/pnr/bin/ pins that count and sources
+# flow/pnr/global_route_hook.tcl before every stage script klt generates.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
