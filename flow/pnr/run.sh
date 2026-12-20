@@ -32,8 +32,9 @@ OUT=$SCRATCH/out
 
 mk() { sed -n "s/^$1 *:= *//p" flow/versions.mk; }
 VARIANT=$(mk PDK_VARIANT)
+REVISION=$(mk PDK_REV)
 LIBNAME=$(mk STD_CELL_LIB)
-export PDK_ROOT=${PDK_ROOT:-$HOME/.ciel/ciel/sky130/versions/$(mk PDK_REV)}
+export PDK_ROOT=${PDK_ROOT:-$HOME/.ciel/ciel/sky130/versions/$REVISION}
 LIB=$PDK_ROOT/$VARIANT/libs.ref/$LIBNAME/lib/${LIBNAME}__$(mk LIB_CORNER).lib
 
 klt() { uvx --from "$KLT_PIN" klt "$@"; }
@@ -41,10 +42,10 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 
 pins() {
+    python3 flow/pnr/pdk_check.py "$PDK_ROOT/$VARIANT" "$VARIANT" "$REVISION"
     [ -f "$LIB" ] || die "pinned liberty not found: $LIB"
     [ "$(sha "$LIB")" = "$(sed -n 's/^liberty_sha256: //p' "$LIBREC")" ] || die "$LIB is not the liberty recorded in $LIBREC"
     [ "$(yosys -V)" = "$(sed -n 's/^yosys: //p' "$LIBREC")" ] || die "yosys is not the build recorded in $LIBREC: $(yosys -V)"
-    [ "$(openroad -version | head -1 | tr -d '[:space:]')" = "$(mk OPENROAD_VERSION | tr -d '[:space:]')" ] || die "openroad is not the flow/versions.mk pin: $(openroad -version | head -1)"
 }
 
 item1() {
@@ -83,11 +84,13 @@ prepare() {
 }
 
 route() (
+    OPENROAD_REAL=$(command -v openroad) || die "openroad not on PATH"
+    version=$("$OPENROAD_REAL" -version | head -1 | tr -d '[:space:]')
+    [ "$version" = "$(mk OPENROAD_VERSION | tr -d '[:space:]')" ] || die "openroad is not the flow/versions.mk pin: $version"
     prepare
     if [ -e "$OUT" ] && [ -n "$(ls -A "$OUT")" ]; then
         die "$OUT is not empty; move it aside first (klt keeps prior evidence)"
     fi
-    OPENROAD_REAL=$(command -v openroad) || die "openroad not on PATH"
     export OPENROAD_REAL
     export OPENROAD_THREADS=${OPENROAD_THREADS:-8}
     PATH="$PWD/flow/pnr/bin:$PATH"

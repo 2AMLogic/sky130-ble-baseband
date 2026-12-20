@@ -22,6 +22,8 @@ import re
 import sys
 from pathlib import Path
 
+from pdk_check import check_identity
+
 ROOT = Path(__file__).resolve().parents[2]
 REQUEST = Path("flow/pnr/request.json")
 VOLATILE = ("engine_logs",)  # per-run invocation ids, never verdict-bearing
@@ -59,6 +61,16 @@ def check(report, route_input_sha256, request=REQUEST):
     if report.get("request_sha256") != _sha256(request):
         _fail(f"request_sha256 {report.get('request_sha256')!r} does not match {request}")
     provenance = report["provenance"]
+    pdk = provenance.get("pdk")
+    if not isinstance(pdk, dict):
+        _fail("missing PDK identity in provenance.pdk")
+    check_identity(pdk.get("name"), pdk.get("version"),
+                   _pin(r"^PDK_VARIANT *:= *(\S+)", "flow/versions.mk"),
+                   _pin(r"^PDK_REV *:= *(\S+)", "flow/versions.mk"))
+    # KLT 0.9.2 omits compatibility on a matching installation.
+    compatibility = pdk.get("compatibility", {"status": "match"})
+    if not isinstance(compatibility, dict) or compatibility.get("status") != "match":
+        _fail(f"PDK compatibility is {compatibility!r}")
     if provenance["input"]["content_hash"] != "sha256:" + route_input_sha256:
         _fail(f"provenance.input.content_hash {provenance['input']['content_hash']} is not the route input's")
     if provenance.get("klt_version") != _pin(r"pip install klayout-tools==(\S+)",

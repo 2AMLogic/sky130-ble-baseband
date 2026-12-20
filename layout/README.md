@@ -44,11 +44,14 @@ flow/pnr/run.sh check      # no OpenROAD: fresh route input vs the committed rep
 flow/pnr/run.sh attest     # commit the scratch run's stream and report; mint the item-2 envelope
 ```
 
-The driver checks the tools against the pins before anything runs: Yosys and
-the liberty SHA-256 against `flow/synth/liberty_record.txt`, OpenROAD against
-`flow/versions.mk`, and klt is invoked from the signoff pin
-(`klayout-tools==0.9.2`). It needs the pinned PDK at `$PDK_ROOT` (the Makefile
-default) and an `openroad` on `PATH`. `route` refuses a non-empty `out/`.
+Every command checks the physical PDK under `$PDK_ROOT/$PDK_VARIANT` against
+`flow/versions.mk`. The variant comes from `.config/nodeinfo.json` and the
+open_pdks revision from `SOURCES`. The driver also checks Yosys and the
+Liberty SHA-256 against `flow/synth/liberty_record.txt`, and invokes klt at
+the signoff pin (`klayout-tools==0.9.2`). Only `route` and `reproduce`
+require the pinned `openroad` executable on `PATH`. Saved reports must record
+the same PDK variant, full revision and OpenROAD version.
+`route` refuses a non-empty `out/`.
 `prepare` and `route` are the steps the runs below exercised. `reproduce`,
 `check` and `attest` need a completed full-chip route. Their checkers and
 publication logic have controls in `verification/tests/test_pnr_evidence.py`

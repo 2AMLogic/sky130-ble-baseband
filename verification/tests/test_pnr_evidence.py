@@ -15,6 +15,8 @@ turn, and the compare step must ignore `engine_logs` but nothing else.
 import copy
 import hashlib
 import json
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -172,6 +174,8 @@ def test_a_tie_cell_driving_both_values_is_a_conflict(tmp_path):
 
 DIGEST = "0" * 64
 REQUEST = FLOW_PNR / "request.json"
+VARIANT = report_check._pin(r"^PDK_VARIANT *:= *(\S+)", "flow/versions.mk")
+REVISION = report_check._pin(r"^PDK_REV *:= *(\S+)", "flow/versions.mk")
 REPORT = {
     "status": "ok",
     "stage_reached": "route",
@@ -181,6 +185,7 @@ REPORT = {
     "congestion": {"completeness": {"signal_net_count": 2, "unrouted_net_count": 0}},
     "power": {"pdn": True, "tapcell_master": "sky130_fd_sc_hd__tapvpwrvgnd_1", "placed": {}},
     "provenance": {
+        "pdk": {"name": VARIANT, "version": f"open_pdks {REVISION}", "source": "explicit"},
         "klt_version": report_check._pin(r"pip install klayout-tools==(\S+)",
                                          ".github/workflows/signoff.yml"),
         "input": {"content_hash": "sha256:" + DIGEST, "role": "netlist"},
@@ -210,6 +215,10 @@ def test_report_binds_the_route_input_and_the_pins():
     (lambda r: r["provenance"]["input"].__setitem__("content_hash", "sha256:" + "9" * 64),
      "is not the route input's"),
     (lambda r: r["provenance"].__setitem__("klt_version", "0.8.0"), "not the signoff pin"),
+    (lambda r: r["provenance"].pop("pdk"), "PDK"),
+    (lambda r: r["provenance"]["pdk"].update(name="sky130B"), "sky130B"),
+    (lambda r: r["provenance"]["pdk"].update(version=f"open_pdks {REVISION[:7]}"), "open_pdks"),
+    (lambda r: r["provenance"]["pdk"].update(compatibility={"status": "mismatch"}), "mismatch"),
     (lambda r: r.__setitem__("engine_version", "26Q3-0000-g000000000"),
      "not the flow/versions.mk pin"),
     (lambda r: r["power"].__setitem__("pdn", False), "no power grid"),
@@ -272,6 +281,48 @@ def test_compare_ignores_only_engine_logs(tmp_path, monkeypatch):
 def _cli(script, *args, cwd):
     return subprocess.run([sys.executable, str(FLOW_PNR / script), *map(str, args)],
                           cwd=cwd, capture_output=True, text=True)
+
+
+def test_installed_pdk_identity_with_identical_liberty(tmp_path):
+    # Exercise the driver's attest entry point with prior evidence in place.
+    flow = tmp_path / "flow"
+    (flow / "pnr").mkdir(parents=True)
+    for script in ("pdk_check.py", "run.sh"):
+        shutil.copy2(FLOW_PNR / script, flow / "pnr")
+    shutil.copy2(FLOW_PNR.parent / "versions.mk", flow)
+    (flow / "build/pnr/out").mkdir(parents=True)
+    (flow / "build/pnr/out/baseband_top.gds").write_bytes(b"new stream")
+    (flow / "build/pnr/pnr.json").write_text("{}")
+    previous = {}
+    for name in ("layout/baseband_top.gds", "manifests/reports/pnr.json", "manifests/item2-attestation.json",
+                 "manifests/sky130-ble-baseband.json", "manifests/sky130-ble-baseband.signoff.json"):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        previous[path] = f"previous {name}".encode()
+        path.write_bytes(previous[path])
+    liberty = b"identical Liberty bytes"
+    (flow / "synth").mkdir()
+    (flow / "synth/liberty_record.txt").write_text(f"liberty_sha256: {hashlib.sha256(liberty).hexdigest()}\n")
+    for install, node, revision, valid in [
+        ("pinned", VARIANT, REVISION, True),
+        ("other-revision", VARIANT, "1" * 40, False),
+        ("other-variant", "sky130B", REVISION, False),
+    ]:
+        tree = tmp_path / install / VARIANT
+        (tree / ".config").mkdir(parents=True)
+        (tree / ".config/nodeinfo.json").write_text(json.dumps({"node": node}))
+        (tree / "SOURCES").write_text(f"open_pdks {revision}\n")
+        lib = tree / "libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib"
+        lib.parent.mkdir(parents=True)
+        lib.write_bytes(liberty)
+        if valid:
+            result = _cli("pdk_check.py", tree, VARIANT, REVISION, cwd=tmp_path)
+            assert result.returncode == 0, result.stderr
+        else:
+            result = subprocess.run(["bash", flow / "pnr/run.sh", "attest"], cwd=tmp_path, capture_output=True,
+                                    text=True, env={**os.environ, "PDK_ROOT": str(tree.parent)})
+            assert result.returncode != 0 and (node if node != VARIANT else revision) in result.stderr
+            assert {p: p.read_bytes() for p in previous} == previous
 
 
 @pytest.mark.parametrize("counts", [{"signal_net_count": 2, "unrouted_net_count": 1},
@@ -351,7 +402,7 @@ def test_evidence_checker_cli(tmp_path):
 
 @pytest.mark.parametrize("failure", ["empty_report", "input_digest", "stream_path", "changed_stream",
                                      "unrouted", "missing_count", "changed_seed", "changed_floorplan",
-                                     "wrong_top", "grade_unmet", "success"])
+                                     "wrong_pdk_revision", "pdk_mismatch", "wrong_top", "grade_unmet", "success"])
 def test_attest_validates_before_publication(tmp_path, monkeypatch, failure):
     monkeypatch.chdir(tmp_path)
     subprocess.run(["git", "init", "-q"], check=True)
@@ -376,6 +427,10 @@ def test_attest_validates_before_publication(tmp_path, monkeypatch, failure):
         report["congestion"]["completeness"]["unrouted_net_count"] = 1
     elif failure == "missing_count":
         del report["congestion"]["completeness"]["unrouted_net_count"]
+    elif failure == "wrong_pdk_revision":
+        report["provenance"]["pdk"]["version"] = "open_pdks " + "1" * 40
+    elif failure == "pdk_mismatch":
+        report["provenance"]["pdk"]["compatibility"] = {"status": "mismatch"}
     elif failure in ("changed_seed", "changed_floorplan"):
         changed = json.loads(request.read_text())
         if failure == "changed_seed":
