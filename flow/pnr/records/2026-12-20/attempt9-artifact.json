@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "sha256": "71009a6a2f1ab55666e7bff41fd11c41c1173ee3a3bafc710c481fdfee68ebe8",
+      "size": 174108686,
+      "kind": "evidence",
+      "producer": {
+        "tool": "openroad",
+        "version": "26Q3-1510-g6cb3f2b704",
+        "loom.repo": "2AMLogic/sky130-ble-baseband",
+        "commit": "26ebd516bb02986e6050d6c8f4599de2fd4901fd"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-ble-baseband/71/71009a6a2f1ab55666e7bff41fd11c41c1173ee3a3bafc710c481fdfee68ebe8",
+      "name": "layout/baseband_top.gds",
+      "media_type": "application/octet-stream"
+    },
+    {
+      "sha256": "f62b84a78cc9e42379d21ee7a1f78832847afbec5d32703f5b16563f1facb9f6",
+      "size": 51587,
+      "kind": "evidence",
+      "producer": {
+        "tool": "openroad",
+        "version": "26Q3-1510-g6cb3f2b704",
+        "loom.repo": "2AMLogic/sky130-ble-baseband",
+        "commit": "26ebd516bb02986e6050d6c8f4599de2fd4901fd"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-ble-baseband/f6/f62b84a78cc9e42379d21ee7a1f78832847afbec5d32703f5b16563f1facb9f6",
+      "name": "manifests/reports/pnr.json",
+      "media_type": "application/json"
+    }
+  ]
+}

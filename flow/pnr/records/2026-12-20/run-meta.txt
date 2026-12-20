@@ -5,7 +5,7 @@ openroad: 26Q3-1510-g6cb3f2b704, openroad/orfs@sha256:bb7f31697fb8466ab61852fc79
 yosys: Yosys 0.67+post (git sha1 b8e7da6f40ae8f552c116bf6c359b07c6533e159, Release, GNU /usr/bin/c++ 13.3.0)
 pdk: open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7, sky130A, liberty sky130_fd_sc_hd__tt_025C_1v80 sha256 8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135
 item1_netlist: 14290441 bytes, sha256 70e85b1559447827cd882f917ee2d2bef9eb5ac2f0a4cfeada6c103e1655ced2 (flow/synth/netlist-artifact.json, retrieved through the artifact broker and checked with flow/synth/check_artifact.py)
-route_input: 14604657 bytes, sha256 ed3df08fed5eab40ca8a25516f026f7cff499f1e36df597a014705038ed28d4b, rebuilt from the item-1 bytes by flow/pnr/run.sh prepare before every attempt; route-input.json is the check's summary
+route_input: 14604657 bytes, sha256 ed3df08fed5eab40ca8a25516f026f7cff499f1e36df597a014705038ed28d4b, rebuilt from the item-1 bytes by flow/pnr/run.sh prepare for each of attempts 1-3; route-input.json is the check's summary
 outcome: no routed stream. None of the three attempts converged in detailed routing; every OpenROAD process was stopped before the session ended.
 
 attempt1
@@ -92,3 +92,30 @@ attempts 7 and 8
   route: hook pin access 5 min 47 s / 5 min 32 s; global route, no overflow; detailed_route pin access 5 min 50 s / 5 min 58 s; iteration 0 ended at 109436 violations in both runs (31 min 23 s / 31 min 39 s; met1 short 64888, met1 spacing 18793, met2 short 7833; 4613152 um of wire, 990452 vias); iteration 1 at 68809 in both (30 min 37 s / 30 min 25 s; met1 short 48331, met1 spacing 13985, met2 short 3646; 4573976 um of wire, 977678 vias); iteration 2 at 64975 in both (31 min 6 s / 31 min 4 s; met1 short 45607, met1 spacing 13194, met2 short 3388; 4564585 um of wire, 973598 vias); iteration 3 was at 10 % when both engines were stopped at 10:00:39 UTC, 1 h 49 min into the route stage; klt retained the logs and reported exit 137
   files: attempt7-route.tcl (the driver's generated route stage, attempt 7), attempt7-route.log and attempt8-route.log (the route stages' stdout, as flushed when stopped)
 outcome: no routed stream. Attempts 7 and 8 were stopped at 10:00 UTC in iteration 3, 1 h 49 min into the route stage. The module converges in five iterations; the full top's second iteration barely moves, as the module's did. No process of the runs was left running.
+
+fourth session (2026-12-20, origin/main 26ebd51)
+host: loom-crew-1, shared 16-vCPU AWS dispatch worker, load average 6-36 during the run
+klt: 0.9.2 (uvx --from klayout-tools==0.9.2), openroad 26Q3-1510-g6cb3f2b704 (openroad/orfs@sha256:bb7f31697fb8466ab61852fc796376cc16d9df38f762ccb733218b8a5e55824b), -threads 8, the driver's default pinned by flow/pnr/bin/openroad
+item1_netlist: 14290441 bytes, sha256 70e85b1559447827cd882f917ee2d2bef9eb5ac2f0a4cfeada6c103e1655ced2 (flow/pnr/run.sh prepare, artifact broker)
+route_input: 14604657 bytes, sha256 ed3df08fed5eab40ca8a25516f026f7cff499f1e36df597a014705038ed28d4b
+request: flow/pnr/request.json as committed; request_sha256 b62d72f8756b05b47b4f0755408743225cbec02409843c827266e8c4f9a4a74d
+hook: flow/pnr/global_route_hook.tcl, sha256 4b239c23817ff98e9584131a6e50c63a7a6109d330cc44053b0dcea42fe88e79, one banner in the route stage's stdout
+
+attempt9
+  method: one `flow/pnr/run.sh route` from clean scratch through the driver; no request, hook or shim change from attempts 7 and 8
+  timeline_utc: driver 13:55:57, floorplan 13:56:30, place 13:59:42, cts 14:00:18, route stage 14:00:20-15:20:22, corner stages 15:21:14-15:23:29, gds 15:24:23, report check done by 15:24:31; 1 h 28 min 34 s end to end
+  checkpoint: baseband_top_floorplan.odb d64251003eec3f6513884efa353e6c8a1ede9c8a6ddbda2ac6b5e3be6e9b474a, baseband_top_place.odb 24311b5f9dbfd7a092a7f2da4514752219e677a02f4648313db945e91993e5b9 and baseband_top_cts.odb bdf0bfbb32a16c4f0b7f40bb2f5165974191d1032936a05f8f72bce2ba214faa, equal to attempts 7 and 8; baseband_top.place.def f80b0857a1f76afe2f5e429057994aa37d1e3853c95a917765a9a8c91393b02b and baseband_top.cts.def 9943be2083ee75e1ecf7eb2fe8e481dd8377cc31d904f4a150c271978be6f3bd, equal to attempts 1 and 2; place and cts metrics byte-identical to attempt 1's
+  route: hook pin access 4 min 00 s; global route 22 s, 6402627 um, no overflow (met1 36.76 %, met2 41.44 %); detailed_route pin access 3 min 01 s, track assignment 20 s
+  detailed_route pass 1 (53 min 56 s, cpu 06:23:02): iterations 0-11 ended at 109436, 68809, 64975, 10451, 751, 136, 38, 5, 3, 3, 3, 0 violations in 12 min 46 s, 11 min 56 s, 12 min 08 s, 13 min 33 s, 2 min 19 s, 38 s, 13 s, 1 s, under 1 s, under 1 s, under 1 s and 13 s; iterations 7-10 are guides tiles, 11 stubborn tiles; 4559458 um of wire, 998284 vias
+  progress points: 23826, 48167 and 72423 in iteration 0, 99479, 89413 and 78838 in iteration 1, 68098, 67096 and 66016 in iteration 2, the counts attempts 7 and 8 printed at 4 threads
+  antenna repair: 244 antenna violations, 461 diodes inserted, one GRT-0243 warning (a net that already has diodes)
+  detailed_route pass 2 (13 min 23 s): pin access 2 min 40 s; iterations 0-6 ended at 25717, 7672, 6311, 641, 141, 19, 0 violations in 4 min 50 s, 3 min 37 s, 2 min 07 s, 1 min 54 s, 28 s, 19 s, 4 s; 4562087 um of wire, 1003644 vias
+  result: route DRC 0 (baseband_top_route_drc.rpt empty); check_antennas 25 net and 34 pin violations; signal_nets 124697, unrouted 0; 298731 fillers; 469446 components, 170715 standard cells of 1291680 um^2 over the 2977110 um^2 core (43.387 %); timing_status constrained; tt_025C_1v80 setup +4.52593 ns, hold +0.2381 ns, 0 setup and 0 hold violators, fmax 37.4194 MHz, skew 0.21966 ns; corners setup/hold ns: ff_100C_1v95 +14.3411/+0.19084, ff_n40C_1v95 +14.6916/+0.16468, tt_025C_1v80 +4.52593/+0.2381, tt_100C_1v80 +4.51033/+0.25819, ss_100C_1v60 -23.3089/+0.39956, ss_n40C_1v60 -29.0382/+0.27631
+  stream: flow/build/pnr/out/baseband_top.gds, 174108686 bytes, sha256 71009a6a2f1ab55666e7bff41fd11c41c1173ee3a3bafc710c481fdfee68ebe8; gds_dbu_um 0.001
+  report: flow/build/pnr/pnr.json, 51587 bytes, sha256 f62b84a78cc9e42379d21ee7a1f78832847afbec5d32703f5b16563f1facb9f6, after report_check.py bound the request, hook and stream digests
+  driver: flow/pnr/report_check.py passed; scratch left in flow/build/pnr/ on loom-crew-1, not committed
+  artifact store: attempt9-artifact.json names the stream (layout/baseband_top.gds) and the report (manifests/reports/pnr.json). The run verified the retrieved stream. During review, klt 0.9.2 retrieved the report by name and sha256sum reproduced the report digest above.
+  unpublished attest: flow/pnr/attest.py run on this scratch with its publish step replaced by a copy; `klt signoff --attest 2` passed 3/3 checks (stream_readable, top_cell_non_empty baseband_top, dbu_on_grid 0.001), evidence_check.py passed against a manifest citing the envelope, and the regenerated verdict graded T1 item 2 met (klt signoff exit 3). Not published: the acceptance criteria need a second run first
+  oasis: a scratch conversion of the stream with KLayout 0.30.14, the klt 0.9.2 pin, wrote 16545768 bytes in 13 s (134 cells, top baseband_top, dbu 0.001); not part of the flow and not bound to anything
+  files: attempt9-route.log (the route stage's stdout, complete), attempt9-route-metrics.json, attempt9-artifact.json; the generated route Tcl is byte-identical to attempt7-route.tcl
+outcome: the full baseband_top routed to zero detailed-route violations with the committed request and hook in one 88-minute run at 8 threads. In pass 1 the count fell by 37.1 %, 5.6 % and 83.9 % in iterations 1, 2 and 3 respectively, relative to the preceding iteration. The independent run and item-2 publication are pending.
