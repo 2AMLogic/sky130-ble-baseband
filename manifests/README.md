@@ -316,3 +316,8 @@ and every pull request, accepts exit codes 0 and 3, and fails when the
 fresh output differs byte-for-byte from the committed record. It also re-runs
 both attestations with `--check`, so a bench or hygiene artifact that is
 deleted or renamed without re-attesting fails CI rather than passing quietly.
+The routed stream is held the same way: `flow/pnr/evidence_check.py` re-hashes
+`layout/baseband_top.oas` on every run against the item-2 envelope, the
+manifest citation and the portable P&R response's conversion record, so an
+edited stream fails CI although the grader itself reads the envelope, not the
+bytes.

@@ -92,6 +92,16 @@ jobs:
           klt signoff --attest 9 --inventory manifests/testbench-inventory.json \
               --check manifests/item9-attestation.json
 
+      - name: Re-check the item-2 layout stream
+        # The grader reads the item-2 envelope, not the 16.5 MB stream it
+        # attests. Re-hash layout/baseband_top.oas against the envelope, the
+        # manifest citation and the portable P&R response's conversion record,
+        # so an edited stream fails here instead of riding a stale envelope.
+        run: |
+          python3 flow/pnr/evidence_check.py layout/baseband_top.oas \
+              manifests/item2-attestation.json manifests/sky130-ble-baseband.json \
+              manifests/reports/pnr.json
+
       - name: Re-run klt signoff and compare against the committed record
         run: |
           set -uo pipefail

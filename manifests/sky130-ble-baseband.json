@@ -135,6 +135,10 @@
         "file": "manifests/reports/fv/top_latency.json",
         "content_hash": "sha256:b7a68c75acfb3dbcf90043d1b71fb070295f1cea2572c89d1245cd4f68053df8"
       }
-    ]
+    ],
+    "2": {
+      "file": "manifests/item2-attestation.json",
+      "content_hash": "sha256:c7b36194fb0b4bc006973468ff45a7d20a6fe61651d3019958672e6972788988"
+    }
   }
 }

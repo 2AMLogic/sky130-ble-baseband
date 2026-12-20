@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "kind": "generic",
+  "status": "pass",
+  "t1_item": 2,
+  "summary": "T1 item 2 (Layout): 3/3 attestation checks passed (klt signoff --attest)",
+  "source": "layout/baseband_top.oas",
+  "attestation": {
+    "producer": "klt signoff --attest",
+    "hash_algorithm": "sha256-raw-bytes",
+    "check_count": 3,
+    "passed_count": 3,
+    "checks": [
+      {
+        "check": "stream_readable",
+        "role": "layout",
+        "passed": true,
+        "content_hash": "sha256:c7b36194fb0b4bc006973468ff45a7d20a6fe61651d3019958672e6972788988"
+      },
+      {
+        "check": "top_cell_non_empty",
+        "role": "layout",
+        "passed": true,
+        "top_cells": [
+          "baseband_top"
+        ]
+      },
+      {
+        "check": "dbu_on_grid",
+        "role": "layout",
+        "passed": true,
+        "dbu": 0.001
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.9.2",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "path": {
+        "path": "layout/baseband_top.oas",
+        "scope": "repo"
+      },
+      "content_hash": "sha256:c7b36194fb0b4bc006973468ff45a7d20a6fe61651d3019958672e6972788988"
+    },
+    "regeneration": {
+      "generator": "flow/pnr/run.sh route",
+      "regenerated_hash": "sha256:c7b36194fb0b4bc006973468ff45a7d20a6fe61651d3019958672e6972788988"
+    }
+  }
+}
