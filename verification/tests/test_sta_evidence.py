@@ -15,6 +15,7 @@ citable), and the record rule on the report's own bytes.
 import copy
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -197,6 +198,9 @@ def test_request_policy_violations_are_named():
     del request["constraints"]["wire_load_model"]
     assert "wire_load_model" in problem(request)
     assert "netlist_estimate" in problem(_changed(ESTIMATE, geometry_source="routed"))
+    for key in ("output_load_pf", "input_transition_ns", "multicycle_paths", "timing_derate"):
+        assert f"constraints.{key}" in problem(_changed(REQUEST, **{f"constraints.{key}": 5.0}))
+    assert "wire_load_model" in problem(_changed(REQUEST, **{"constraints.wire_load_model": "Small"}))
 
 
 def test_used_corners_are_the_pnr_sweep_and_the_liberty_record():
@@ -266,7 +270,7 @@ def test_report_defects_are_named():
     assert "wire_load_model" in _problem(estimate, ESTIMATE)
 
 
-def test_closes_timing_is_the_graders_rule():
+def test_closes_timing_requires_setup_and_hold():
     assert sta_check.closes_timing(_report())
     slacks = {corner: (4.5, 0.2) for corner in CORNERS}
     slacks["ss_n40C_1v60"] = (-10.86, 0.18)
@@ -275,16 +279,17 @@ def test_closes_timing_is_the_graders_rule():
     assert not sta_check.closes_timing(_report(slacks=slacks))
     report = _report()
     report["corners"][0]["worst_hold_slack_ns"] = None
-    assert sta_check.closes_timing(report)
+    assert not sta_check.closes_timing(report)
     report = _report()
     report["corners"][0]["timing_status"] = "unconstrained"
     assert not sta_check.closes_timing(report)
 
 
-@pytest.mark.parametrize("setup", [None, float("nan"), float("inf")])
-def test_closure_requires_measured_setup_at_every_corner(setup):
+@pytest.mark.parametrize("slack", [None, float("nan"), float("inf")])
+@pytest.mark.parametrize("field", ["worst_slack_ns", "worst_hold_slack_ns"])
+def test_closure_requires_measured_slack_at_every_corner(field, slack):
     report = _report()
-    report["corners"][-1]["worst_slack_ns"] = setup
+    report["corners"][-1][field] = slack
     assert not sta_check.closes_timing(report)
 
 
@@ -303,6 +308,20 @@ def test_citation_of_the_routed_report_is_accepted(tmp_path):
     manifest = tmp_path / "manifest.json"
     manifest.write_text(json.dumps(_manifest(_entry(_report(), "manifests/reports/sta/routed.json"))))
     sta_check.check_citation(_report(), "manifests/reports/sta/routed.json", manifest)
+
+
+@pytest.mark.parametrize("sta_request,digest,stem", [(REQUEST, DEF_SHA, "routed"), (ESTIMATE, VERILOG_SHA, "estimate")])
+def test_passing_citation_requires_measured_hold(tmp_path, sta_request, digest, stem):
+    report = _report(sta_request, digest)
+    report["corners"][-1]["worst_hold_slack_ns"] = None
+    path = f"manifests/reports/sta/{stem}.json"
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps(_manifest(_entry(report, path))))
+    assert not sta_check.closes_timing(report)
+    assert "measured hold slack" in _message(sta_check.check_citation, report, path, manifest)
+    # A report that the grader will fail can still document a setup miss.
+    report["corners"][0]["worst_slack_ns"] = -1.0
+    sta_check.check_citation(report, path, manifest)
 
 
 def test_citation_defects_are_named(tmp_path):
@@ -329,20 +348,26 @@ def test_citation_defects_are_named(tmp_path):
     assert "one" in _message(sta_check.check_citation, failing, "manifests/reports/sta/estimate.json", manifest)
 
 
-def test_record_names_the_report_bytes(tmp_path):
+def test_record_names_the_request_and_report_bytes(tmp_path):
     report = tmp_path / "estimate.json"
     report.write_text("{}\n")
+    request = tmp_path / "request.json"
+    request.write_text(json.dumps(ESTIMATE))
     record = tmp_path / "record.json"
     good = {"report": {"path": "manifests/reports/sta/estimate.json",
-                       "sha256": hashlib.sha256(b"{}\n").hexdigest(), "bytes": 3}}
+                       "sha256": hashlib.sha256(b"{}\n").hexdigest(), "bytes": 3},
+            "request": {"path": request.as_posix(), "sha256": hashlib.sha256(request.read_bytes()).hexdigest()}}
     record.write_text(json.dumps(good))
     named = good["report"]["path"]
-    sta_check.check_record(record, report, named)
-    assert "not x" in _message(sta_check.check_record, record, report, "x")
+    sta_check.check_record(record, report, request, named)
+    assert "not x" in _message(sta_check.check_record, record, report, request, "x")
     record.write_text(json.dumps(_changed(good, **{"report.bytes": 4})))
-    assert "bytes" in _message(sta_check.check_record, record, report, named)
+    assert "bytes" in _message(sta_check.check_record, record, report, request, named)
     record.write_text(json.dumps(_changed(good, **{"report.sha256": "0" * 64})))
-    assert "sha256" in _message(sta_check.check_record, record, report, named)
+    assert "sha256" in _message(sta_check.check_record, record, report, request, named)
+    record.write_text(json.dumps(good))
+    request.write_text(request.read_text() + "\n")
+    assert "request sha256" in _message(sta_check.check_record, record, report, request, named)
 
 
 @pytest.fixture
@@ -385,6 +410,17 @@ def test_shell_check_requires_the_cited_report(sta_checkout):
     assert done.returncode and "unsupported STA report" in done.stderr
 
 
+def test_shell_check_requires_the_recorded_request(sta_checkout):
+    request = sta_checkout / "flow/sta/estimate.json"
+    request.write_text(request.read_text() + "\n")
+    done = subprocess.run(["make", "sta-check"], cwd=sta_checkout, text=True, capture_output=True)
+    assert done.returncode and "request sha256" in done.stderr
+    edited = _changed(ESTIMATE, **{"constraints.output_load_pf": 5.0})
+    request.write_text(json.dumps(edited))
+    done = subprocess.run(["make", "sta-check"], cwd=sta_checkout, text=True, capture_output=True)
+    assert done.returncode and "constraints.output_load_pf" in done.stderr
+
+
 def test_failed_record_uses_only_the_archived_sessions(sta_checkout):
     scratch = sta_checkout / "flow/build/sta"
     scratch.mkdir(parents=True)
@@ -420,6 +456,128 @@ def test_failed_record_uses_only_the_archived_sessions(sta_checkout):
     assert attempt["request"]["path"] == "flow/sta/request.json"
     assert (sta_checkout / recorded["script"]["path"]).read_text() == "read_def routed.def\n"
     assert (sta_checkout / recorded["stdout"]["path"]).read_text() == "routed transcript\n"
+
+
+def test_successful_record_survives_other_geometry_failure(sta_checkout):
+    # Use the real driver and publisher, with tiny receipt-bound inputs,
+    # pinned fixture Liberties and replayed engine sessions.
+    checkout = sta_checkout
+    for path in ("flow/pnr", ".github", "verification"):
+        link = checkout / path
+        link.unlink()
+        shutil.copytree(ROOT / path, link, ignore=shutil.ignore_patterns("__pycache__"))
+    for path in ("flow/versions.mk", "Makefile"):
+        link = checkout / path
+        link.unlink()
+        shutil.copy2(ROOT / path, link)
+    receipt_path = checkout / sta_check.RECEIPT
+    receipt = json.loads(receipt_path.read_text())
+    for entry in receipt["entries"]:
+        artifact = checkout / entry["name"]
+        artifact.parent.mkdir(parents=True, exist_ok=True)
+        artifact.write_text(entry["name"])
+        entry["sha256"] = hashlib.sha256(artifact.read_bytes()).hexdigest()
+        entry["size"] = artifact.stat().st_size
+    receipt_path.write_text(json.dumps(receipt))
+    pdk_root = checkout / "fixture-pdk"
+    variant = pdk_root / sta_check.PDK_VARIANT
+    (variant / ".config").mkdir(parents=True)
+    (variant / ".config/nodeinfo.json").write_text(json.dumps({"node": sta_check.PDK_VARIANT}))
+    (variant / "SOURCES").write_text(f"open_pdks {sta_check.PDK_REVISION}\n")
+    liberty_dir = variant / "libs.ref" / sta_check.LIBRARY / "lib"
+    liberty_dir.mkdir(parents=True)
+    for corner in CORNERS:
+        (liberty_dir / f"{sta_check.LIBRARY}__{corner}.lib").write_text(corner)
+    liberty_record = subprocess.check_output(
+        [sys.executable, "flow/sta/liberties.py", str(variant), sta_check.PDK_REVISION], cwd=checkout)
+    (checkout / sta_check.LIBERTIES).write_bytes(liberty_record)
+
+    replay = checkout / "replay"
+    replay.mkdir()
+    report = json.loads((ROOT / sta_check.REPORTS / "estimate.json").read_text())
+    report["provenance"]["input"]["content_hash"] = "sha256:" + receipt["entries"][1]["sha256"]
+    logs = Path("flow/sta/.klt/sta")
+    for corner in report["corners"]:
+        name = corner["corner"]
+        corner["deck"]["content_hash"] = LIBERTIES[name]
+        for key, suffix in (("script_path", ".tcl"), ("stdout_path", ".stdout.log"), ("stderr_path", ".stderr.log")):
+            dest = replay / "estimate" / Path(corner["engine_log"][key]["path"]).relative_to(logs)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(FLOW_STA / "records/estimate" / f"{name}{suffix}", dest)
+    (replay / "report.json").write_text(json.dumps(report))
+    manifest = checkout / "manifests/sky130-ble-baseband.json"
+    manifest.write_text(json.dumps({"evidence": {"5": [_entry(report)]}}))
+    grade = {"items": [{"tier": "T1", "id": 5, "status": "unmet", "citations_graded": [
+        {"citation": _entry(report)["file"], "status": "unmet", "reason": "check_failed"}]}]}
+    (replay / "grade.json").write_text(json.dumps(grade))
+    tools = checkout / "bin"
+    tools.mkdir()
+    (tools / "openroad").write_text(f"#!/bin/sh\necho {sta_check.OPENROAD_PIN}\n")
+    (tools / "uvx").write_text(
+        """#!/bin/sh
+set -eu
+case "$4" in
+    sta)
+        mkdir -p flow/sta/.klt
+        if [ "$5" = flow/sta/estimate.json ]; then
+            cp -R "$STA_REPLAY/estimate" flow/sta/.klt/sta
+            cat "$STA_REPLAY/report.json"
+        else
+            mkdir -p flow/sta/.klt/sta
+            echo "routed run failed" >&2
+            exit 1
+        fi ;;
+    signoff) cat "$STA_REPLAY/grade.json"; exit 3 ;;
+    *) exit 2 ;;
+esac
+""")
+    for tool in tools.iterdir():
+        tool.chmod(0o755)
+    env = dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}", PDK_ROOT=str(pdk_root), STA_REPLAY=str(replay))
+    subprocess.run(["git", "init", "-q"], cwd=checkout, check=True)
+    subprocess.run(["git", "add", "flow/sta", "flow/pnr", "flow/versions.mk", ".github",
+                    "verification", "Makefile", "manifests"], cwd=checkout, check=True)
+    subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.test",
+                    "commit", "-qm", "fixture"], cwd=checkout, check=True)
+
+    def run(*command):
+        return subprocess.run(command, cwd=checkout, env=env, text=True, capture_output=True)
+
+    done = run("flow/sta/run.sh", "estimate")
+    assert done.returncode == 0, done.stderr
+    request = checkout / "flow/sta/estimate.json"
+    original = request.read_bytes()
+    request.write_bytes(original + b"\n")
+    done = run("make", "sta-record", "STEM=estimate")
+    assert done.returncode and "changed since the completed estimate run" in done.stderr
+    request.write_text(json.dumps(_changed(ESTIMATE, **{"constraints.output_load_pf": 5.0})))
+    done = run("make", "sta-record", "STEM=estimate")
+    assert done.returncode and "changed since the completed estimate run" in done.stderr
+    request.write_bytes(original)
+    done = run("flow/sta/run.sh", "sta")
+    assert done.returncode and "routed run failed" in done.stderr
+    done = run("make", "sta-record", "STEM=estimate")
+    assert done.returncode == 0, done.stderr
+    record_dir = checkout / "flow/sta/records/estimate"
+    record = json.loads((record_dir / "record.json").read_text())
+    assert record["request"]["sha256"] == hashlib.sha256(original).hexdigest()
+    for corner in record["corners"]:
+        for file in corner["engine_log"].values():
+            assert (checkout / file["path"]).read_bytes() == (ROOT / file["path"]).read_bytes()
+    scratch_report = checkout / "flow/build/sta/estimate.json"
+    scratch_report.write_bytes(scratch_report.read_bytes() + b"\n")
+    done = run("make", "sta-record", "STEM=estimate")
+    assert done.returncode and "changed since the completed estimate run" in done.stderr
+    # Even a freshly executed estimate cannot use missing hold to get past
+    # the guard against claims of timing closure.
+    for corner in report["corners"]:
+        corner["worst_slack_ns"] = abs(corner["worst_slack_ns"])
+    report["corners"][-1]["worst_hold_slack_ns"] = None
+    (replay / "report.json").write_text(json.dumps(report))
+    done = run("flow/sta/run.sh", "estimate")
+    assert done.returncode == 0, done.stderr
+    done = run("make", "sta-record", "STEM=estimate")
+    assert done.returncode and "measured hold slack" in done.stderr
 
 
 def test_cli_exit_codes_and_messages(tmp_path):

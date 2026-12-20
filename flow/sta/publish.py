@@ -99,11 +99,20 @@ def publish(klt, stem):
     request_path = sta_check.REQUESTS[stem]
     report_path = sta_check.REPORTS / f"{stem}.json"
     scratch_report = SCRATCH / f"{stem}.json"
-    request = json.loads((ROOT / request_path).read_text())
-    report = sta_check.check(json.loads(scratch_report.read_text()), request, sta_check.committed_liberties())
-    if report["geometry_source"] != "routed" and sta_check.closes_timing(report):
-        _fail(f"{scratch_report} is a {report['geometry_source']} report that closes timing; item 5 may cite "
-              f"only the routed-DEF report for that, and klt did not complete one")
+    archive = SCRATCH / f"{stem}.completed"
+    if not all((archive / name).is_file() for name in ("request.sha256", "report.sha256")):
+        _fail(f"no completed {stem} run with retained report and engine sessions under {SCRATCH}; rerun STA")
+    request_sha = (archive / "request.sha256").read_text().strip()
+    report_sha = (archive / "report.sha256").read_text().strip()
+    request_bytes = (ROOT / request_path).read_bytes()
+    report_bytes = scratch_report.read_bytes()
+    if request_sha != hashlib.sha256(request_bytes).hexdigest():
+        _fail(f"{request_path} changed since the completed {stem} run")
+    if report_sha != hashlib.sha256(report_bytes).hexdigest():
+        _fail(f"{scratch_report} changed since the completed {stem} run")
+    request = json.loads(request_bytes)
+    report = sta_check.check(json.loads(report_bytes), request, sta_check.committed_liberties())
+    sta_check.check_citable_timing(report, scratch_report)
     field = sta_check.source_of(request)
     source, _, _ = sta_check.SOURCES[field]
     outbox = OUTBOX.resolve()
@@ -136,7 +145,7 @@ def publish(klt, stem):
                 _fail(f"{name}: the report names no {key}")
             kept = record_dir / f"{name}{suffix}"
             kept.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ROOT / location, kept)
+            shutil.copy2(_archived_log(archive, location), kept)
             files[key.removesuffix("_path")] = {"path": kept.relative_to(outbox).as_posix(), "sha256": _sha256(kept)}
         if log.get("script_sha256") and files["script"]["sha256"] != log["script_sha256"]:
             _fail(f"{name}: the generated Tcl on disk is not the one the report names")
@@ -146,8 +155,8 @@ def publish(klt, stem):
     record = {
         "schema": SCHEMA,
         "published_utc": _now(),
-        "request": {"path": request_path.as_posix(), "sha256": _sha256(ROOT / request_path)},
-        "report": {"path": report_path.as_posix(), "sha256": _sha256(scratch_report), "bytes": scratch_report.stat().st_size},
+        "request": {"path": request_path.as_posix(), "sha256": request_sha},
+        "report": {"path": report_path.as_posix(), "sha256": report_sha, "bytes": len(report_bytes)},
         "source": {"field": field, "path": source, "sha256": sta_check.receipt_digest(source),
                    "receipt": sta_check.RECEIPT.as_posix()},
         "tools": _tools(report),
@@ -163,7 +172,7 @@ def publish(klt, stem):
     }
     _write_json(record_dir / "record.json", record)
     (outbox / report_path).parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(scratch_report, outbox / report_path)
+    (outbox / report_path).write_bytes(report_bytes)
     (outbox / MANIFEST).parent.mkdir(parents=True, exist_ok=True)
     (outbox / MANIFEST).write_text(_cited(report_path.as_posix(), report))
 
@@ -217,6 +226,7 @@ def _stage_and_grade(klt, files, outbox):
     if untracked:
         shutil.rmtree(stage, ignore_errors=True)
         _fail(f"the manifest cites files the index does not track: {untracked}; git add them first")
+    subprocess.run(["bash", "flow/sta/run.sh", "check"], cwd=stage, check=True)
     with (stage / VERDICT).open("w") as output:
         result = subprocess.run([*klt, "signoff", "--manifest", str(MANIFEST), "--format", "json"],
                                 cwd=stage, stdout=output, check=False)
@@ -286,6 +296,13 @@ def _copy_error(text, out):
     return error
 
 
+def _archived_log(archive, location):
+    relative = Path(location).relative_to(LOGS)
+    if ".." in relative.parts:
+        _fail(f"{location} names a path outside the engine logs")
+    return archive / relative
+
+
 def _copy_session(metadata, archive, out, destination):
     invocation = json.loads(metadata.read_text())
     corner = invocation["script_name"].removeprefix("sta_baseband_top__").removesuffix(".tcl")
@@ -294,10 +311,7 @@ def _copy_session(metadata, archive, out, destination):
     session = {"corner": corner, "invocation_id": invocation["invocation_id"],
                "returncode": invocation.get("returncode")}
     for key, suffix in (("script", ".tcl"), ("stdout", ".stdout.log"), ("stderr", ".stderr.log")):
-        relative = Path(invocation[f"{key}_path"]["path"]).relative_to(LOGS)
-        if ".." in relative.parts:
-            _fail(f"{metadata} names a path outside the engine logs")
-        source = archive / relative
+        source = _archived_log(archive, invocation[f"{key}_path"]["path"])
         kept = out / f"{corner}{suffix}"
         if key == "stdout":
             session["violator_rows"] = count_violation_rows(source.read_text())

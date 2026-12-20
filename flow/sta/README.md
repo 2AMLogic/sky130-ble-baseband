@@ -31,11 +31,13 @@ simulated.
 Scratch, under the gitignored `flow/build/sta/`: `estimate.json` and
 `routed.json` the reports of the last runs, `*.error.json` their error
 documents, `liberties.json` the fresh Liberty record `pins` compares.
-After a failure the driver moves klt's engine sessions from
-`flow/sta/.klt/sta/` into `flow/build/sta/STEM.failed/` and records the
-request digest there. A run of the other geometry can then use klt's
-working directory while the failed run remains available to record.
-Starting klt again for the same stem replaces that stem's scratch evidence.
+The driver moves klt's engine sessions from `flow/sta/.klt/sta/` into
+`flow/build/sta/STEM.completed/` after a successful run, or
+`flow/build/sta/STEM.failed/` after a failure with engine sessions. The
+archive holds the executed request's SHA-256 and, for a successful run,
+the report's SHA-256. Each geometry's scratch evidence remains available
+to record after the other geometry runs. Starting klt again for the same
+stem replaces that stem's scratch evidence.
 
 ## Running it
 
@@ -61,8 +63,9 @@ the `openroad` on `PATH` against its pin, and the six Liberty files against
 (`klayout-tools==0.9.2`), which starts one fresh OpenSTA session per corner:
 about four minutes for the six on loom-crew-1, a shared 16-vCPU worker.
 
-`record` validates the scratch report with `sta_check.py`, copies it to
-`manifests/reports/sta/` as klt wrote it, writes the record with every
+`record` verifies the request and report against the digests captured
+by the successful run and validates the report with `sta_check.py`. It
+copies the report to `manifests/reports/sta/` as klt wrote it, writes the record with every
 corner's Tcl and transcript, cites the report in the block manifest under
 item 5 bound to the artifact's digest, and regenerates the verdict of record
 in a staged tree. The stage holds the tracked files and the new ones but not
@@ -71,19 +74,20 @@ DEF or netlist can be re-hashed, so the committed bytes match what CI
 grades. `verdict` does the same from the tracked files alone; run it instead
 of a bare `klt signoff` whenever `flow/build/` holds a routed artifact, and
 `git add` new files first. A netlist estimate that closes timing is refused: item 5 may rest only
-on the routed-DEF report.
+on the routed-DEF report. Timing closure requires measured, nonnegative
+setup and hold slack at every Used corner.
 
 `check` is what CI runs. For the cited report it fails unless the request is
 the section-2 policy (the six Used corners in the spec's order, 31.25 ns,
-0.25 ns setup uncertainty, no I/O delays, no single-corner narrowing), the
+0.25 ns setup uncertainty, no additional timing constraints), the
 report was made by the pinned klt and OpenROAD on the pinned PDK, it times
 the artifact the receipt names (its `provenance.input.content_hash` is the
 receipt's digest), it declares exactly those corners under exactly those
 constraints, each corner's deck is the Liberty `liberties.json` records, no
 string in it is an absolute host path, the manifest cites it alone under
 `manifests/reports/sta/` with that digest, and the run record names the
-report's own bytes. Editing a request to relax a constraint, a corner or a
-hand-edited number therefore fails `make lint`.
+request and report's own bytes. Editing either file therefore fails
+`make lint` until the evidence is regenerated and recorded.
 
 ## The constraint set
 

@@ -74,16 +74,16 @@ pins() {
 }
 
 run() { # <stem>
-    local stem=$1 request request_sha rc=0 failed="$SCRATCH/$1.failed"
+    local stem=$1 request request_sha rc=0 failed="$SCRATCH/$1.failed" completed="$SCRATCH/$1.completed"
     request=$(request_of "$stem")
     mkdir -p "$SCRATCH"
     # klt writes both requests' sessions beside the requests. Serialize runs
-    # with publication until each failure has its own transcripts.
+    # with publication until the current run has its own transcripts.
     exec 9>>"$SCRATCH/publish.lock"
     flock -x 9
     inputs
     pins
-    rm -rf "$LOGS" "$failed"
+    rm -rf "$LOGS" "$failed" "$completed"
     request_sha=$(sha "$request")
     klt sta "$request" --pdk "$VARIANT" --pdk-root "$PDK_ROOT" --format json \
         > "$SCRATCH/$stem.json" 2> "$SCRATCH/$stem.error.json" || rc=$?
@@ -102,7 +102,11 @@ except ValueError:
 print("\n".join(message.splitlines()[-3:]))' "$SCRATCH/$stem.error.json" >&2
         exit "$rc"
     fi
+    [ "$(sha "$request")" = "$request_sha" ] || die "$request changed during the $stem run"
     python3 flow/sta/sta_check.py "$SCRATCH/$stem.json" --request "$request"
+    mv "$LOGS/sta" "$completed"
+    printf '%s\n' "$request_sha" > "$completed/request.sha256"
+    sha "$SCRATCH/$stem.json" > "$completed/report.sha256"
 }
 
 check() {

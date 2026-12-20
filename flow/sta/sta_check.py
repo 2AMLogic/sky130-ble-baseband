@@ -15,7 +15,7 @@ embeds an absolute host path. `--manifest` also fails unless the block manifest
 cites the report under item 5 with the artifact's digest and nothing else
 under `manifests/reports/sta/`; a netlist estimate that closes timing is
 refused there, because the routed-DEF report is the signoff artifact.
-`--record` fails unless the committed run record names the report's own bytes.
+`--record` fails unless the committed run record names the request and report's own bytes.
 Read-only and stdlib-only: the signoff CI job runs it without a PDK, klt or
 OpenROAD.
 """
@@ -134,13 +134,15 @@ def check_request(request):
     if constraints.get("clock_uncertainty_ns") != UNCERTAINTY:
         _fail(f"constraints.clock_uncertainty_ns is {constraints.get('clock_uncertainty_ns')!r}, "
               f"not {UNCERTAINTY}")
-    if (constraints.get("propagated_clock") is True) != (field == "def"):
+    if constraints.get("propagated_clock", False) is not (field == "def"):
         where = "only the routed-DEF request" if field == "def" else "no request on a netlist"
         _fail(f"constraints.propagated_clock belongs to {where}; the report's clock_mode depends on it")
-    for key in ("clocks", "clock_groups", "input_delay_ns", "output_delay_ns", "input_delays",
-                "output_delays", "false_path_from", "report_ports"):
-        if key in constraints:
-            _fail(f"constraints.{key} is not part of the section-2 constraints")
+    allowed = {"clock_port", "clock_period_ns", "clock_uncertainty_ns", "propagated_clock"}
+    if field == "verilog":
+        allowed.update(WIRE_LOAD)
+    extra = sorted(constraints.keys() - allowed)
+    if extra:
+        _fail(f"constraints.{extra[0]} is not part of the section-2 constraints")
     if field == "verilog":
         for key, value in WIRE_LOAD.items():
             if constraints.get(key) != value:
@@ -260,19 +262,32 @@ def _check_corner(corner, liberties):
             _fail(f"{name}: {key} is {corner.get(key)!r}, not a count")
 
 
-def closes_timing(report):
-    """Every corner needs measured, nonnegative setup and any measured hold must pass."""
+def closes_timing(report, *, allow_missing_hold=False):
+    """Every corner needs measured, nonnegative setup and hold.
+
+    The citation guard also checks the generic grader's missing-hold exception.
+    """
     corners = report.get("corners") or []
     for corner in corners:
         if corner.get("timing_status") != "constrained":
             return False
         for key in ("worst_slack_ns", "worst_hold_slack_ns"):
             value = corner.get(key)
-            if key == "worst_hold_slack_ns" and value is None:
+            if allow_missing_hold and key == "worst_hold_slack_ns" and value is None:
                 continue
             if not _number(value) or abs(value) >= SENTINEL or value < 0:
                 return False
     return bool(corners)
+
+
+def check_citable_timing(report, report_path):
+    """Prevent the generic grader from crediting incomplete timing on this sequential top."""
+    if closes_timing(report, allow_missing_hold=True):
+        if not closes_timing(report):
+            _fail(f"{report_path} lacks measured hold slack at one or more corners")
+        if report.get("geometry_source") != "routed":
+            _fail(f"{report_path} is a {report.get('geometry_source')} report that closes timing; "
+                  f"item 5 may cite only the routed-DEF report for that")
 
 
 def sta_citation(manifest_path):
@@ -297,14 +312,18 @@ def check_citation(report, report_path, manifest_path):
     bound = (report.get("provenance") or {}).get("input", {}).get("content_hash")
     if citation.get("content_hash") != bound:
         _fail(f"item 5 pins content_hash {citation.get('content_hash')!r}, not the artifact digest {bound}")
-    if report.get("geometry_source") != "routed" and closes_timing(report):
-        _fail(f"{report_path} is a {report.get('geometry_source')} report that closes timing; "
-              f"item 5 may cite only the routed-DEF report for that")
+    check_citable_timing(report, report_path)
 
 
-def check_record(record_path, report_path, named_path=None):
-    """Fail unless the run record names the report at NAMED_PATH with its own bytes."""
-    named = (_load(record_path).get("report")) or {}
+def check_record(record_path, report_path, request_path, named_path=None):
+    """Fail unless the run record names the request and report with their own bytes."""
+    record = _load(record_path)
+    request = record.get("request") or {}
+    if request.get("path") != Path(request_path).as_posix():
+        _fail(f"{record_path} names request {request.get('path')!r}, not {request_path}")
+    if request.get("sha256") != _sha256(request_path):
+        _fail(f"{record_path} names request sha256 {request.get('sha256')!r}, not the file's {_sha256(request_path)}")
+    named = record.get("report") or {}
     named_path = named_path or Path(report_path).as_posix()
     if named.get("path") != named_path:
         _fail(f"{record_path} names the report {named.get('path')!r}, not {named_path}")
@@ -337,7 +356,7 @@ def main(argv):
         if args.manifest:
             check_citation(report, Path(args.report).as_posix(), args.manifest)
         if args.record:
-            check_record(args.record, args.report, Path(args.report).as_posix())
+            check_record(args.record, args.report, args.request)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         _fail(str(exc))
     print(summary(report, args.report))
