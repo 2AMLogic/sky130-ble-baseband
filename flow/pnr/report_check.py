@@ -33,7 +33,7 @@ def _sha256(path):
 
 
 def _pin(pattern, path):
-    found = re.findall(pattern, (ROOT / path).read_text())
+    found = re.findall(pattern, (ROOT / path).read_text(), re.M)
     if len(found) != 1:
         _fail(f"{path}: expected exactly one {pattern!r} match, found {len(found)}")
     return found[0].strip()

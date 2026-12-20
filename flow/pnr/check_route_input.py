@@ -161,9 +161,10 @@ def _constant(bit):
 
 
 def _connectivity(module, ties):
-    """pin -> the net it sits on: a constant, or the sorted set of pins and
-    module ports sharing it once `assign`s are folded. Wire names are not part
-    of the key: re-reading a netlist through Yosys renames internal wires."""
+    """cell pin or module-port bit -> the net it sits on: a constant, or the
+    sorted set of pins and module ports sharing it once `assign`s are folded.
+    Wire names are not part of the key: re-reading a netlist through Yosys
+    renames internal wires."""
     parent, value = {}, {}
 
     def find(bit):
@@ -206,6 +207,7 @@ def _connectivity(module, ties):
     for direction, msb, lsb, name in module["ports"]:
         for idx in range(int(msb or 0), int(lsb or 0) - 1, -1):
             add(("net", name, idx), ("port", name, idx, direction))
+            pins[("port", name, idx)] = net(("net", name, idx))
     for key, net_id in pins.items():
         pins[key] = net_id if net_id[0] == "const" else tuple(sorted(members[net_id]))
     return pins
