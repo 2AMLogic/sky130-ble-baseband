@@ -34,3 +34,35 @@ attempt3
   files: attempt3-{floorplan,place,cts}-metrics.json, attempt3-route.log
 
 tool_gap: https://github.com/2AMLogic/klayout-tools/issues/10008
+
+second session (2026-12-20, origin/main 3b1cdc8)
+host: loom-crew-6, shared 16-vCPU AWS dispatch worker, load average 20-58 during the runs
+klt: 0.9.2, openroad 26Q3-1510-g6cb3f2b704 (openroad/orfs@sha256:bb7f31697fb8466ab61852fc796376cc16d9df38f762ccb733218b8a5e55824b), -threads 8
+item1_netlist: 14290441 bytes, sha256 70e85b1559447827cd882f917ee2d2bef9eb5ac2f0a4cfeada6c103e1655ced2 (flow/pnr/run.sh prepare, artifact broker)
+route_input: 14604657 bytes, sha256 ed3df08fed5eab40ca8a25516f026f7cff499f1e36df597a014705038ed28d4b
+checkpoint: klt place-and-route with target_stage cts on flow/pnr/request.json; baseband_top.place.def sha256 f80b0857a1f76afe2f5e429057994aa37d1e3853c95a917765a9a8c91393b02b and baseband_top.cts.def sha256 9943be2083ee75e1ecf7eb2fe8e481dd8377cc31d904f4a150c271978be6f3bd, equal to attempt1
+method: attempts 4-6 are standalone route-stage scripts (attemptN-route.tcl) run on that checkpoint with flow/pnr/bin/openroad, not the driver; each starts global_route from the same baseband_top_cts.odb and runs detailed_route with -drc_report_iter_step 1 (attempt 4) or -droute_end_iter 0 (attempt 6)
+recipe: OpenROAD-flow-scripts at the image above, flow/scripts/global_route.tcl (pin_access before global_route) and flow/platforms/sky130hd/fastroute.tcl (set_global_routing_layer_adjustment met1-met5 0.2, set_routing_layers -clock met3-met5, -signal met1-met5)
+
+attempt4
+  script: attempt4-route.tcl (layer adjustment 0.2, clock met3-met5)
+  timeline_utc: launched 04:56, pin access complete 05:00, iteration 0 done 05:16, iteration 1 done 05:29, stopped 05:33 in iteration 2
+  route: global route 6379298 um, no overflow (met1 36.79 %, met2 41.29 %); detailed_route iterations 0-1 ended at 111145, 69641 violations
+  drc: the iteration-1 DRC report (2.98 MB, scratch, not committed) summarized in attempt4-drc-summary.txt by flow/pnr/drc_summary.py and flow/pnr/drc_fanout.py; OpenROAD caps a report at 10000 records per type
+  files: attempt4-route.tcl, attempt4-route.log, attempt4-drc-summary.txt
+
+attempt5
+  script: attempt5-route.tcl (attempt4 plus pin_access before the global route)
+  timeline_utc: launched 05:34, stopped 05:53 at 50 % of iteration 0
+  route: global route met1 36.76 %, met2 41.44 %, no overflow; detailed_route iteration 0 at 30 % with 23826 violations (attempt4: 24334, attempt1: 35114)
+  files: attempt5-route.tcl, attempt5-route.log
+
+attempt6
+  script: attempt6-route.tcl (attempt5 with set_routing_layers -signal li1-met5, -droute_end_iter 0)
+  result: OpenROAD reports "Min routing layer: met1" and gives li1 0 resources, so li1-met5 changes nothing
+  timeline_utc: launched 05:54, stopped 06:30 at 40 % of iteration 0 (host load average above 50)
+  route: detailed_route iteration 0 reached 23768 violations at 30 % (attempt5: 23826, attempt4: 24334, attempt1: 35114) and was still at that count at 40 %
+  files: attempt6-route.tcl, attempt6-route.log (the route stage stdout, as flushed when killed)
+
+placement: placement-statistics.txt (flow/pnr/abutment_stats.py on baseband_top.cts.def)
+outcome: no routed stream. The recipe lowers every detailed-route count by about a third and does not make the route converge; the violations are met1 signal-to-signal shorts and spacing between the short escapes that reach li1 cell pins.

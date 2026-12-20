@@ -7,11 +7,13 @@
 Fails when the report did not reach the route stage, does not bind the given
 route-input digest, was not made by the pinned klt and OpenROAD builds, or
 lacks the power grid the power-delivery item grades. A completed route must
-measure zero unwired multi-pin signal nets. --record-stream binds the request
-and just-produced GDS to the report. Verification checks the request against
-flow/pnr/request.json by default, and --stream checks the GDS binding. With
---compare it also fails when a field other than `engine_logs` differs from the committed report,
-or the stream the fresh run wrote is not byte-identical to STREAM.
+measure zero unwired multi-pin signal nets and have run the committed
+global-route hook. --record-stream binds the request and just-produced GDS to
+the report, and the hook once its banner is read in the route stage's stdout.
+Verification checks the request against flow/pnr/request.json by default, and
+--stream checks the GDS binding. With --compare it also fails when a field
+other than `engine_logs` differs from the committed report, or the stream the
+fresh run wrote is not byte-identical to STREAM.
 """
 
 import argparse
@@ -27,6 +29,8 @@ from pdk_check import check_identity
 ROOT = Path(__file__).resolve().parents[2]
 REQUEST = Path("flow/pnr/request.json")
 VOLATILE = ("engine_logs",)  # per-run invocation ids, never verdict-bearing
+HOOK = Path("flow/pnr/global_route_hook.tcl")
+HOOK_MARK = "KLT_FLOW_GLOBAL_ROUTE_HOOK "  # the `puts` the hook makes before each global_route
 
 
 def _fail(message):
@@ -41,6 +45,34 @@ def _sha256(path):
     return digest.hexdigest()
 
 
+def _hook_binding():
+    return {"path": HOOK.as_posix(), "sha256": _sha256(ROOT / HOOK)}
+
+
+def _hook_line():
+    """The banner the committed hook prints, as it must appear in a route log."""
+    lines = [line for line in (ROOT / HOOK).read_text().splitlines() if f'puts "{HOOK_MARK}' in line]
+    if len(lines) != 1:
+        _fail(f"{HOOK}: expected exactly one banner `puts \"{HOOK_MARK}…\", found {len(lines)}")
+    return lines[0].split('"')[1]
+
+
+def bind_hook(report):
+    """The route stage's own stdout must show the committed hook ran before its global route."""
+    logs = [entry for entry in report.get("engine_logs") or []
+            if str(entry.get("script_name", "")).endswith("_route.tcl")]
+    if len(logs) != 1:
+        _fail(f"expected one route-stage engine log, found {len(logs)}")
+    path = (logs[0].get("stdout_path") or {}).get("path")
+    try:
+        text = (ROOT / path).read_text() if path else ""
+    except (OSError, TypeError, ValueError):
+        text = ""
+    if _hook_line() not in text.splitlines():
+        _fail(f"route stage log {path!r} does not show the global-route hook banner")
+    report["global_route_hook"] = _hook_binding()
+
+
 def _pin(pattern, path):
     found = re.findall(pattern, (ROOT / path).read_text(), re.M)
     if len(found) != 1:
@@ -48,7 +80,7 @@ def _pin(pattern, path):
     return found[0].strip()
 
 
-def check(report, route_input_sha256, request=REQUEST):
+def check(report, route_input_sha256, request=REQUEST, *, hook=True):
     if report.get("status") != "ok" or report.get("stage_reached") != "route":
         _fail(f"stage_reached is {report.get('stage_reached')!r} with status {report.get('status')!r}")
     completeness = (report.get("congestion") or {}).get("completeness") or {}
@@ -60,6 +92,8 @@ def check(report, route_input_sha256, request=REQUEST):
         _fail(f"expected a measured unrouted_net_count of zero, got {unrouted!r}")
     if report.get("request_sha256") != _sha256(request):
         _fail(f"request_sha256 {report.get('request_sha256')!r} does not match {request}")
+    if hook and report.get("global_route_hook") != _hook_binding():
+        _fail(f"global_route_hook {report.get('global_route_hook')!r} is not the committed {HOOK}")
     provenance = report["provenance"]
     pdk = provenance.get("pdk")
     if not isinstance(pdk, dict):
@@ -98,7 +132,8 @@ def summary(report, stream=None):
     corners = ", ".join(f"{c['name']} {c['setup_slack_ns']}/{c['hold_slack_ns']}" for c in report.get("corners") or [])
     placed = (report.get("power") or {}).get("placed") or {}
     lines = [
-        f"stage {report['stage_reached']}, engine {report['engine_version']}, klt {report['provenance'].get('klt_version')}",
+        f"stage {report['stage_reached']}, engine {report['engine_version']}, klt {report['provenance'].get('klt_version')}, "
+        f"global-route hook {report['global_route_hook']['sha256'][:16]}",
         f"route input {report['provenance']['input']['content_hash']}, deck {report['provenance']['deck']['content_hash']}",
         f"die {report['die_area_um2']} um2, core {report['core_area_um2']} um2, utilization {report['utilization_pct']} %",
         f"wirelength {report.get('wirelength_um')} um, timing_status {report.get('timing_status')}, "
@@ -158,6 +193,9 @@ def main(argv):
     report = json.loads(args.report.read_text())
     if args.record_stream:
         report.setdefault("request_sha256", _sha256(args.request))
+        # An incomplete route is named before its log is read for the hook.
+        check(report, args.route_input_sha256, args.request, hook=False)
+        bind_hook(report)
     check(report, args.route_input_sha256, args.request)
     if args.record_stream:
         # The pinned KLT response contains a portable output path but no output

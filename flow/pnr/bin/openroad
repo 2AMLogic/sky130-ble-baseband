@@ -1,8 +1,44 @@
 #!/usr/bin/env bash
-# Thread-count shim for `klt place-and-route`, which starts `openroad` with no
-# `-threads` flag: OpenROAD then defaults to every core it can see, and its
-# placement and routing results depend on the thread count. The driver puts
-# this directory first on PATH and names the real binary in OPENROAD_REAL.
-# Same binary, same arguments, one pinned count: OPENROAD_THREADS (default 8).
-exec "${OPENROAD_REAL:?flow/pnr/run.sh must export OPENROAD_REAL}" \
-    -threads "${OPENROAD_THREADS:-8}" "$@"
+# OpenROAD shim for `klt place-and-route`.
+#
+# Thread count: klt starts `openroad` with no `-threads` flag, so OpenROAD would
+# use every core it can see, and its placement and routing results depend on the
+# count. OPENROAD_THREADS (default 8) pins it.
+#
+# Global-route settings: klt's route stage calls a bare `global_route`, and its
+# request has no field for the platform's pin-access step, layer adjustment or
+# clock range (2AMLogic/klayout-tools#10008). ../global_route_hook.tcl supplies
+# them. OpenROAD takes one command file, so a script klt passes is run through a
+# wrapper that sources the hook first.
+#
+# The driver puts this directory first on PATH and names the real binary in
+# OPENROAD_REAL. Same binary and arguments at a pinned count, for every run.
+set -euo pipefail
+real="${OPENROAD_REAL:?flow/pnr/run.sh must export OPENROAD_REAL}"
+threads="${OPENROAD_THREADS:-8}"
+hook="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/global_route_hook.tcl"
+args=("$@")
+
+if [[ "${args[-1]}" != *.tcl ]]; then
+    exec "$real" -threads "$threads" "${args[@]}"
+fi
+# klt invokes: openroad -no_init -exit -metrics <metrics.json> <script.tcl>
+wrapper="$(mktemp "${TMPDIR:-/tmp}/flow-pnr-openroad.XXXXXXXX.tcl")"
+printf 'source %s\nsource %s\n' "$hook" "${args[-1]}" > "$wrapper"
+args[-1]="$wrapper"
+"$real" -threads "$threads" "${args[@]}" < /dev/null &
+child=$!
+# A signal for the shim is passed to OpenROAD as `exec` would have; the
+# wrapper is removed when the child is gone, whichever way it ends.
+forward() {
+    kill -"$1" "$child" 2>/dev/null || true
+    wait "$child" || true
+    rm -f -- "$wrapper"
+    exit 143
+}
+trap 'forward TERM' TERM
+trap 'forward INT' INT
+trap 'forward HUP' HUP
+wait "$child" && rc=0 || rc=$?
+rm -f -- "$wrapper"
+exit "$rc"

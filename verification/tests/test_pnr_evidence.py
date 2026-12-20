@@ -8,8 +8,10 @@ changes one thing a broken preparation could do and must be named by the
 failure.
 
 `report_check.py` is driven on a minimal `klt place-and-route` response: the
-route-input digest, the two tool pins and the power grid are each wrong in
-turn, and the compare step must ignore `engine_logs` but nothing else.
+route-input digest, the two tool pins, the power grid and the bound
+global-route hook are each wrong in turn, the hook is bound only when the
+route stage's own log shows its banner, and the compare step must ignore
+`engine_logs` but nothing else.
 """
 
 import copy
@@ -202,6 +204,7 @@ REPORT = {
     "gds_path": {"path": "run.gds", "scope": "repo"},
     "def_path": {"path": "run.def", "scope": "repo"},
     "verilog_path": {"path": "run.v", "scope": "repo"},
+    "global_route_hook": report_check._hook_binding(),
     "engine_logs": [{"invocation_id": "one"}],
 }
 
@@ -227,6 +230,8 @@ def test_report_binds_the_route_input_and_the_pins():
     (lambda r: r.pop("core_area_um2"), "missing or invalid core_area_um2"),
     (lambda r: r.__setitem__("def_path", None), "missing or non-portable def_path"),
     (lambda r: r.pop("request_sha256"), "request_sha256"),
+    (lambda r: r.pop("global_route_hook"), "global_route_hook"),
+    (lambda r: r["global_route_hook"].__setitem__("sha256", "0" * 64), "not the committed"),
     (lambda r: r.pop("congestion"), "signal_net_count"),
     (lambda r: r["congestion"].pop("completeness"), "signal_net_count"),
 ])
@@ -252,6 +257,29 @@ def test_report_requires_measured_signal_net_counts(field, value):
         counts[field] = value
     with pytest.raises(SystemExit, match=field):
         report_check.check(report, DIGEST, REQUEST)
+
+
+def test_hook_is_bound_only_from_the_route_log(tmp_path):
+    banner = report_check._hook_line()
+    assert banner.startswith(report_check.HOOK_MARK) and "clock=" in banner
+    log = tmp_path / "stdout.log"
+    route_log = {"script_name": "pnr_baseband_top_route.tcl",
+                 "stdout_path": {"path": str(log), "scope": "host"}}
+    log.write_text(f"[INFO GRT-0020]\n{banner}\n[INFO GRT-0018]\n")
+    report = copy.deepcopy(REPORT)
+    del report["global_route_hook"]
+    report["engine_logs"] = [{"invocation_id": "one", "script_name": "pnr_baseband_top_cts.tcl"}, route_log]
+    report_check.bind_hook(report)
+    assert report["global_route_hook"] == REPORT["global_route_hook"]
+    for text, reason in (("banner never printed\n", "does not show the global-route hook banner"),
+                         (f"prefix {banner}\n", "does not show the global-route hook banner")):
+        log.write_text(text)
+        with pytest.raises(SystemExit) as exc:
+            report_check.bind_hook(report)
+        assert reason in str(exc.value)
+    report["engine_logs"] = [{"invocation_id": "one", "script_name": "pnr_baseband_top_cts.tcl"}]
+    with pytest.raises(SystemExit, match="one route-stage engine log"):
+        report_check.bind_hook(report)
 
 
 def test_compare_ignores_only_engine_logs(tmp_path, monkeypatch):
@@ -350,13 +378,31 @@ def test_report_cli_records_and_compares_stream(tmp_path):
     fresh = tmp_path / "fresh.json"
     raw = copy.deepcopy(REPORT)
     del raw["request_sha256"]
+    del raw["global_route_hook"]
+    route_log = tmp_path / "route.stdout.log"
+    route_log.write_text(report_check._hook_line() + "\n")
+    raw["engine_logs"] = [{"invocation_id": "one", "script_name": "pnr_baseband_top_route.tcl",
+                           "stdout_path": {"path": str(route_log), "scope": "host"}}]
     fresh.write_text(json.dumps(raw))
     snapshot = tmp_path / "run-request.json"
     snapshot.write_bytes(request.read_bytes())
     result = _cli("report_check.py", fresh, DIGEST, "--request", snapshot,
                   "--record-stream", "run.gds", cwd=tmp_path)
     assert result.returncode == 0, result.stderr
-    assert json.loads(fresh.read_text())["request_sha256"] == REPORT["request_sha256"]
+    recorded = json.loads(fresh.read_text())
+    assert recorded["request_sha256"] == REPORT["request_sha256"]
+    assert recorded["global_route_hook"] == REPORT["global_route_hook"]
+    route_log.write_text("no banner\n")
+    fresh.write_text(json.dumps(raw))
+    result = _cli("report_check.py", fresh, DIGEST, "--request", snapshot,
+                  "--record-stream", "run.gds", cwd=tmp_path)
+    assert result.returncode != 0 and "does not show the global-route hook banner" in result.stderr
+    assert json.loads(fresh.read_text()) == raw
+    route_log.write_text(report_check._hook_line() + "\n")
+    fresh.write_text(json.dumps(raw))
+    result = _cli("report_check.py", fresh, DIGEST, "--request", snapshot,
+                  "--record-stream", "run.gds", cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
     committed = tmp_path / "committed.json"
     committed.write_bytes(fresh.read_bytes())
     result = _cli("report_check.py", fresh, DIGEST, "--compare", committed,
