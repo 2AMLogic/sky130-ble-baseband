@@ -308,7 +308,8 @@ eval [read stdin]
     assert f"routing signals={signal_layers} clocks=met3-met5" in result.stdout.splitlines()
 
 
-def test_shim_sources_and_records_the_same_hook_snapshot(tmp_path, monkeypatch):
+@pytest.mark.parametrize("stage_name", ["stage with $spaces.tcl", "revision{1.tcl"])
+def test_shim_sources_and_records_the_same_hook_snapshot(tmp_path, monkeypatch, stage_name):
     root = tmp_path / "checkout with [brackets]"
     pnr = root / "flow/pnr"
     (pnr / "bin").mkdir(parents=True)
@@ -332,7 +333,7 @@ proc global_route {option path} {puts "route called: $option $path"}
 eval [read stdin]
 """)
     engine.chmod(0o755)
-    stage = tmp_path / "stage with $spaces.tcl"
+    stage = tmp_path / stage_name
     stage.write_text("global_route -congestion_report_file {report with spaces.rpt}\n")
     result = subprocess.run([shim, "-no_init", "-exit", stage], text=True, capture_output=True, check=True,
                             env={**os.environ, "OPENROAD_REAL": str(engine), "CHECKOUT_HOOK": str(hook),
@@ -359,6 +360,7 @@ eval [read stdin]
     ([], ["-threads", "3"]),
     (["-version"], ["-version"]),
     (["-help"], ["-help"]),
+    (["-metrics", "metrics.json"], ["-threads", "3", "-metrics", "metrics.json"]),
 ])
 def test_shim_passes_engine_arguments_and_status(tmp_path, args, expected):
     engine = tmp_path / "engine"
@@ -426,7 +428,11 @@ def test_shim_stops_a_failing_stage_and_exits_nonzero(tmp_path):
     stage = tmp_path / "route.tcl"
     stage.write_text('puts "before the failure"\nerror "engine said no"\nputs "after the failure"\n')
     engine = tmp_path / "engine"
-    engine.write_text('#!/usr/bin/env tclsh\nproc global_route {} {}\neval [read stdin]\n')
+    # Tcl reading commands directly from stdin reports errors and continues.
+    # A script that evaluates stdin would exit 1 on an uncaught error itself.
+    engine.write_text("""#!/bin/sh
+{ printf '%s\\n' 'proc global_route {} {}'; cat; } | tclsh
+""")
     engine.chmod(0o755)
     result = subprocess.run([FLOW_PNR / "bin/openroad", "-no_init", "-exit", stage], text=True, capture_output=True,
                             check=False, env={**os.environ, "OPENROAD_REAL": str(engine)})

@@ -1,13 +1,17 @@
 # Small-block reproduction: the klt stage sequence on the leaf module
 # le1m_rx_disc (3,163 cells) alone, taken from the checked route input.
-# Run from the issue worktree with PDK_ROOT exported:
-#   openroad -threads 4 -exit repro-le1m_rx_disc.tcl
-# Values are those of flow/pnr/request.json and the committed hook
-# (pin_access, layer adjustment 0.2, clock met3-met5) except the top module,
-# the 4 threads and -droute_end_iter 64. Scratch for this run was /tmp/pnr39/disc_full.
+# Run from the checkout root with the pinned tools and PDK_ROOT exported
+# (the directory containing sky130A, as in flow/pnr/run.sh):
+#   flow/pnr/run.sh prepare
+#   OPENROAD_PDK_ROOT="$PDK_ROOT" openroad -threads 4 -exit flow/pnr/records/2026-12-20/repro-le1m_rx_disc.tcl
+# OPENROAD_PDK_ROOT carries the same directory through container wrappers.
+# The standalone run used layer adjustment 0.2, clock met3-met5 and
+# -droute_end_iter 64. Pin access ran within detailed_route, after global_route.
+# Historical scratch was /tmp/pnr39/disc_full.
 
-set pdk /home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A
-set out /tmp/pnr39/disc_full
+set pdk_root [expr {[info exists ::env(PDK_ROOT)] ? $::env(PDK_ROOT) : $::env(OPENROAD_PDK_ROOT)}]
+set pdk [file join $pdk_root sky130A]
+set out [file normalize flow/build/pnr/repro-le1m_rx_disc]
 set top le1m_rx_disc
 set util 40
 set density 0.6
@@ -19,24 +23,22 @@ set pa ""
 set pa_skip 0
 set dr ""
 set post ""
-set netlist /home/ubuntu/GitHub/sky130-ble-baseband/.loom/worktrees/issue-39/flow/build/pnr/route_input/baseband_top_route_input.v
+set netlist [file normalize flow/build/pnr/route_input/baseband_top_route_input.v]
 
 # Small-block reproduction of the klt stage sequence on one leaf module.
-# Parameters come from /tmp/pnr39/params.tcl; defaults mirror flow/pnr/request.json.
+# The defaults below are from the standalone probe.
 set top        [expr {[info exists top] ? $top : "le1m_rx_disc"}]
 set util       [expr {[info exists util] ? $util : 40}]
 set density    [expr {[info exists density] ? $density : 0.6}]
 set adj        [expr {[info exists adj] ? $adj : 0.2}]
 set sig        [expr {[info exists sig] ? $sig : "met1-met5"}]
 set clkrange   [expr {[info exists clkrange] ? $clkrange : "met3-met5"}]
-set out        [expr {[info exists out] ? $out : "/tmp/pnr39/out"}]
 set enditer    [expr {[info exists enditer] ? $enditer : 2}]
 set pa         [expr {[info exists pa] ? $pa : ""}]
 set pa_skip    [expr {[info exists pa_skip] ? $pa_skip : 0}]
 set dr         [expr {[info exists dr] ? $dr : ""}]
 set post       [expr {[info exists post] ? $post : ""}]
 set hooks      [expr {[info exists hooks] ? $hooks : 1}]
-set netlist    [expr {[info exists netlist] ? $netlist : "/home/ubuntu/GitHub/sky130-ble-baseband/.loom/worktrees/issue-39/flow/build/pnr/route_input/baseband_top_route_input.v"}]
 set pdk        $::pdk
 
 file mkdir $out
