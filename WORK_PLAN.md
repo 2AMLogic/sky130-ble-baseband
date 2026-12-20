@@ -6,7 +6,7 @@ Direction lives in the hand-written roadmap: [ROADMAP.md](ROADMAP.md).
 The body below is a snapshot of GitHub label state as of the last merged docs-maintenance PR — it may lag live labels until the next one merges. The `_Generated:` stamp at the top of the generated region dates the snapshot.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-17T16:59:26Z (snapshot; compare against live labels)_
+_Generated: 2026-12-19T21:13:25Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -17,13 +17,13 @@ _None._
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-- **#72**: baseband_top flat synthesis does not complete in 45 min (blocks item 1 netlist) *(held)*
+_None._
 
 ## Important
 
 `loom:important`; taken before unlabelled work.
 
-- **#52**: T1 item 1f: baseband top, real synthesis script, committed sky130_fd_sc_hd netlist, item-1 attestation *(held)*
+- **#39**: T1 item 2 (layout): committed OpenROAD place-and-route flow and routed GDS of the baseband top
 - **#240**: Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules *(held)*
 
 ## Ready
@@ -42,7 +42,7 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-_None._
+- **#39**: T1 item 2 (layout): committed OpenROAD place-and-route flow and routed GDS of the baseband top
 
 ## PRs Awaiting Review
 
@@ -61,8 +61,8 @@ _None._
 Issues carrying `loom:curated`.
 
 - **#5**: Track the gap to T1 (klayout-tools design-evidence-tiers.md) *(curated)*
-- **#52**: T1 item 1f: baseband top, real synthesis script, committed sky130_fd_sc_hd netlist, item-1 attestation *(curated)* *(held)*
-- **#72**: baseband_top flat synthesis does not complete in 45 min (blocks item 1 netlist) *(curated)* *(held)*
+- **#39**: T1 item 2 (layout): committed OpenROAD place-and-route flow and routed GDS of the baseband top *(curated)*
+- **#240**: Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -77,11 +77,11 @@ _None._
 | Bucket | Count |
 |------|-------|
 | Operator merge-risk holds | 0 |
-| Very important | 1 |
+| Very important | 0 |
 | Important | 2 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 0 |
-| Held, no other bucket | 11 |
+| In Progress (`loom:building`) | 1 |
+| Held, no other bucket | 7 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 3 |

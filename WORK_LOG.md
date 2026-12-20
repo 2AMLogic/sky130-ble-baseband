@@ -9,6 +9,15 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-19
+- **PR #360**: feat: declare item 6 coverage gaps for BER and PER sweeps
+- **Issue #37** (closed): T1 item 1 (design sources): baseband RTL (LE 1M TX/RX first, then 802.15.4, framing, timers, host interface) and its synthesized sky130_fd_sc_hd netlist
+- **Issue #52** (closed): T1 item 1f: baseband top, real synthesis script, committed sky130_fd_sc_hd netlist, item-1 attestation
+- **Issue #43** (closed): T1 item 6 (Monte Carlo): LE 1M BER and 802.15.4 PER rows as seeded, sized campaigns with negative controls (802.15.4 reference model included)
+- **Issue #57** (closed): T1 item 6c: klt yield evidence for BER/PER rows, spec_rows declaration, signoff regenerated
+- **PR #359**: feat(synth): deliver the hierarchical baseband netlist and item-1 evidence
+- **Issue #72** (closed): baseband_top flat synthesis does not complete in 45 min (blocks item 1 netlist)
+
 ### 2026-12-17
 - **PR #357**: Bump Repo Skills 0.26.1 -> 0.29.20
 
@@ -350,13 +359,3 @@ triage role. Newest first.
 - **Issue #22** (closed): Make package.json placeholder scripts honest: test/lint/check:ci always exit 0
 - **PR #17**: feat(flow): pinned cocotb, lint and Yosys smoke flow on a placeholder LFSR
 - **Issue #3** (closed): Bring up the digital flow on a placeholder: cocotb + Icarus, lint, Yosys to sky130_fd_sc_hd (T1 item 9 groundwork)
-
-### 2026-10-18
-
-- **PR #21**: docs(spec): ratify spec revision 1 with timing, L_dig, area and bit-exactness
-- **PR #20**: docs(spec): clarify host-interface interrupt gating, add ERR_STATUS and TX_LENGTH
-- **PR #19**: docs(spec): renumber decision records into one 0001-0006 sequence
-- **Issue #2** (closed): Draft and ratify the target spec
-- **Issue #9** (closed): Spec: timing/area across corners, bit-exactness decision, ratification
-- **Issue #15** (closed): spec: host-interface interrupt masking wording and unlisted status bits
-- **Issue #18** (closed): Simplify spec decisions: colliding 0001/0002 numbers and split indexes
