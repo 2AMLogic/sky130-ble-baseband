@@ -88,12 +88,20 @@ def _item_bits(tokens, widths):
     if len(tokens) != 1 or tokens[0][0] != "net":
         _fail(f"unsupported tokens {tokens!r}")
     _, name, hi, lo = tokens[0]
-    msb, lsb = widths.get(name, (0, 0))
+    declared = widths.get(name)
     if hi is None:
-        hi, lo = msb, lsb
-    elif lo is None:
-        lo = hi
-    return [("net", name, i) for i in _indices(int(hi), int(lo))]
+        first, last = declared or (0, 0)
+    else:
+        if declared is None:
+            _fail(f"select on scalar or undeclared net {name}")
+        first, last = int(hi), int(lo or hi)
+        msb, lsb = declared
+        indices = _indices(msb, lsb)
+        if first not in indices or last not in indices:
+            _fail(f"{name} select [{first}:{last}] outside declared range [{msb}:{lsb}]")
+        if first != last and (first < last) != (msb < lsb):
+            _fail(f"{name} select [{first}:{last}] reverses declared range [{msb}:{lsb}]")
+    return [("net", name, i) for i in _indices(first, last)]
 
 
 def _bits(expr, widths):
@@ -149,16 +157,16 @@ def _parse(path):
         m = DECL.match(line)
         if m:
             direction, msb, lsb, name = m.groups()
-            current["widths"][name.strip()] = (int(msb), int(lsb)) if msb else (0, 0)
+            name = name.strip()
+            bounds = (int(msb), int(lsb)) if msb is not None else None
+            if current["widths"].setdefault(name, bounds) != bounds:
+                _fail(f"{path}: inconsistent declared ranges for {name}")
             if direction != "wire":
-                current["ports"].append((direction, msb, lsb, name.strip()))
+                current["ports"].append((direction, msb, lsb, name))
             continue
         m = ASSIGN.match(line)
         if m:
-            lhs, rhs = _bits(m.group(1), current["widths"]), _bits(m.group(2), current["widths"])
-            if len(lhs) != len(rhs):
-                _fail(f"{path}: assign width mismatch: {line.strip()!r}")
-            current["assigns"] += list(zip(lhs, rhs))
+            current["assigns"].append(m.groups())
             continue
         m = CELL.match(line)
         if not m:
@@ -176,7 +184,13 @@ def _parse(path):
             (ctype, inst, pin, tuple(_bits(expr, module["widths"])))
             for ctype, inst, pins in module["cells"] for pin, expr in pins.items()
         ]
-        module["assigns"] = Counter(module["assigns"])
+        pairs = Counter()
+        for lhs, rhs in module["assigns"]:
+            dest, source = _bits(lhs, module["widths"]), _bits(rhs, module["widths"])
+            if len(dest) != len(source):
+                _fail(f"{path}: assign width mismatch: {lhs} = {rhs}")
+            pairs.update(zip(dest, source))
+        module["assigns"] = pairs
     return modules
 
 

@@ -82,7 +82,7 @@ prepare() {
     echo "  sha256 $(sha "$ROUTE_INPUT"), $(stat -c %s "$ROUTE_INPUT") bytes"
 }
 
-route() {
+route() (
     prepare
     if [ -e "$OUT" ] && [ -n "$(ls -A "$OUT")" ]; then
         die "$OUT is not empty; move it aside first (klt keeps prior evidence)"
@@ -93,11 +93,17 @@ route() {
     PATH="$PWD/flow/pnr/bin:$PATH"
     echo "klt place-and-route: $OPENROAD_THREADS OpenROAD threads, error output in $SCRATCH/pnr.error.json"
     local rc=0
-    klt place-and-route "$REQUEST" --pdk "$VARIANT" --pdk-root "$PDK_ROOT" --format json \
+    # The router resolves paths relative to the request. Keep a private copy
+    # beside it so edits during a long run cannot change the reported digest.
+    run_request=$(mktemp "${REQUEST%.json}.XXXXXXXX.json")
+    trap 'rm -f -- "$run_request"' EXIT
+    cp "$REQUEST" "$run_request"
+    klt place-and-route "$run_request" --pdk "$VARIANT" --pdk-root "$PDK_ROOT" --format json \
         > "$SCRATCH/pnr.json" 2> "$SCRATCH/pnr.error.json" || rc=$?
     [ "$rc" -eq 0 ] || { cat "$SCRATCH/pnr.error.json" >&2; die "klt place-and-route exited $rc"; }
-    python3 flow/pnr/report_check.py "$SCRATCH/pnr.json" "$(sha "$ROUTE_INPUT")" --record-stream "$OUT/baseband_top.gds"
-}
+    python3 flow/pnr/report_check.py "$SCRATCH/pnr.json" "$(sha "$ROUTE_INPUT")" \
+        --request "$run_request" --record-stream "$OUT/baseband_top.gds"
+)
 
 reproduce() {
     route

@@ -52,10 +52,14 @@ default) and an `openroad` on `PATH`. `route` refuses a non-empty `out/`.
 `prepare` and `route` are the steps the runs below exercised. `reproduce`,
 `check` and `attest` need a completed full-chip route. Their checkers and
 publication logic have controls in `verification/tests/test_pnr_evidence.py`
-(`make parser-test`). A successful `route` adds the raw-byte `gds_sha256`
-to the portable report. `attest` rebuilds the route input, verifies the report
-and its stream digest, then stages and grades the evidence before publishing
-it at the final repository-relative paths.
+(`make parser-test`). A successful `route` requires a positive count of
+multi-pin signal nets and a measured `unrouted_net_count` of zero. The
+driver runs KLT on a snapshot beside the request so relative paths still
+resolve. It records the SHA-256 of those exact request bytes (`request_sha256`)
+and the output GDS (`gds_sha256`) in the portable report. `reproduce`, `check`
+and `attest` compare the recorded digest with the current request. `attest`
+rebuilds the route input, verifies the report and stream, then stages and
+grades the evidence before publishing it at the final repository-relative paths.
 
 ## Route input: tie cells and `signed`
 

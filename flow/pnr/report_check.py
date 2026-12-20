@@ -1,13 +1,15 @@
 """Read a `klt place-and-route --format json` report against the run that made it.
 
-    flow/pnr/report_check.py REPORT ROUTE_INPUT_SHA256 --record-stream ROUTE_GDS
+    flow/pnr/report_check.py REPORT ROUTE_INPUT_SHA256 --request RUN_REQUEST --record-stream ROUTE_GDS
     flow/pnr/report_check.py REPORT ROUTE_INPUT_SHA256 --stream STREAM
     flow/pnr/report_check.py REPORT ROUTE_INPUT_SHA256 --compare COMMITTED --stream STREAM
 
 Fails when the report did not reach the route stage, does not bind the given
 route-input digest, was not made by the pinned klt and OpenROAD builds, or
-lacks the power grid the power-delivery item grades. --record-stream binds
-the just-produced GDS to the report; --stream checks that binding. With
+lacks the power grid the power-delivery item grades. A completed route must
+measure zero unwired multi-pin signal nets. --record-stream binds the request
+and just-produced GDS to the report. Verification checks the request against
+flow/pnr/request.json by default, and --stream checks the GDS binding. With
 --compare it also fails when a field other than `engine_logs` differs from the committed report,
 or the stream the fresh run wrote is not byte-identical to STREAM.
 """
@@ -21,6 +23,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+REQUEST = Path("flow/pnr/request.json")
 VOLATILE = ("engine_logs",)  # per-run invocation ids, never verdict-bearing
 
 
@@ -43,9 +46,18 @@ def _pin(pattern, path):
     return found[0].strip()
 
 
-def check(report, route_input_sha256):
+def check(report, route_input_sha256, request=REQUEST):
     if report.get("status") != "ok" or report.get("stage_reached") != "route":
         _fail(f"stage_reached is {report.get('stage_reached')!r} with status {report.get('status')!r}")
+    completeness = (report.get("congestion") or {}).get("completeness") or {}
+    total = completeness.get("signal_net_count")
+    unrouted = completeness.get("unrouted_net_count")
+    if type(total) is not int or total <= 0:
+        _fail(f"expected a positive measured signal_net_count, got {total!r}")
+    if type(unrouted) is not int or unrouted != 0:
+        _fail(f"expected a measured unrouted_net_count of zero, got {unrouted!r}")
+    if report.get("request_sha256") != _sha256(request):
+        _fail(f"request_sha256 {report.get('request_sha256')!r} does not match {request}")
     provenance = report["provenance"]
     if provenance["input"]["content_hash"] != "sha256:" + route_input_sha256:
         _fail(f"provenance.input.content_hash {provenance['input']['content_hash']} is not the route input's")
@@ -121,6 +133,7 @@ def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
     parser.add_argument("route_input_sha256")
+    parser.add_argument("--request", type=Path, default=REQUEST)
     parser.add_argument("--compare", type=Path)
     parser.add_argument("--stream", type=Path)
     parser.add_argument("--record-stream", type=Path)
@@ -130,14 +143,17 @@ def main(argv):
     if args.record_stream and (args.compare or args.stream):
         parser.error("--record-stream is exclusive with --compare and --stream")
 
-    report = check(json.loads(args.report.read_text()), args.route_input_sha256)
+    report = json.loads(args.report.read_text())
+    if args.record_stream:
+        report.setdefault("request_sha256", _sha256(args.request))
+    check(report, args.route_input_sha256, args.request)
     if args.record_stream:
         # The pinned KLT response contains a portable output path but no output
         # digest. Bind the bytes immediately after a successful route.
         report["gds_sha256"] = route_stream(report, args.record_stream)
         args.report.write_text(json.dumps(report, indent=2) + "\n")
     if args.compare:
-        committed = check(json.loads(args.compare.read_text()), args.route_input_sha256)
+        committed = check(json.loads(args.compare.read_text()), args.route_input_sha256, args.request)
         check_stream(report, report["gds_path"]["path"])
         check_stream(committed, args.stream)
         print(compare(report, committed, args.stream))

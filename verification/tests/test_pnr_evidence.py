@@ -129,6 +129,12 @@ def test_route_input_is_item1_plus_tie_cells(tmp_path):
     ("  assign k = { w[1], t1 };", "  assign k = { w[1], 1'h0 };",
      "still connected without a tie cell"),
     ("  wire [1:0] w;", "  wire signed [1:0] w;", "`signed` qualifier"),
+    ("  wire [1:0] w;", "  wire [0:0] w;", "outside declared range"),
+    (".Y(_w0_)", ".Y(w[2])", "outside declared range"),
+    (".X(y)", ".X(w[2:1])", "outside declared range"),
+    ("assign w[1] = t2", "assign w[2:2] = t2", "outside declared range"),
+    ("{ w[1], t1 }", "{ w[1:2], t1 }", "outside declared range"),
+    (".X(y)", ".X(y[0])", "select on scalar"),
     ("  output [1:0] k;", "  input [1:0] k;", "port list differs"),
 ])
 def test_route_input_drift_is_named(tmp_path, needle, replacement, reason):
@@ -148,6 +154,15 @@ def test_cell_output_alias_must_drive_towards_the_port(tmp_path):
         check_route_input.main(*_write(tmp_path, reversed_assign))
 
 
+@pytest.mark.parametrize("bounds", ["3:2", "2:3"])
+def test_part_selects_follow_the_declared_direction(bounds):
+    first, last = map(int, bounds.split(":"))
+    widths = {"w": (first, last)}
+    assert check_route_input._bits(f"w[{bounds}]", widths) == [("net", "w", first), ("net", "w", last)]
+    with pytest.raises(SystemExit, match="reverses declared range"):
+        check_route_input._bits(f"w[{last}:{first}]", widths)
+
+
 def test_a_tie_cell_driving_both_values_is_a_conflict(tmp_path):
     route_input = ROUTE_INPUT.replace("    .HI(t0)", "    .HI(t1)")
     with pytest.raises(SystemExit) as exc:
@@ -156,11 +171,14 @@ def test_a_tie_cell_driving_both_values_is_a_conflict(tmp_path):
 
 
 DIGEST = "0" * 64
+REQUEST = FLOW_PNR / "request.json"
 REPORT = {
     "status": "ok",
     "stage_reached": "route",
     "engine_version": report_check._pin(r"^OPENROAD_VERSION *:= *(\S+)", "flow/versions.mk"),
     "hdl_toplevel": "baseband_top",
+    "request_sha256": hashlib.sha256(REQUEST.read_bytes()).hexdigest(),
+    "congestion": {"completeness": {"signal_net_count": 2, "unrouted_net_count": 0}},
     "power": {"pdn": True, "tapcell_master": "sky130_fd_sc_hd__tapvpwrvgnd_1", "placed": {}},
     "provenance": {
         "klt_version": report_check._pin(r"pip install klayout-tools==(\S+)",
@@ -185,7 +203,7 @@ REPORT = {
 
 def test_report_binds_the_route_input_and_the_pins():
     report = copy.deepcopy(REPORT)
-    assert report_check.check(report, DIGEST) is report
+    assert report_check.check(report, DIGEST, REQUEST) is report
 
 
 @pytest.mark.parametrize("mutate, reason", [
@@ -199,13 +217,32 @@ def test_report_binds_the_route_input_and_the_pins():
     (lambda r: r.__setitem__("stage_reached", "cts"), "stage_reached is 'cts'"),
     (lambda r: r.pop("core_area_um2"), "missing or invalid core_area_um2"),
     (lambda r: r.__setitem__("def_path", None), "missing or non-portable def_path"),
+    (lambda r: r.pop("request_sha256"), "request_sha256"),
+    (lambda r: r.pop("congestion"), "signal_net_count"),
+    (lambda r: r["congestion"].pop("completeness"), "signal_net_count"),
 ])
 def test_report_failures_are_named(mutate, reason):
     report = copy.deepcopy(REPORT)
     mutate(report)
     with pytest.raises(SystemExit) as exc:
-        report_check.check(report, DIGEST)
+        report_check.check(report, DIGEST, REQUEST)
     assert reason in str(exc.value)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("signal_net_count", None), ("signal_net_count", 0), ("signal_net_count", True),
+    ("unrouted_net_count", None), ("unrouted_net_count", 1), ("unrouted_net_count", -1),
+    ("unrouted_net_count", False), ("unrouted_net_count", 0.0),
+])
+def test_report_requires_measured_signal_net_counts(field, value):
+    report = copy.deepcopy(REPORT)
+    counts = report["congestion"]["completeness"]
+    if value is None:
+        del counts[field]
+    else:
+        counts[field] = value
+    with pytest.raises(SystemExit, match=field):
+        report_check.check(report, DIGEST, REQUEST)
 
 
 def test_compare_ignores_only_engine_logs(tmp_path, monkeypatch):
@@ -237,13 +274,38 @@ def _cli(script, *args, cwd):
                           cwd=cwd, capture_output=True, text=True)
 
 
+@pytest.mark.parametrize("counts", [{"signal_net_count": 2, "unrouted_net_count": 1},
+                                    {"signal_net_count": 2}])
+def test_incomplete_route_cannot_record_stream(tmp_path, counts):
+    report = copy.deepcopy(REPORT)
+    report["congestion"]["completeness"] = counts
+    del report["request_sha256"]
+    path = tmp_path / "pnr.json"
+    raw = json.dumps(report)
+    path.write_text(raw)
+    (tmp_path / "run.gds").write_bytes(b"stream bytes")
+    result = _cli("report_check.py", path, DIGEST, "--request", REQUEST,
+                  "--record-stream", "run.gds", cwd=tmp_path)
+    assert result.returncode != 0 and "unrouted_net_count" in result.stderr
+    assert path.read_text() == raw
+
+
 def test_report_cli_records_and_compares_stream(tmp_path):
+    request = tmp_path / "flow/pnr/request.json"
+    request.parent.mkdir(parents=True)
+    request.write_bytes(REQUEST.read_bytes())
     (tmp_path / "run.gds").write_bytes(b"stream bytes")
     (tmp_path / "layout.gds").write_bytes(b"stream bytes")
     fresh = tmp_path / "fresh.json"
-    fresh.write_text(json.dumps(REPORT))
-    result = _cli("report_check.py", fresh, DIGEST, "--record-stream", "run.gds", cwd=tmp_path)
+    raw = copy.deepcopy(REPORT)
+    del raw["request_sha256"]
+    fresh.write_text(json.dumps(raw))
+    snapshot = tmp_path / "run-request.json"
+    snapshot.write_bytes(request.read_bytes())
+    result = _cli("report_check.py", fresh, DIGEST, "--request", snapshot,
+                  "--record-stream", "run.gds", cwd=tmp_path)
     assert result.returncode == 0, result.stderr
+    assert json.loads(fresh.read_text())["request_sha256"] == REPORT["request_sha256"]
     committed = tmp_path / "committed.json"
     committed.write_bytes(fresh.read_bytes())
     result = _cli("report_check.py", fresh, DIGEST, "--compare", committed,
@@ -255,6 +317,12 @@ def test_report_cli_records_and_compares_stream(tmp_path):
                   "--stream", "layout.gds", cwd=tmp_path)
     assert result.returncode != 0
     assert "does not match report gds_sha256" in result.stderr
+    (tmp_path / "layout.gds").write_bytes(b"stream bytes")
+    changed = json.loads(request.read_text())
+    changed["seed"] += 1
+    request.write_text(json.dumps(changed))
+    result = _cli("report_check.py", committed, DIGEST, "--stream", "layout.gds", cwd=tmp_path)
+    assert result.returncode != 0 and "request_sha256" in result.stderr
 
 
 def _envelope(stream, data, top="baseband_top"):
@@ -282,6 +350,7 @@ def test_evidence_checker_cli(tmp_path):
 
 
 @pytest.mark.parametrize("failure", ["empty_report", "input_digest", "stream_path", "changed_stream",
+                                     "unrouted", "missing_count", "changed_seed", "changed_floorplan",
                                      "wrong_top", "grade_unmet", "success"])
 def test_attest_validates_before_publication(tmp_path, monkeypatch, failure):
     monkeypatch.chdir(tmp_path)
@@ -292,6 +361,9 @@ def test_attest_validates_before_publication(tmp_path, monkeypatch, failure):
     data = b"route stream"
     scratch_stream.write_bytes(data)
     report = copy.deepcopy(REPORT)
+    request = Path("flow/pnr/request.json")
+    request.parent.mkdir(parents=True)
+    request.write_bytes(REQUEST.read_bytes())
     report["gds_path"]["path"] = str(scratch_stream)
     report["gds_sha256"] = hashlib.sha256(data).hexdigest()
     if failure == "input_digest":
@@ -300,6 +372,17 @@ def test_attest_validates_before_publication(tmp_path, monkeypatch, failure):
         report["gds_path"]["path"] = "other.gds"
     elif failure == "changed_stream":
         scratch_stream.write_bytes(b"changed")
+    elif failure == "unrouted":
+        report["congestion"]["completeness"]["unrouted_net_count"] = 1
+    elif failure == "missing_count":
+        del report["congestion"]["completeness"]["unrouted_net_count"]
+    elif failure in ("changed_seed", "changed_floorplan"):
+        changed = json.loads(request.read_text())
+        if failure == "changed_seed":
+            changed["seed"] += 1
+        else:
+            changed["floorplan"]["utilization_pct"] -= 10
+        request.write_text(json.dumps(changed))
     (scratch / "pnr.json").write_text("" if failure == "empty_report" else json.dumps(report))
     report_path, stream, envelope, manifest, verdict = map(Path, (
         "report.json", "layout.gds", "envelope.json", "manifest.json", "verdict.json"))
