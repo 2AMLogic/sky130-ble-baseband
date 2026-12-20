@@ -1,0 +1,37 @@
+{
+  "schema": "klt.place_and_route.request/1",
+  "engine": "openroad",
+  "netlist": "../build/pnr/route_input/baseband_top_route_input.v",
+  "hdl_toplevel": "baseband_top",
+  "pdk": {
+    "cell_library": "sky130_fd_sc_hd",
+    "corner": "tt_025C_1v80",
+    "interconnect_corner": "nom",
+    "sweep_corners": [
+      "ss_n40C_1v60",
+      "ss_100C_1v60",
+      "tt_025C_1v80",
+      "tt_100C_1v80",
+      "ff_n40C_1v95",
+      "ff_100C_1v95"
+    ]
+  },
+  "floorplan": {
+    "method": "utilization",
+    "utilization_pct": 40,
+    "aspect_ratio": 1.0,
+    "core_margin_um": 10.0,
+    "site": "unithd"
+  },
+  "io": { "layer_h": "met3", "layer_v": "met2" },
+  "power": {
+    "preset": "sky130hd",
+    "power_net": "VDD",
+    "ground_net": "VSS"
+  },
+  "constraints": { "clock_port": "clk", "clock_period_ns": 31.25 },
+  "seed": 1,
+  "target_stage": "route",
+  "portable_paths": true,
+  "outputs": { "dir": "../build/pnr/out" }
+}

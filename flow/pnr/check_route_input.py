@@ -1,0 +1,290 @@
+"""Check the tie-mapped route input against the item-1 netlist it derives from.
+
+    flow/pnr/check_route_input.py ITEM1 ROUTE_INPUT STAT_ITEM1 STAT_ROUTE_INPUT
+
+Prints a JSON summary and exits 0 only when the route input is the item-1
+netlist plus tie cells: same modules and port lists, every non-tie cell with
+the same pins and every assign the same once the tie-cell outputs are read
+back as the constants they drive, no other constant bit in any connection,
+and tie cells where the item-1 netlist had constant drivers.
+"""
+
+import hashlib
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+TIE = "sky130_fd_sc_hd__conb_1"
+CELL = re.compile(r"^\s+(\S+)\s+(\S+)\s*\(\s*$")
+CELL_END = re.compile(r"^\s*\);\s*$")
+PORT = re.compile(r"^\s+\.(\w+)\((.*)\),?\s*$")
+ASSIGN = re.compile(r"^\s*assign\s+(.*?)\s*=\s*(.*?);\s*$")
+DECL = re.compile(r"^\s*(input|output|inout|wire)\s+(?:signed\s+)?(?:\[(\d+):(\d+)\]\s+)?"
+                  r"(\\\S+ ?|\w+)\s*;")
+SIGNED = re.compile(r"^\s*(?:input|output|inout|wire|reg|logic)\s+signed\b", re.M)
+
+
+def _fail(message):
+    sys.exit(f"ERROR: route input: {message}")
+
+
+def _tokens(expr):
+    """Concatenation tokens: '{', '}' and (kind, ...) tuples."""
+    out, i = [], 0
+    while i < len(expr):
+        c = expr[i]
+        if c.isspace():
+            i += 1
+        elif c in "{},":
+            out.append(c)
+            i += 1
+        elif c == "\\":
+            j = expr.find(" ", i)
+            j = len(expr) if j < 0 else j
+            rest = re.match(r"\s*\[\s*(\d+)\s*(?::\s*(\d+)\s*)?\]", expr[j:])
+            if rest:
+                out.append(("net", expr[i:j], rest.group(1), rest.group(2)))
+                i = j + rest.end()
+            else:
+                out.append(("net", expr[i:j], None, None))
+                i = j
+        else:
+            m = re.match(r"(\d*)'\s*[sS]?([bBhHdDoO])([0-9a-fA-F_xXzZ]+)", expr[i:])
+            if m:
+                out.append(("lit",) + m.groups())
+                i += m.end()
+                continue
+            m = re.match(r"([A-Za-z_][\w$]*)\s*(?:\[\s*(\d+)\s*(?::\s*(\d+)\s*)?\])?", expr[i:])
+            if not m:
+                _fail(f"cannot parse {expr!r}")
+            out.append(("net", m.group(1), m.group(2), m.group(3)))
+            i += m.end()
+    return out
+
+
+def _literal_bits(width, base, digits):
+    digits = digits.replace("_", "")
+    if base in "bB":
+        bits = digits
+    else:
+        value = int(digits, {"h": 16, "H": 16, "d": 10, "D": 10}.get(base, 8))
+        bits = f"{value:b}"
+    if width:
+        bits = bits[-int(width):].rjust(int(width), "0")
+    return [("const", b) for b in bits.upper()]
+
+
+def _item_bits(tokens, widths):
+    if len(tokens) == 1 and tokens[0][0] == "lit":
+        return _literal_bits(*tokens[0][1:])
+    if len(tokens) != 1 or tokens[0][0] != "net":
+        _fail(f"unsupported tokens {tokens!r}")
+    _, name, hi, lo = tokens[0]
+    msb, lsb = widths.get(name, (0, 0))
+    if hi is None:
+        hi, lo = msb, lsb
+    elif lo is None:
+        lo = hi
+    return [("net", name, i) for i in range(int(hi), int(lo) - 1, -1)]
+
+
+def _bits(expr, widths):
+    """The bits of a connection expression, msb first."""
+    tokens = _tokens(expr)
+    if tokens[:1] != ["{"]:
+        return _item_bits(tokens, widths)
+    if tokens[-1:] != ["}"] or "{" in tokens[1:-1]:
+        _fail(f"unsupported concatenation {expr!r}")
+    out, item = [], []
+    for token in tokens[1:-1] + [","]:
+        if token == ",":
+            out += _item_bits(item, widths)
+            item = []
+        else:
+            item.append(token)
+    return out
+
+
+def _parse(path):
+    """module name -> ports, widths, (cell type, instance, pin, bits) list, assign bit pairs."""
+    modules, current, header, cell = {}, None, False, None
+    for line in Path(path).read_text().splitlines():
+        if cell is not None:
+            if CELL_END.match(line):
+                current["cells"].append(cell)
+                cell = None
+            else:
+                m = PORT.match(line)
+                if m:
+                    cell[2][m.group(1)] = m.group(2)
+            continue
+        if line.startswith("module "):
+            name = line[len("module "):].split("(", 1)[0]
+            current = modules.setdefault(name, {"ports": [], "widths": {}, "cells": [], "assigns": []})
+            header = not line.rstrip().endswith(");")
+            continue
+        if current is None:
+            continue
+        if header:
+            header = not line.rstrip().endswith(");")
+            continue
+        m = DECL.match(line)
+        if m:
+            direction, msb, lsb, name = m.groups()
+            current["widths"][name.strip()] = (int(msb), int(lsb)) if msb else (0, 0)
+            if direction != "wire":
+                current["ports"].append((direction, msb, lsb, name.strip()))
+            continue
+        m = ASSIGN.match(line)
+        if m:
+            lhs, rhs = _bits(m.group(1), current["widths"]), _bits(m.group(2), current["widths"])
+            if len(lhs) != len(rhs):
+                _fail(f"{path}: assign width mismatch: {line.strip()!r}")
+            current["assigns"] += list(zip(lhs, rhs))
+            continue
+        m = CELL.match(line)
+        if m:
+            cell = [m.group(1), m.group(2), {}]
+    for module in modules.values():
+        module["pins"] = [
+            (ctype, inst, pin, tuple(_bits(expr, module["widths"])))
+            for ctype, inst, pins in module["cells"] for pin, expr in pins.items()
+        ]
+        module["assigns"] = Counter(module["assigns"])
+    return modules
+
+
+def _constant(bit):
+    return bit[0] == "const"
+
+
+def _connectivity(module, ties):
+    """pin -> the net it sits on: a constant, or the sorted set of pins and
+    module ports sharing it once `assign`s are folded. Wire names are not part
+    of the key: re-reading a netlist through Yosys renames internal wires."""
+    parent, value = {}, {}
+
+    def find(bit):
+        parent.setdefault(bit, bit)
+        root = bit
+        while parent[root] != root:
+            root = parent[root]
+        while parent[bit] != root:
+            parent[bit], bit = root, parent[bit]
+        return root
+
+    def drive(bit, const):
+        root = find(bit)
+        if value.setdefault(root, const) != const:
+            _fail(f"{module['name']}: {bit!r} is driven to conflicting constants")
+
+    for lhs, rhs in module["assigns"].elements():
+        if rhs[0] == "const":
+            drive(lhs, rhs)
+        else:
+            parent[find(lhs)] = find(rhs)
+    for bit, const in ties.items():
+        drive(bit, const)
+    members = {}
+
+    def net(bit):
+        if bit[0] == "const":
+            return bit
+        root = find(bit)
+        return value.get(root, root)
+
+    def add(bit, member):
+        members.setdefault(net(bit), []).append(member)
+
+    pins = {}
+    for ctype, inst, pin, bits in module["pins"]:
+        for pos, bit in enumerate(bits):
+            add(bit, (ctype, inst, pin, pos))
+            pins[(ctype, inst, pin, pos)] = net(bit)
+    for direction, msb, lsb, name in module["ports"]:
+        for idx in range(int(msb or 0), int(lsb or 0) - 1, -1):
+            add(("net", name, idx), ("port", name, idx, direction))
+    for key, net_id in pins.items():
+        pins[key] = net_id if net_id[0] == "const" else tuple(sorted(members[net_id]))
+    return pins
+
+
+def _check_module(name, old, new):
+    if old["ports"] != new["ports"]:
+        _fail(f"{name}: port list differs from the item-1 netlist")
+    ties = {}
+    for ctype, _inst, pin, bits in new["pins"]:
+        if ctype != TIE:
+            continue
+        value = {"HI": ("const", "1"), "LO": ("const", "0")}.get(pin)
+        if value is None or len(bits) != 1 or bits[0][0] != "net":
+            _fail(f"{name}: tie cell pin {pin} drives {bits!r}")
+        if ties.setdefault(bits[0], value) != value:
+            _fail(f"{name}: tie conflict on {bits[0]!r}")
+    if any(ctype == TIE for ctype, *_ in old["pins"]):
+        _fail(f"{name}: the item-1 netlist already has tie cells")
+    if any(_constant(b) for ctype, *_rest, bits in new["pins"] if ctype != TIE for b in bits) or any(
+            _constant(b) for pair in new["assigns"] for b in pair):
+        _fail(f"{name}: a constant bit is still connected without a tie cell")
+    old["name"] = new["name"] = name
+    before = _connectivity(old, {})
+    after = _connectivity({**new, "pins": [p for p in new["pins"] if p[0] != TIE]}, ties)
+    if before != after:
+        differing = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
+        _fail(f"{name}: netlist connectivity differs beyond the tie cells, e.g. {differing[:3]}")
+    return len(ties), sum(_constant(b) for *_, bits in old["pins"] for b in bits) + sum(
+        _constant(b) for pair in old["assigns"] for b in pair)
+
+
+def _stat(path, module):
+    """(cells including submodules, chip area in um2) from a `stat -liberty` report."""
+    text = Path(path).read_text()
+    hierarchy = text.split("=== design hierarchy ===", 1)
+    cells = re.search(r"^\s*(\d+)\s+[\d.E+]+\s+" + re.escape(module) + r"\s*$",
+                      hierarchy[1], re.M) if len(hierarchy) == 2 else None
+    area = re.search(r"Chip area for top module '\\?" + re.escape(module) + r"':\s+([0-9.]+)", text)
+    if not (cells and area):
+        _fail(f"{path}: no hierarchy row or chip area for {module}")
+    return int(cells.group(1)), float(area.group(1))
+
+
+def _sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def main(item1, route_input, stat_item1, stat_route_input):
+    original, prepared = _parse(item1), _parse(route_input)
+    if SIGNED.search(Path(route_input).read_text()):
+        _fail("a declaration still carries the `signed` qualifier OpenSTA rejects")
+    if set(original) != set(prepared):
+        _fail("module set differs from the item-1 netlist")
+    checked = [_check_module(name, original[name], prepared[name]) for name in sorted(original)]
+    tie_bits = sum(ties for ties, _ in checked)
+    constants = sum(consts for _, consts in checked)
+    cells, area = _stat(stat_item1, "baseband_top")
+    prepared_cells, prepared_area = _stat(stat_route_input, "baseband_top")
+    return {
+        "item1_sha256": _sha256(item1),
+        "item1_bytes": Path(item1).stat().st_size,
+        "route_input_sha256": _sha256(route_input),
+        "route_input_bytes": Path(route_input).stat().st_size,
+        "modules": len(original),
+        "signed_declarations_stripped": len(SIGNED.findall(Path(item1).read_text())),
+        "constant_bits_in_item1": constants,
+        "tie_cells": sum(ctype == TIE for m in prepared.values() for ctype, *_ in m["pins"]),
+        "constant_bits_on_ties": tie_bits,
+        "item1_cells": cells,
+        "route_input_cells": prepared_cells,
+        "item1_area_um2": area,
+        "route_input_area_um2": prepared_area,
+    }
+
+
+if __name__ == "__main__":
+    print(json.dumps(main(*sys.argv[1:]), indent=2))

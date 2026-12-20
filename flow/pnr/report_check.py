@@ -1,0 +1,104 @@
+"""Read a `klt place-and-route --format json` report against the run that made it.
+
+    flow/pnr/report_check.py REPORT ROUTE_INPUT_SHA256
+    flow/pnr/report_check.py REPORT ROUTE_INPUT_SHA256 --compare COMMITTED --stream STREAM
+
+Fails when the report did not reach the route stage, does not bind the given
+route-input digest, was not made by the pinned klt and OpenROAD builds, or
+lacks the power grid the power-delivery item grades. With --compare it also
+fails when a field other than `engine_logs` differs from the committed report,
+or the stream the fresh run wrote is not byte-identical to STREAM.
+"""
+
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+VOLATILE = ("engine_logs",)  # per-run invocation ids, never verdict-bearing
+
+
+def _fail(message):
+    sys.exit(f"ERROR: place-and-route report: {message}")
+
+
+def _sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _pin(pattern, path):
+    found = re.findall(pattern, (ROOT / path).read_text())
+    if len(found) != 1:
+        _fail(f"{path}: expected exactly one {pattern!r} match, found {len(found)}")
+    return found[0].strip()
+
+
+def check(report, route_input_sha256):
+    if report.get("status") != "ok" or report.get("stage_reached") != "route":
+        _fail(f"stage_reached is {report.get('stage_reached')!r} with status {report.get('status')!r}")
+    provenance = report["provenance"]
+    if provenance["input"]["content_hash"] != "sha256:" + route_input_sha256:
+        _fail(f"provenance.input.content_hash {provenance['input']['content_hash']} is not the route input's")
+    if provenance.get("klt_version") != _pin(r"pip install klayout-tools==(\S+)",
+                                             ".github/workflows/signoff.yml"):
+        _fail(f"produced by klt {provenance.get('klt_version')}, not the signoff pin")
+    if report.get("engine_version") != _pin(r"^OPENROAD_VERSION *:= *(\S+)", "flow/versions.mk"):
+        _fail(f"produced by openroad {report.get('engine_version')}, not the flow/versions.mk pin")
+    if report.get("hdl_toplevel") != "baseband_top":
+        _fail(f"hdl_toplevel is {report.get('hdl_toplevel')!r}")
+    power = report.get("power") or {}
+    if not power.get("pdn") or not power.get("tapcell_master"):
+        _fail(f"no power grid to grade: pdn={power.get('pdn')} tapcell_master={power.get('tapcell_master')!r}")
+    return report
+
+
+def summary(report):
+    corners = ", ".join(f"{c['name']} {c['setup_slack_ns']}/{c['hold_slack_ns']}" for c in report.get("corners") or [])
+    placed = (report.get("power") or {}).get("placed") or {}
+    lines = [
+        f"stage {report['stage_reached']}, engine {report['engine_version']}, klt {report['provenance'].get('klt_version')}",
+        f"route input {report['provenance']['input']['content_hash']}, deck {report['provenance']['deck']['content_hash']}",
+        f"die {report['die_area_um2']} um2, core {report['core_area_um2']} um2, utilization {report['utilization_pct']} %",
+        f"wirelength {report.get('wirelength_um')} um, timing_status {report.get('timing_status')}, "
+        f"worst slack {report.get('worst_slack_ns')} ns, hold {report.get('nominal_hold_slack_ns')} ns",
+        f"corners (setup/hold ns): {corners}",
+        f"route DRC {report.get('route_drc_violation_count')}, antenna {report.get('antenna_violation_count')}, "
+        f"setup/hold violators {report.get('setup_violation_count')}/{report.get('hold_violation_count')}",
+        f"power: pdn {report['power']['pdn']}, tapcell {report['power']['tapcell_master']}, "
+        f"placed {placed.get('components')} components, {placed.get('tapcells')} tapcells, {placed.get('fillers')} fillers",
+        f"stream {report['gds_path']}, sha256 {_sha256(report['gds_path']['path'])}",
+        f"def {report['def_path']}, netlist {report['verilog_path']}",
+    ]
+    return "\n".join(lines)
+
+
+def compare(fresh, committed, stream):
+    stable = [{k: v for k, v in r.items() if k not in VOLATILE} for r in (fresh, committed)]
+    differing = sorted(k for k in stable[0].keys() | stable[1].keys() if stable[0].get(k) != stable[1].get(k))
+    if differing:
+        _fail(f"differs from the committed report in {differing}")
+    fresh_sha = _sha256(fresh["gds_path"]["path"])
+    if fresh_sha != _sha256(stream):
+        _fail(f"stream sha256 {fresh_sha} is not the committed stream's {_sha256(stream)}")
+    return f"reproduces the committed report and the stream sha256 {fresh_sha}"
+
+
+def main(argv):
+    report = check(json.loads(Path(argv[0]).read_text()), argv[1])
+    if len(argv) == 2:
+        print(summary(report))
+        return
+    if argv[2:4] != ["--compare", "--stream"]:
+        _fail(f"usage: report_check.py REPORT ROUTE_INPUT_SHA256 [--compare COMMITTED --stream STREAM]")
+    print(summary(report))
+    print(compare(report, json.loads(Path(argv[4]).read_text()), argv[5]))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
