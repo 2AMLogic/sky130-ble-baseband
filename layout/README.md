@@ -152,21 +152,19 @@ the stage transcripts, not from intent.
 | Power | preset `sky130hd`: VDD/VSS, `met1` followpin rails 0.48 µm wide on a 5.44 µm pitch, `met4` stripes 1.6 µm on 27.14 µm, `met5` stripes 1.6 µm on 27.2 µm, taps `sky130_fd_sc_hd__tapvpwrvgnd_1` every 14 µm, fillers `fill_{1,2,4,8}` |
 | Excluded cells | `set_dont_use {sky130_fd_sc_hd__lpflow_*} {sky130_fd_sc_hd__probe*}` (klt's built-in list for the library) |
 
-The thread count is pinned because OpenROAD's results may depend on it;
-`OPENROAD_THREADS` changes it. Through clock-tree synthesis they do not, at
-least between 4 and 8 threads: attempts 7 and 8, at 4, wrote the same
-`place.def` and `cts.def` bytes as attempts 1 and 2, at 8. Attempt 9, at 8,
-printed attempts 7 and 8's violation count at every progress point of its
-first three detailed-route iterations and after each of them, so in that
-range the detailed route did not depend on the count either. A second run is
-still required before a stream is published, so the count stays pinned and
-recorded.
+The driver pins the thread count with `OPENROAD_THREADS`. At 4 threads,
+attempts 7 and 8 wrote the same `place.def` and `cts.def` bytes as attempts
+1 and 2 at 8 threads. Attempt 9, at 8 threads, matched the violation counts
+of attempts 7 and 8 at each reported progress point and at the end of
+iterations 0–2. The 4-thread runs stopped during iteration 3, before either
+produced a routed stream for a geometry comparison.
 
 ## Result
 
-Evidence: `flow/pnr/records/2026-12-20/` (`run-meta.txt` names the host, the
-tools and the timeline). Every attempt ran `flow/pnr/run.sh route` from
-clean scratch and rebuilt the route input to the digest above.
+`flow/pnr/records/2026-12-20/run-meta.txt` records the host, tools and
+timeline. Attempts 1–3 and 7–9 ran `flow/pnr/run.sh route` from clean
+scratch and rebuilt the route input to the digest above. Attempts 4–6 each
+ran a standalone route-stage script from the same CTS checkpoint.
 
 ### Through clock-tree synthesis
 
@@ -344,10 +342,9 @@ the committed hook's banner once.
 | `check_antennas` | | 25 net and 34 pin violations left |
 | Fillers, DEF, as-built netlist and ODB, then klt's six corner reads and GDS merge | about 5 min | |
 
-Each detailed-route iteration costs about the same while thousands of
-violations remain, whatever the count, and the count follows the module's
-shape: it barely moves in iterations 1 and 2, then falls by 84 % in the
-third.
+Iterations 0–3 of the first detailed-route pass each took about 12–14
+minutes. Relative to the preceding iteration, the violation count fell by
+37.1 % in iteration 1, 5.6 % in iteration 2 and 83.9 % in iteration 3.
 
 | Iteration | Pass 1: violations after it | Wall | Pass 2: violations after it | Wall |
 |---|---:|---:|---:|---:|
@@ -393,18 +390,18 @@ no uncertainty, no I/O delays, no SPEF. The two slow corners miss setup by 23
 and 29 ns. That is a timing-closure result for #42 to grade and is not
 addressed here.
 
-The stream `baseband_top.gds` is 174,108,686 bytes and hashes to
-`71009a6a2f1ab55666e7bff41fd11c41c1173ee3a3bafc710c481fdfee68ebe8`; the
-portable response, with the request, hook and stream digests bound, is
-51,587 bytes and hashes to
-`f62b84a78cc9e42389d21ee7a1f78832847afbec5d32703f5b16563f1facb9f6`. Too
-large for git, both are in the artifact store under
-`flow/pnr/records/2026-12-20/attempt9-artifact.json`; `klt artifact get`
-returned the stream with its SHA-256 verified. The transcript is
-`attempt9-route.log` and the stage metrics `attempt9-route-metrics.json` in
-the same directory. A scratch conversion with KLayout 0.30.14, the klt
-0.9.2 pin, writes the same layout as a 16,545,768-byte OASIS file in 13 s;
-the checklist accepts OASIS, and that conversion is not yet part of the flow.
+The receipt `flow/pnr/records/2026-12-20/attempt9-artifact.json` names both
+artifacts. The GDS retrieved with `klt artifact get` is 174,108,686 bytes
+with SHA-256 `71009a6a2f1ab55666e7bff41fd11c41c1173ee3a3bafc710c481fdfee68ebe8`.
+The portable report binds the request, hook and stream digests. Running
+`sha256sum` on the 51,587 bytes retrieved with `klt artifact get` for
+`manifests/reports/pnr.json` yielded
+`f62b84a78cc9e42379d21ee7a1f78832847afbec5d32703f5b16563f1facb9f6`.
+Beside the receipt are the transcript (`attempt9-route.log`) and stage
+metrics (`attempt9-route-metrics.json`). A scratch conversion with KLayout
+0.30.14, the klt 0.9.2 pin, wrote a 16,545,768-byte OASIS file in 13 s.
+The checklist accepts OASIS. Adding that conversion to the driver remains
+an option for publication.
 
 The publication path was exercised on this stream without publishing.
 `flow/pnr/attest.py` ran on the scratch with its final step replaced by a
@@ -428,27 +425,27 @@ what to do about it is a decision record (§4).
 
 ### Still open for item 2
 
-Attempt 9 completed the route. What remains is publication, in this order:
-
-1. A second clean `flow/pnr/run.sh route` from the same receipt, request,
-   seed and 8 threads, in a session with about 1 h 45 min to spare: move
-   `flow/build/pnr/` aside or use another checkout, because `route` refuses
-   a non-empty `out/`. Its prepared-netlist digest must be
-   `ed3df08f…28d4b` and its stream must hash to
-   `71009a6a2f1ab55666e7bff41fd11c41c1173ee3a3bafc710c481fdfee68ebe8`, the
-   value in `attempt9-artifact.json`; fetch attempt 9's stream from the
-   artifact store to compare the bytes.
-2. With the matching run in scratch,
-   `REGENERATED_HASH=71009a6a2f1ab55666e7bff41fd11c41c1173ee3a3bafc710c481fdfee68ebe8 flow/pnr/run.sh attest`,
-   then `flow/pnr/run.sh check` and the pinned signoff command in the Test
-   Plan.
-3. A publication form for the stream. `attest` copies klt's GDS, 174 MB, to
-   `layout/`, where git will not take it. Either the committed stream is an
-   OASIS conversion made by the driver (16.5 MB with KLayout 0.30.14), or
-   the receipt in the artifact store is what git carries and `check` fetches
-   the bytes. Both change `attest`, so the choice and its tests belong to
-   the increment that publishes.
-4. A CI step re-hashing the stream against the envelope, if practical.
+1. Choose the publication format. Update and test the driver, attestation
+   and checks for that format. The current driver stages the 174 MB GDS at
+   `layout/baseband_top.gds`. For OASIS, have the driver write the stream
+   with pinned KLayout 0.30.14. Keeping GDS in the artifact store would
+   require accepting a committed receipt for item 2 and fetching the stream
+   by that receipt during verification.
+2. Preserve attempt 9 and run `flow/pnr/run.sh route` from clean scratch
+   with the same receipt, request, tool pins, seed and 8 threads. Allow about
+   1 h 45 min and start with an empty `out/`. Verify the prepared-netlist
+   digest `ed3df08f…28d4b` and compare the two streams in the publication
+   format. For GDS, compare the second run with the GDS in attempt 9's
+   receipt. For OASIS, apply the same pinned conversion to each run's GDS
+   independently and compare the two OASIS files byte for byte.
+3. When the files match, attest attempt 9's final-format stream with
+   `REGENERATED_HASH` set to the SHA-256 measured on the second run's
+   final-format file. For OASIS this is the OASIS digest. Run
+   `flow/pnr/run.sh attest`, then `flow/pnr/run.sh check` and the pinned
+   signoff command in `manifests/README.md`. Verify that the regenerated
+   verdict grades item 2 `met`. If the files differ, record both digests
+   and leave publication pending.
+4. Add a CI step to re-hash the published stream against the envelope, if practical.
 
 ## What this is not
 
