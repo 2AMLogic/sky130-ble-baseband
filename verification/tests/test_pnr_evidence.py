@@ -647,6 +647,14 @@ def _converter_env(tmp_path, version=report_check.KLAYOUT_PIN):
     return {"KLAYOUT_PYTHON": f"{sys.executable} {fake}"}
 
 
+def test_default_klayout_python_pins_the_dependency(monkeypatch):
+    monkeypatch.delenv("KLAYOUT_PYTHON", raising=False)
+    assert report_check.klayout_python(KLT_PIN) == [
+        "uvx", "--from", f"klayout-tools=={KLT_PIN}",
+        "--with", f"klayout=={report_check.KLAYOUT_PIN}", "python",
+    ]
+
+
 def test_installed_pdk_identity_with_identical_liberty(tmp_path):
     # Exercise the driver's attest entry point with prior evidence in place.
     flow = tmp_path / "flow"

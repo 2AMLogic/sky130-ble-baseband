@@ -39,7 +39,6 @@ HOOK_MARK = "KLT_FLOW_GLOBAL_ROUTE_HOOK "  # the `puts` the hook makes before ea
 GDS = "baseband_top.gds"
 OASIS = "baseband_top.oas"
 CONVERTER = Path("flow/pnr/to_oasis.py")
-KLAYOUT_PIN = "0.30.14"  # the KLayout the klt signoff pin installs; to_oasis.py runs there
 
 
 def _fail(message):
@@ -84,6 +83,9 @@ def _pin(pattern, path):
     if len(found) != 1:
         _fail(f"{path}: expected exactly one {pattern!r} match, found {len(found)}")
     return found[0].strip()
+
+
+KLAYOUT_PIN = _pin(r'^KLAYOUT_PIN="([^"]+)"$', "flow/pnr/run.sh")
 
 
 def check(report, route_input_sha256, request=REQUEST, *, hook=True):
@@ -134,11 +136,15 @@ def check(report, route_input_sha256, request=REQUEST, *, hook=True):
     return report
 
 
+def klt_command(requirement, executable):
+    """Launch klt or its Python interpreter with both packages pinned."""
+    return ["uvx", "--from", requirement, "--with", f"klayout=={KLAYOUT_PIN}", executable]
+
+
 def klayout_python(pin):
-    """The interpreter to_oasis.py runs in: KLAYOUT_PYTHON when set, otherwise the klt pin's
-    own environment, which holds the pinned KLayout."""
+    """The interpreter to_oasis.py runs in, using KLAYOUT_PYTHON when supplied."""
     override = os.environ.get("KLAYOUT_PYTHON")
-    return shlex.split(override) if override else ["uvx", "--from", f"klayout-tools=={pin}", "python"]
+    return shlex.split(override) if override else klt_command(f"klayout-tools=={pin}", "python")
 
 
 def convert_stream(report, gds):

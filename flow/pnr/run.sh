@@ -18,13 +18,15 @@
 # report by digest at route completion and stays in the scratch; flow/pnr/
 # to_oasis.py converts it in the pinned KLayout (16.5 MB), reads it back and
 # proves it holds the same layout. KLAYOUT_PYTHON names the interpreter that
-# provides the pinned KLayout module; unset, the klt pin's environment is used.
+# provides the pinned KLayout module; unset, uvx installs both pins.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 # The klt pin below is scanned by verification/tool_pins.py and must equal the
 # version .github/workflows/signoff.yml installs.
 KLT_PIN="klayout-tools==0.9.2"
+# report_check.py also reads this pin for conversion and validation.
+KLAYOUT_PIN="0.30.14"
 RECEIPT=flow/synth/netlist-artifact.json
 LIBREC=flow/synth/liberty_record.txt
 REQUEST=flow/pnr/request.json
@@ -45,7 +47,7 @@ LIBNAME=$(mk STD_CELL_LIB)
 export PDK_ROOT=${PDK_ROOT:-$HOME/.ciel/ciel/sky130/versions/$REVISION}
 LIB=$PDK_ROOT/$VARIANT/libs.ref/$LIBNAME/lib/${LIBNAME}__$(mk LIB_CORNER).lib
 
-klt() { uvx --from "$KLT_PIN" klt "$@"; }
+klt() { uvx --from "$KLT_PIN" --with "klayout==$KLAYOUT_PIN" klt "$@"; }
 die() { echo "ERROR: $*" >&2; exit 1; }
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 

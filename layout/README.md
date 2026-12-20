@@ -55,9 +55,10 @@ Every command checks the physical PDK under `$PDK_ROOT/$PDK_VARIANT` against
 `flow/versions.mk`. The variant comes from `.config/nodeinfo.json` and the
 open_pdks revision from `SOURCES`. The driver also checks Yosys and the
 Liberty SHA-256 against `flow/synth/liberty_record.txt`, and invokes klt at
-the signoff pin (`klayout-tools==0.9.2`). Only `route` and `reproduce`
-require the pinned `openroad` executable on `PATH`. Saved reports must record
-the same PDK variant, full revision and OpenROAD version.
+the signoff pin (`klayout-tools==0.9.2`) with the explicit KLayout pin in
+`flow/pnr/run.sh`. Only `route` and `reproduce` require the pinned `openroad`
+executable on `PATH`. Saved reports must record the same PDK variant, full
+revision and OpenROAD version.
 `route` refuses a non-empty `out/`.
 `prepare` and `route` are the steps the runs below exercised. `reproduce`,
 `check` and `attest` need a completed full-chip route. Their checkers and
@@ -73,7 +74,7 @@ the stream on disk with the recorded conversion, byte for byte. `attest`
 rebuilds the route input, verifies the report, GDS and stream, then stages and
 grades the evidence before publishing it at the final repository-relative paths.
 `KLAYOUT_PYTHON` names the interpreter that provides the pinned KLayout module
-for the conversion; unset, the klt pin's own environment is used.
+for the conversion. When it is unset, uvx selects both pinned packages.
 
 The OpenROAD that klt starts is the shim in `flow/pnr/bin/`. It pins the
 thread count and gives the engine its stage on standard input instead of as a
@@ -101,9 +102,9 @@ also verify that binding.
 OpenROAD's GDS of the routed top is 174,108,686 bytes, too large for git.
 OASIS carries the same layout in 16,545,768 bytes, and the T1 checklist
 accepts either. `flow/pnr/to_oasis.py` writes it with the pinned KLayout
-0.30.14 (the klt 0.9.2 dependency) in strict mode at compression level 2, the
-writer's defaults set in the script. The GDS is not replaced by it: it stays
-in the scratch and in the artifact store, bound by `gds_sha256`, and the
+0.30.14 in strict mode at compression level 2, the writer's defaults set in
+the script. The GDS stays in the scratch and in the artifact store, bound
+by `gds_sha256`, and the
 report's `stream` record carries the conversion separately, with the source
 digest, the OASIS digest and size, the tool and its version, and what the
 stream holds.

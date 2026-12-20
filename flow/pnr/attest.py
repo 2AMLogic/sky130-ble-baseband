@@ -128,6 +128,6 @@ if __name__ == "__main__":
     try:
         with (scratch / "attest.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            attest(["uvx", "--from", pin, "klt"], digest, scratch, *paths)
+            attest(report_check.klt_command(pin, "klt"), digest, scratch, *paths)
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as exc:
         sys.exit(f"ERROR: item-2 publication: {exc}")
