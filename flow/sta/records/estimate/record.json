@@ -1,0 +1,247 @@
+{
+  "schema": "sky130-ble-baseband.sta.record/1",
+  "published_utc": "2026-12-20T20:23:55Z",
+  "request": {
+    "path": "flow/sta/estimate.json",
+    "sha256": "89c0b617fd4f5ecd1ffd9cb3fe4a9822584702c7944d7ce00850b11c0ee06612"
+  },
+  "report": {
+    "path": "manifests/reports/sta/estimate.json",
+    "sha256": "bcc65c65810161402e6f440514b0e1d31f62e2fad8c07940b3c88a1b53290431",
+    "bytes": 30606
+  },
+  "source": {
+    "field": "verilog",
+    "path": "flow/build/pnr/out/baseband_top.v",
+    "sha256": "11953b6029b9454f81386f546f5be4b225e026460eaee8613b36325431af905e",
+    "receipt": "flow/pnr/records/2026-12-20/attempt9-route-outputs-artifact.json"
+  },
+  "tools": {
+    "klt": "0.9.2",
+    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
+    "openroad": "26Q3-1510-g6cb3f2b704",
+    "pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+  },
+  "flow": {
+    "head": "465b71230b3170f0fb0e24789d53c02063558b01",
+    "dirty": true,
+    "host": "loom-crew-1",
+    "files": {
+      "flow/sta/run.sh": "8888ffa4a7b0f6bebc4d91af8ff4c8a29a74393ff4cd75a5728da234aeb68074",
+      "flow/sta/publish.py": "c25aa021beb02517dc58180f6a0ef4c541bcab3687e7a06f4f072e513f1e526a",
+      "flow/sta/sta_check.py": "87a06ec5259de280e6bee6fc699d31922951975e57d95f4e7c4f1a9f98654c4a",
+      "flow/sta/liberties.py": "e33debc7220c14ea1d67d24b9c985183dc8761d7cd201dbba6852a162bc63ad7"
+    }
+  },
+  "liberties": "flow/sta/liberties.json",
+  "geometry_source": "netlist_estimate",
+  "clock_mode": "ideal",
+  "clock_uncertainty": {
+    "applied": true,
+    "setup_ns": 0.25,
+    "hold_ns": null
+  },
+  "parasitics": "estimate_only",
+  "spef_annotated": false,
+  "closes_timing": false,
+  "corners": [
+    {
+      "corner": "ss_n40C_1v60",
+      "timing_status": "constrained",
+      "worst_slack_ns": -13.0572,
+      "worst_hold_slack_ns": 0.19618,
+      "total_negative_slack_ns": -693.21,
+      "setup_violation_count": 93,
+      "hold_violation_count": 0,
+      "fmax_mhz": 22.5697,
+      "clock_skew_ns": 0.44427,
+      "estimated_power_mw": 34.1039,
+      "liberty_sha256": "sha256:23cba893b985a950a7951e3f29ae66ae6a639aaef75c1478e2306fb68d4a7ee5",
+      "worst_setup_path": "u_oq_be/u_corr/_52940_/Q -> u_oq_be/u_corr/_52609_/D",
+      "worst_hold_path": "u_host/_8_/Q -> u_host/u_irq/_186_/RESET_B",
+      "constraint_completeness": "incomplete",
+      "unconstrained_endpoints": 2376,
+      "unclocked_registers": 0,
+      "engine_log": {
+        "script": {
+          "path": "flow/sta/records/estimate/ss_n40C_1v60.tcl",
+          "sha256": "7c28db0953f875ba2d348c0285df332beec346cfbe4de851792298d52747d9a1"
+        },
+        "stdout": {
+          "path": "flow/sta/records/estimate/ss_n40C_1v60.stdout.log",
+          "sha256": "c288c5a0a6b530aaf5d5b65546d3ebb1f685fbea5a44800192a2a5312a9903fa"
+        },
+        "stderr": {
+          "path": "flow/sta/records/estimate/ss_n40C_1v60.stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "openroad_returncode": 0
+    },
+    {
+      "corner": "ss_100C_1v60",
+      "timing_status": "constrained",
+      "worst_slack_ns": -10.4421,
+      "worst_hold_slack_ns": 0.29853,
+      "total_negative_slack_ns": -470.62,
+      "setup_violation_count": 67,
+      "hold_violation_count": 0,
+      "fmax_mhz": 23.9853,
+      "clock_skew_ns": 0.39788,
+      "estimated_power_mw": 35.6581,
+      "liberty_sha256": "sha256:9b24f0db3967ac67b4cae1f74bb480fd47922d18d0ed577e3c121739b412c361",
+      "worst_setup_path": "u_oq_be/u_corr/_52940_/Q -> u_oq_be/u_corr/_52609_/D",
+      "worst_hold_path": "u_host/_8_/Q -> u_host/u_irq/_186_/RESET_B",
+      "constraint_completeness": "incomplete",
+      "unconstrained_endpoints": 2376,
+      "unclocked_registers": 0,
+      "engine_log": {
+        "script": {
+          "path": "flow/sta/records/estimate/ss_100C_1v60.tcl",
+          "sha256": "aecad69f56528f1caf90c15e98bea600d4271d086c1ecbd7cf90052255545ccd"
+        },
+        "stdout": {
+          "path": "flow/sta/records/estimate/ss_100C_1v60.stdout.log",
+          "sha256": "604e9d18188320736427686f53cf2c00e83d8b1c349807717c22a3ba196428ce"
+        },
+        "stderr": {
+          "path": "flow/sta/records/estimate/ss_100C_1v60.stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "openroad_returncode": 0
+    },
+    {
+      "corner": "tt_025C_1v80",
+      "timing_status": "constrained",
+      "worst_slack_ns": 10.7705,
+      "worst_hold_slack_ns": 0.17838,
+      "total_negative_slack_ns": 0,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "fmax_mhz": 48.8294,
+      "clock_skew_ns": 0.33494,
+      "estimated_power_mw": 44.2008,
+      "liberty_sha256": "sha256:8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135",
+      "worst_setup_path": "u_oq_be/u_corr/_52906_/Q -> u_oq_be/u_corr/_52609_/D",
+      "worst_hold_path": "u_host/_8_/Q -> u_host/u_irq/_186_/RESET_B",
+      "constraint_completeness": "incomplete",
+      "unconstrained_endpoints": 2376,
+      "unclocked_registers": 0,
+      "engine_log": {
+        "script": {
+          "path": "flow/sta/records/estimate/tt_025C_1v80.tcl",
+          "sha256": "00cb0a9e5f3fda01a6e3d511578959c2eda1c1f9f44c765ba4211e76bc25b967"
+        },
+        "stdout": {
+          "path": "flow/sta/records/estimate/tt_025C_1v80.stdout.log",
+          "sha256": "e42b6f9c8002b86da5a76dbbbba27b415c083506e63a177738df1990161c9ec3"
+        },
+        "stderr": {
+          "path": "flow/sta/records/estimate/tt_025C_1v80.stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "openroad_returncode": 0
+    },
+    {
+      "corner": "tt_100C_1v80",
+      "timing_status": "constrained",
+      "worst_slack_ns": 10.4692,
+      "worst_hold_slack_ns": 0.19716,
+      "total_negative_slack_ns": 0,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "fmax_mhz": 48.1213,
+      "clock_skew_ns": 0.33014,
+      "estimated_power_mw": 44.9283,
+      "liberty_sha256": "sha256:7c6b9fc62d7e83b8317cdca883d79107d8f2ff1061b04519fda7d3088560015b",
+      "worst_setup_path": "u_oq_be/u_corr/_52940_/Q -> u_oq_be/u_corr/_52609_/D",
+      "worst_hold_path": "u_host/_8_/Q -> u_host/u_irq/_186_/RESET_B",
+      "constraint_completeness": "incomplete",
+      "unconstrained_endpoints": 2376,
+      "unclocked_registers": 0,
+      "engine_log": {
+        "script": {
+          "path": "flow/sta/records/estimate/tt_100C_1v80.tcl",
+          "sha256": "0716f9d3abe5d8ad6f22ba28f8e5af54e9c689553bd7cd82633da41ebde545a2"
+        },
+        "stdout": {
+          "path": "flow/sta/records/estimate/tt_100C_1v80.stdout.log",
+          "sha256": "8eae177734fdc86a1e5f4b6631b986e4b9dda915c3d22da4bc63594d07158799"
+        },
+        "stderr": {
+          "path": "flow/sta/records/estimate/tt_100C_1v80.stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "openroad_returncode": 0
+    },
+    {
+      "corner": "ff_n40C_1v95",
+      "timing_status": "constrained",
+      "worst_slack_ns": 18.4799,
+      "worst_hold_slack_ns": 0.12084,
+      "total_negative_slack_ns": 0,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "fmax_mhz": 78.3076,
+      "clock_skew_ns": 0.30888,
+      "estimated_power_mw": 51.0045,
+      "liberty_sha256": "sha256:fb61d91c55a7f85b1989e8149d040b13ba5e7f5478f5bf0c3c16c5da30720139",
+      "worst_setup_path": "u_oq_be/u_corr/_52935_/Q -> u_oq_be/u_corr/_52609_/D",
+      "worst_hold_path": "u_host/_8_/Q -> u_host/u_irq/_186_/RESET_B",
+      "constraint_completeness": "incomplete",
+      "unconstrained_endpoints": 2376,
+      "unclocked_registers": 0,
+      "engine_log": {
+        "script": {
+          "path": "flow/sta/records/estimate/ff_n40C_1v95.tcl",
+          "sha256": "69232ecbf6df5599095b4bfd7d0a15af1d4f0fbeb10936d69e8a4dc7d6df39c5"
+        },
+        "stdout": {
+          "path": "flow/sta/records/estimate/ff_n40C_1v95.stdout.log",
+          "sha256": "af565af61ad2062d39d00f6c702c1cd74069368174c20ed5210d61c1d14b6b1c"
+        },
+        "stderr": {
+          "path": "flow/sta/records/estimate/ff_n40C_1v95.stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "openroad_returncode": 0
+    },
+    {
+      "corner": "ff_100C_1v95",
+      "timing_status": "constrained",
+      "worst_slack_ns": 18.0187,
+      "worst_hold_slack_ns": 0.14722,
+      "total_negative_slack_ns": 0,
+      "setup_violation_count": 0,
+      "hold_violation_count": 0,
+      "fmax_mhz": 75.5786,
+      "clock_skew_ns": 0.30498,
+      "estimated_power_mw": 53.9243,
+      "liberty_sha256": "sha256:15c9ccefec536ff35d694314af5812e7c03b4e5a356ec8ea28f2e40bbeec04e7",
+      "worst_setup_path": "u_oq_be/u_corr/_52940_/Q -> u_oq_be/u_corr/_52609_/D",
+      "worst_hold_path": "u_host/_8_/Q -> u_host/u_irq/_186_/RESET_B",
+      "constraint_completeness": "incomplete",
+      "unconstrained_endpoints": 2376,
+      "unclocked_registers": 0,
+      "engine_log": {
+        "script": {
+          "path": "flow/sta/records/estimate/ff_100C_1v95.tcl",
+          "sha256": "cfdf83b30acd1c2081e88f43e986e9f897ce5503e72f98ca17d885b39c5dc2f9"
+        },
+        "stdout": {
+          "path": "flow/sta/records/estimate/ff_100C_1v95.stdout.log",
+          "sha256": "b79f84ad1e45650a18f892fb8bc329bde59bc4f36c345460edcd4201dc82fbae"
+        },
+        "stderr": {
+          "path": "flow/sta/records/estimate/ff_100C_1v95.stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "openroad_returncode": 0
+    }
+  ]
+}

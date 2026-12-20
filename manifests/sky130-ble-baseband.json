@@ -36,7 +36,7 @@
   "evidence": {
     "1": {
       "file": "manifests/item1-attestation.json",
-      "content_hash": "sha256:a7c83c1c1a09946d8fced80ecf5a9af0e222a5857bc1fb23f1720c6030a1be41"
+      "content_hash": "sha256:327d049138dd649a1c0a471584db03e47b5e2e0425db3d038cf0197888751de6"
     },
     "9": {
       "file": "manifests/item9-attestation.json",
@@ -134,6 +134,10 @@
       {
         "file": "manifests/reports/fv/top_latency.json",
         "content_hash": "sha256:b7a68c75acfb3dbcf90043d1b71fb070295f1cea2572c89d1245cd4f68053df8"
+      },
+      {
+        "file": "manifests/reports/sta/estimate.json",
+        "content_hash": "sha256:11953b6029b9454f81386f546f5be4b225e026460eaee8613b36325431af905e"
       }
     ],
     "2": {
