@@ -6,8 +6,9 @@
 # The three calls are OpenROAD-flow-scripts' own sky130hd sequence at the
 # image flow/versions.mk pins (scripts/global_route.tcl and
 # flow/platforms/sky130hd/fastroute.tcl): `pin_access` before the global
-# route, a 20 % capacity reduction on every signal layer so the detailed
-# router has room to follow the guides, and clock nets on met3-met5. The
+# route, a 20 % capacity reduction on met1-met5 so the detailed router has
+# room to follow the guides, and clock nets on met3-met5. KLT's stage
+# selects the signal range from the request before calling global_route. The
 # stage's stdout identifies the snapshot used for each global route.
 
 if {[info commands ::klt_global_route] eq ""} {
@@ -18,6 +19,6 @@ proc ::global_route {args} {
     puts "KLT_FLOW_GLOBAL_ROUTE_HOOK sha256=$::env(KLT_PNR_HOOK_SHA256)"
     pin_access
     set_global_routing_layer_adjustment met1-met5 0.2
-    set_routing_layers -signal met1-met5 -clock met3-met5
+    set_routing_layers -clock met3-met5
     uplevel 1 [list ::klt_global_route {*}$args]
 }

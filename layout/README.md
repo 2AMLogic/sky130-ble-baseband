@@ -137,7 +137,7 @@ the stage transcripts, not from intent.
 | I/O pins | `met3` horizontal, `met2` vertical |
 | Placement | `global_placement -density 0.6 -routability_driven -timing_driven -random_seed 1`; `repair_design`, `repair_timing` |
 | Clock tree | `clock_tree_synthesis -root_buf sky130_fd_sc_hd__buf_4 -buf_list sky130_fd_sc_hd__buf_4 -sink_clustering_enable -obstruction_aware`, then `repair_timing -hold` |
-| Routing | signal layers `met1`–`met5` (the library's built-in range), `detailed_route -or_seed 1`, `repair_antennas sky130_fd_sc_hd__diode_2`, one reroute pass. The committed hook now adds, before the global route, `pin_access`, `set_global_routing_layer_adjustment met1-met5 0.2` and `set_routing_layers -signal met1-met5 -clock met3-met5`; attempts 1–3 below ran before it existed, and attempts 4–6 measured its settings on the same clock-tree checkpoint with standalone route-stage scripts, not yet through `run.sh route` |
+| Routing | KLT selects the signal range from the request (the library default is `met1`–`met5`). Before global routing the hook runs `pin_access`, `set_global_routing_layer_adjustment met1-met5 0.2` and `set_routing_layers -clock met3-met5`. Detailed routing uses `detailed_route -or_seed 1`, `repair_antennas sky130_fd_sc_hd__diode_2` and one reroute pass. |
 | Seed | 1 |
 | Power | preset `sky130hd`: VDD/VSS, `met1` followpin rails 0.48 µm wide on a 5.44 µm pitch, `met4` stripes 1.6 µm on 27.14 µm, `met5` stripes 1.6 µm on 27.2 µm, taps `sky130_fd_sc_hd__tapvpwrvgnd_1` every 14 µm, fillers `fill_{1,2,4,8}` |
 | Excluded cells | `set_dont_use {sky130_fd_sc_hd__lpflow_*} {sky130_fd_sc_hd__probe*}` (klt's built-in list for the library) |
@@ -208,7 +208,7 @@ the recipe's three calls (see [Running it](#running-it)).
 |---|---|---|
 | 4 | `set_global_routing_layer_adjustment met1-met5 0.2`, clock nets `met3`–`met5` | iteration 0: 111,145 in 17 min (attempt 1: 154,889 in 13); iteration 1: 69,641 (attempt 1: 97,665). Stopped in iteration 2 |
 | 5 | attempt 4 plus `pin_access` before the global route | 23,826 at 30 % of iteration 0 (attempt 4: 24,334; attempt 1: 35,114). Stopped at 50 % |
-| 6 | attempt 5 with signal layers `li1`–`met5` | OpenROAD reports `Min routing layer: met1` and gives `li1` no resources, so the change is a no-op. 23,768 at 30 % of iteration 0, stopped at 40 % |
+| 6 | The script requested `li1`–`met5`. The hook ran a second `pin_access` pass and reset signal layers to `met1`–`met5` before global routing. | 23,768 violations at 30 % of iteration 0 with `met1` as the minimum routing layer. Stopped at 40 %. Routing with `li1` enabled remains untested. |
 
 The recipe takes about a third off every count and changes nothing structural.
 `attempt4-drc-summary.txt` (`flow/pnr/drc_summary.py` and
@@ -216,22 +216,20 @@ The recipe takes about a third off every count and changes nothing structural.
 caps at 10,000 records per type) breaks it down:
 
 - On `met1`, 9,917 short records and 5,994 spacing records name two signal
-  nets. Another 3,224 spacing records name one signal net. Clock nets appear
-  in 3 % of all records. The report contains no `met3` or `met4` violations.
+  nets. Another 3,224 spacing records name one signal net. The report
+  contains no `met3` or `met4` violations.
 - 9,137 distinct nets appear; 505 of them have 20 or more pins, against 825
   such nets in the design, and the largest single category is a short between
   two 3–4-pin nets. This is not a high-fanout problem.
-- 3,875 of the `met1` shorts are a 0.14 × 0.14 µm overlap: two minimum-width
-  wire ends meeting on one track.
+- The first two sampled two-net `met1` shorts each have a 0.14 × 0.14 µm
+  bounding box.
 
 Of the 123,569 cells included in `placement-statistics.txt`, 54.3 % stand
 alone, 44.6 % belong to runs of 2–4 touching cells, and 1.1 % belong to
-runs of 5–9. The reader found no longer runs. The rows have room, and the `met1`
-conflicts are between the short escapes that reach cell pins, which in
-`sky130_fd_sc_hd` sit on `li1` with `met1` as the lowest routing layer. Which
-pin escapes fail, and what resolves them, is the open question for the next
-attempt; the recipe is kept because every measurement is better with it and
-none is worse.
+runs of 5–9. The reader found no longer runs. The rows have room. Attempts
+4–6 used `met1` as the lowest signal routing layer to reach the cell pins on
+`li1`. The flow keeps the platform recipe because it reduced the measured
+violation counts. Which pin escapes fail remains open for the next attempt.
 
 ### Area against the budget
 

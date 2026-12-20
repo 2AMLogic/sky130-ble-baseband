@@ -285,6 +285,25 @@ def test_hook_is_bound_only_from_the_route_log(tmp_path):
         report_check.bind_hook(report)
 
 
+@pytest.mark.parametrize("signal_layers", ["met1-met5", "met2-met5"])
+def test_shim_preserves_requested_signal_layers_at_global_route(tmp_path, signal_layers):
+    # KLT sets the signal range before calling global_route (attempts 1 and 2).
+    stage = tmp_path / "route.tcl"
+    stage.write_text(f"set_routing_layers -signal {signal_layers}\nglobal_route\n")
+    engine = tmp_path / "engine"
+    engine.write_text("""#!/usr/bin/env tclsh
+proc set_routing_layers {args} {array set ::layers $args}
+proc pin_access {} {}
+proc set_global_routing_layer_adjustment {layers adjustment} {}
+proc global_route {} {puts "routing signals=$::layers(-signal) clocks=$::layers(-clock)"}
+source [lindex $argv end]
+""")
+    engine.chmod(0o755)
+    result = subprocess.run([FLOW_PNR / "bin/openroad", stage], text=True, capture_output=True,
+                            check=True, env={**os.environ, "OPENROAD_REAL": str(engine)})
+    assert f"routing signals={signal_layers} clocks=met3-met5" in result.stdout.splitlines()
+
+
 def test_shim_sources_and_records_the_same_hook_snapshot(tmp_path, monkeypatch):
     root = tmp_path / "checkout with [brackets]"
     pnr = root / "flow/pnr"
