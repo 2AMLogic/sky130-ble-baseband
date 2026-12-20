@@ -90,6 +90,16 @@ def _flow():
                       ("flow/sta/run.sh", "flow/sta/publish.py", "flow/sta/sta_check.py", "flow/sta/liberties.py")}}
 
 
+def execution_metadata(pin, openroad):
+    """Snapshot the execution environment immediately before invoking klt."""
+    return {
+        "started_utc": _now(),
+        "flow": _flow(),
+        "tools": {"klt": pin.removeprefix("klayout-tools=="), "openroad": openroad,
+                  "pdk": "open_pdks " + sta_check.PDK_REVISION},
+    }
+
+
 def _path(end, startpoint, endpoint):
     return f"{startpoint} -> {endpoint}" if startpoint else None
 
@@ -100,8 +110,8 @@ def publish(klt, stem):
     report_path = sta_check.REPORTS / f"{stem}.json"
     scratch_report = SCRATCH / f"{stem}.json"
     archive = SCRATCH / f"{stem}.completed"
-    if not all((archive / name).is_file() for name in ("request.sha256", "report.sha256")):
-        _fail(f"no completed {stem} run with retained report and engine sessions under {SCRATCH}; rerun STA")
+    if not all((archive / name).is_file() for name in ("request.sha256", "report.sha256", "execution.json")):
+        _fail(f"no completed {stem} run with retained report, sessions and execution metadata under {SCRATCH}; rerun STA")
     request_sha = (archive / "request.sha256").read_text().strip()
     report_sha = (archive / "report.sha256").read_text().strip()
     request_bytes = (ROOT / request_path).read_bytes()
@@ -113,6 +123,11 @@ def publish(klt, stem):
     request = json.loads(request_bytes)
     report = sta_check.check(json.loads(report_bytes), request, sta_check.committed_liberties())
     sta_check.check_citable_timing(report, scratch_report)
+    execution = json.loads((archive / "execution.json").read_text())
+    tools = _tools(report)
+    for name in ("klt", "openroad"):
+        if tools[name] != execution["tools"][name]:
+            _fail(f"{stem} report's {name} differs from the execution metadata")
     field = sta_check.source_of(request)
     source, _, _ = sta_check.SOURCES[field]
     outbox = OUTBOX.resolve()
@@ -155,12 +170,13 @@ def publish(klt, stem):
     record = {
         "schema": SCHEMA,
         "published_utc": _now(),
+        "started_utc": execution["started_utc"],
         "request": {"path": request_path.as_posix(), "sha256": request_sha},
         "report": {"path": report_path.as_posix(), "sha256": report_sha, "bytes": len(report_bytes)},
         "source": {"field": field, "path": source, "sha256": sta_check.receipt_digest(source),
                    "receipt": sta_check.RECEIPT.as_posix()},
-        "tools": _tools(report),
-        "flow": _flow(),
+        "tools": tools,
+        "flow": execution["flow"],
         "liberties": sta_check.LIBERTIES.as_posix(),
         "geometry_source": report["geometry_source"],
         "clock_mode": report["clock_mode"],
@@ -251,7 +267,7 @@ def count_violation_rows(text):
     return {"total": len(rows), "well_formed": len(well), "malformed": len(rows) - len(well)}
 
 
-def record_failure(pin, stem, name):
+def record_failure(stem, name):
     """Record a run klt did not complete: its error document and every corner session's transcript."""
     if not name or Path(name).name != name or name in (".", ".."):
         _fail("a failed record needs a directory name under flow/sta/records")
@@ -261,12 +277,14 @@ def record_failure(pin, stem, name):
     archive = SCRATCH / f"{stem}.failed"
     error_path = SCRATCH / f"{stem}.error.json"
     metadata_files = sorted(archive.glob("openroad-logs/*/invocation.json"))
-    if not metadata_files or not error_path.is_file() or (SCRATCH / f"{stem}.json").stat().st_size:
-        _fail(f"no failed {stem} run with retained engine sessions under {SCRATCH}")
+    if (not metadata_files or not error_path.is_file() or not (archive / "execution.json").is_file()
+            or (SCRATCH / f"{stem}.json").stat().st_size):
+        _fail(f"no failed {stem} run with retained sessions and execution metadata under {SCRATCH}; rerun STA")
     request_path = sta_check.REQUESTS[stem]
     request_sha = (archive / "request.sha256").read_text().strip()
     if request_sha != _sha256(request_path):
         _fail(f"{request_path} changed since the failed {stem} run")
+    execution = json.loads((archive / "execution.json").read_text())
     with tempfile.TemporaryDirectory(dir=RECORDS) as temp:
         out = Path(temp) / name
         out.mkdir()
@@ -275,9 +293,11 @@ def record_failure(pin, stem, name):
         _write_json(out / "attempt.json", {
             "schema": SCHEMA,
             "recorded_utc": _now(),
+            "started_utc": execution["started_utc"],
             "outcome": "klt sta did not complete; no report was written",
             "request": {"path": request_path.as_posix(), "sha256": request_sha},
-            "tools": {"klt": pin.removeprefix("klayout-tools=="), "openroad": sta_check.OPENROAD_PIN},
+            "tools": execution["tools"],
+            "flow": execution["flow"],
             "error_message": error.get("message"),
             "sessions": sessions,
         })
@@ -342,7 +362,7 @@ if __name__ == "__main__":
             if stem == "verdict":
                 regenerate_verdict(["uvx", "--from", pin, "klt"])
             elif rest:
-                record_failure(pin, stem, rest[1])
+                record_failure(stem, rest[1])
             else:
                 publish(["uvx", "--from", pin, "klt"], stem)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as exc:

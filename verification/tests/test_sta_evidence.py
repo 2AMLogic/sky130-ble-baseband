@@ -382,6 +382,35 @@ def sta_checkout(tmp_path):
     return tmp_path
 
 
+@pytest.fixture(params=["estimate", "routed"])
+def cited_checkout(sta_checkout, request):
+    """Both supported citation states, retaining the other geometry's report."""
+    manifest = sta_checkout / "manifests/sky130-ble-baseband.json"
+    document = json.loads(manifest.read_text())
+    old_citation = sta_check.sta_citation(manifest)
+    citations = document["evidence"]["5"]
+    citations.remove(old_citation)
+    for stem, sta_request, digest in (("estimate", ESTIMATE, VERILOG_SHA), ("routed", REQUEST, DEF_SHA)):
+        slacks = {corner: (-1.0, 0.2) for corner in CORNERS} if stem == "estimate" else None
+        report = _report(sta_request, digest, slacks, sta_check.committed_liberties())
+        path = sta_check.REPORTS / f"{stem}.json"
+        report_file = sta_checkout / path
+        report_file.write_text(json.dumps(report))
+        request_path = sta_check.REQUESTS[stem]
+        record_file = sta_checkout / f"flow/sta/records/{stem}/record.json"
+        record_file.parent.mkdir(parents=True, exist_ok=True)
+        record_file.write_text(json.dumps({
+            "request": {"path": request_path.as_posix(),
+                        "sha256": hashlib.sha256((sta_checkout / request_path).read_bytes()).hexdigest()},
+            "report": {"path": path.as_posix(), "bytes": report_file.stat().st_size,
+                       "sha256": hashlib.sha256(report_file.read_bytes()).hexdigest()},
+        }))
+        if stem == request.param:
+            citations.append(_entry(report, path.as_posix()))
+    manifest.write_text(json.dumps(document))
+    return sta_checkout
+
+
 def test_record_requires_a_stem(sta_checkout):
     for command in (["make", "sta-record"], [sys.executable, "flow/sta/publish.py", "klayout-tools"]):
         done = subprocess.run(command, cwd=sta_checkout, text=True, capture_output=True)
@@ -389,36 +418,56 @@ def test_record_requires_a_stem(sta_checkout):
         assert "Traceback" not in done.stderr
 
 
-def test_shell_check_requires_the_cited_report(sta_checkout):
+def test_shell_check_requires_the_cited_report(cited_checkout):
+
     def check():
-        return subprocess.run(["flow/sta/run.sh", "check"], cwd=sta_checkout, text=True, capture_output=True)
+        return subprocess.run(["flow/sta/run.sh", "check"], cwd=cited_checkout, text=True, capture_output=True)
 
     done = check()
     assert done.returncode == 0, done.stderr
     assert "6 corners" in done.stdout
-    manifest = sta_checkout / "manifests/sky130-ble-baseband.json"
+    manifest = cited_checkout / "manifests/sky130-ble-baseband.json"
     document = json.loads(manifest.read_text())
-    citation = next(c for c in document["evidence"]["5"] if c["file"].startswith("manifests/reports/sta/"))
-    report = sta_checkout / citation["file"]
-    renamed = report.with_name("estimate-dec20.json")
+    cited = sta_check.sta_citation(manifest)
+    citation = next(c for c in document["evidence"]["5"] if c == cited)
+    report = cited_checkout / citation["file"]
+    renamed = report.with_name(f"{report.stem}-dec20.json")
     report.rename(renamed)
     done = check()
     assert done.returncode and "missing cited STA report" in done.stderr
-    citation["file"] = renamed.relative_to(sta_checkout).as_posix()
+    citation["file"] = renamed.relative_to(cited_checkout).as_posix()
     manifest.write_text(json.dumps(document))
     done = check()
     assert done.returncode and "unsupported STA report" in done.stderr
 
 
-def test_shell_check_requires_the_recorded_request(sta_checkout):
-    request = sta_checkout / "flow/sta/estimate.json"
+def test_shell_check_requires_the_recorded_request(cited_checkout):
+    citation = sta_check.sta_citation(cited_checkout / "manifests/sky130-ble-baseband.json")
+    request = cited_checkout / sta_check.REQUESTS[Path(citation["file"]).stem]
     request.write_text(request.read_text() + "\n")
-    done = subprocess.run(["make", "sta-check"], cwd=sta_checkout, text=True, capture_output=True)
+    done = subprocess.run(["make", "sta-check"], cwd=cited_checkout, text=True, capture_output=True)
     assert done.returncode and "request sha256" in done.stderr
-    edited = _changed(ESTIMATE, **{"constraints.output_load_pf": 5.0})
+    edited = _changed(json.loads(request.read_text()), **{"constraints.output_load_pf": 5.0})
     request.write_text(json.dumps(edited))
-    done = subprocess.run(["make", "sta-check"], cwd=sta_checkout, text=True, capture_output=True)
+    done = subprocess.run(["make", "sta-check"], cwd=cited_checkout, text=True, capture_output=True)
     assert done.returncode and "constraints.output_load_pf" in done.stderr
+
+
+def _routed_session(directory):
+    """A partial engine session with the paths klt records before it fails."""
+    logs = Path("flow/sta/.klt/sta")
+    session = Path("openroad-logs/test-invocation")
+    script = f"sta_baseband_top__{CORNERS[0]}.tcl"
+    (directory / session).mkdir(parents=True)
+    invocation = {"script_name": script, "invocation_id": session.name, "returncode": 0,
+                  "script_path": {"path": str(logs / script)},
+                  "stdout_path": {"path": str(logs / session / "stdout.log")},
+                  "stderr_path": {"path": str(logs / session / "stderr.log")}}
+    (directory / session / "invocation.json").write_text(json.dumps(invocation))
+    (directory / session / "stdout.log").write_text("routed transcript\n")
+    (directory / session / "stderr.log").touch()
+    (directory / script).write_text("read_def routed.def\n")
+    return script, session
 
 
 def test_failed_record_uses_only_the_archived_sessions(sta_checkout):
@@ -426,19 +475,8 @@ def test_failed_record_uses_only_the_archived_sessions(sta_checkout):
     scratch.mkdir(parents=True)
     (scratch / "routed.json").touch()
     (scratch / "routed.error.json").write_text("routed run failed\n")
-    logs = Path("flow/sta/.klt/sta")
-    session = Path("openroad-logs/test-invocation")
-    script = f"sta_baseband_top__{CORNERS[0]}.tcl"
-    shared = sta_checkout / logs
-    (shared / session).mkdir(parents=True)
-    invocation = {"script_name": script, "invocation_id": session.name, "returncode": 0,
-                  "script_path": {"path": str(logs / script)},
-                  "stdout_path": {"path": str(logs / session / "stdout.log")},
-                  "stderr_path": {"path": str(logs / session / "stderr.log")}}
-    (shared / session / "invocation.json").write_text(json.dumps(invocation))
-    (shared / session / "stdout.log").write_text("routed transcript\n")
-    (shared / session / "stderr.log").touch()
-    (shared / script).write_text("read_def routed.def\n")
+    shared = sta_checkout / "flow/sta/.klt/sta"
+    script, session = _routed_session(shared)
     command = ["flow/sta/run.sh", "record", "routed", "--failed", "failed-run"]
     output = sta_checkout / "flow/sta/records/failed-run"
     done = subprocess.run(command, cwd=sta_checkout, capture_output=True, text=True)
@@ -447,6 +485,9 @@ def test_failed_record_uses_only_the_archived_sessions(sta_checkout):
     archive = scratch / "routed.failed"
     shutil.copytree(shared, archive)
     (archive / "request.sha256").write_text(hashlib.sha256((FLOW_STA / "request.json").read_bytes()).hexdigest())
+    execution = {"started_utc": "2026-12-20T20:00:00Z", "flow": {"head": "a" * 40},
+                 "tools": {"klt": sta_check.klt_pin(), "openroad": sta_check.OPENROAD_PIN}}
+    (archive / "execution.json").write_text(json.dumps(execution))
     (shared / script).write_text("read_verilog estimate.v\n")
     (shared / session / "stdout.log").write_text("estimate transcript\n")
     done = subprocess.run(command, cwd=sta_checkout, capture_output=True, text=True)
@@ -454,6 +495,8 @@ def test_failed_record_uses_only_the_archived_sessions(sta_checkout):
     attempt = json.loads((output / "attempt.json").read_text())
     recorded, = attempt["sessions"]
     assert attempt["request"]["path"] == "flow/sta/request.json"
+    for key, value in execution.items():
+        assert attempt[key] == value
     assert (sta_checkout / recorded["script"]["path"]).read_text() == "read_def routed.def\n"
     assert (sta_checkout / recorded["stdout"]["path"]).read_text() == "routed transcript\n"
 
@@ -494,16 +537,27 @@ def test_successful_record_survives_other_geometry_failure(sta_checkout):
 
     replay = checkout / "replay"
     replay.mkdir()
-    report = json.loads((ROOT / sta_check.REPORTS / "estimate.json").read_text())
-    report["provenance"]["input"]["content_hash"] = "sha256:" + receipt["entries"][1]["sha256"]
+    # Reports copied from the real checkout time different artifacts than this
+    # replay. Build the fixture's evidence independently of the live citation.
+    shutil.rmtree(checkout / sta_check.REPORTS)
+    (checkout / sta_check.REPORTS).mkdir()
+    digest = next(entry["sha256"] for entry in receipt["entries"]
+                  if entry["name"] == sta_check.SOURCES["verilog"][0])
+    slacks = {corner: (-1.0, 0.2) for corner in CORNERS}
+    report = _report(ESTIMATE, digest, slacks)
     logs = Path("flow/sta/.klt/sta")
     for corner in report["corners"]:
         name = corner["corner"]
-        corner["deck"]["content_hash"] = LIBERTIES[name]
-        for key, suffix in (("script_path", ".tcl"), ("stdout_path", ".stdout.log"), ("stderr_path", ".stderr.log")):
-            dest = replay / "estimate" / Path(corner["engine_log"][key]["path"]).relative_to(logs)
+        log = corner["engine_log"] = {"returncode": 0}
+        for key, filename, content in (("script_path", f"{name}.tcl", "read_verilog estimate.v\n"),
+                                       ("stdout_path", f"{name}.stdout.log", f"{name} estimate transcript\n"),
+                                       ("stderr_path", f"{name}.stderr.log", "")):
+            log[key] = {"path": (logs / filename).as_posix()}
+            dest = replay / "estimate" / filename
             dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(FLOW_STA / "records/estimate" / f"{name}{suffix}", dest)
+            dest.write_text(content)
+        log["script_sha256"] = hashlib.sha256((replay / "estimate" / f"{name}.tcl").read_bytes()).hexdigest()
+    _routed_session(replay / "routed")
     (replay / "report.json").write_text(json.dumps(report))
     manifest = checkout / "manifests/sky130-ble-baseband.json"
     manifest.write_text(json.dumps({"evidence": {"5": [_entry(report)]}}))
@@ -523,7 +577,7 @@ case "$4" in
             cp -R "$STA_REPLAY/estimate" flow/sta/.klt/sta
             cat "$STA_REPLAY/report.json"
         else
-            mkdir -p flow/sta/.klt/sta
+            cp -R "$STA_REPLAY/routed" flow/sta/.klt/sta
             echo "routed run failed" >&2
             exit 1
         fi ;;
@@ -543,6 +597,11 @@ esac
     def run(*command):
         return subprocess.run(command, cwd=checkout, env=env, text=True, capture_output=True)
 
+    def git(*args):
+        return subprocess.check_output(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.test",
+                                        *args], cwd=checkout, text=True).strip()
+
+    run_head = git("rev-parse", "HEAD")
     done = run("flow/sta/run.sh", "estimate")
     assert done.returncode == 0, done.stderr
     request = checkout / "flow/sta/estimate.json"
@@ -556,14 +615,47 @@ esac
     request.write_bytes(original)
     done = run("flow/sta/run.sh", "sta")
     assert done.returncode and "routed run failed" in done.stderr
+    scratch = checkout / "flow/build/sta"
+    success_execution = json.loads((scratch / "estimate.completed/execution.json").read_text())
+    failed_execution = json.loads((scratch / "routed.failed/execution.json").read_text())
+    driver = checkout / "flow/sta/run.sh"
+    driver_bytes = driver.read_bytes()
+    # Move the checkout and driver after the runs. Neither publication should
+    # attribute the run to the new HEAD or new driver bytes.
+    driver.write_bytes(driver_bytes + b"\n# fixture publication checkout\n")
+    git("add", "flow/sta/run.sh")
+    git("commit", "-qm", "publication checkout")
+    assert git("rev-parse", "HEAD") != run_head
     done = run("make", "sta-record", "STEM=estimate")
     assert done.returncode == 0, done.stderr
     record_dir = checkout / "flow/sta/records/estimate"
     record = json.loads((record_dir / "record.json").read_text())
     assert record["request"]["sha256"] == hashlib.sha256(original).hexdigest()
+    assert record["flow"] == success_execution["flow"]
+    assert record["flow"]["head"] == run_head
+    assert record["flow"]["files"]["flow/sta/run.sh"] == hashlib.sha256(driver_bytes).hexdigest()
+    assert record["started_utc"] == success_execution["started_utc"]
     for corner in record["corners"]:
         for file in corner["engine_log"].values():
-            assert (checkout / file["path"]).read_bytes() == (ROOT / file["path"]).read_bytes()
+            assert (checkout / file["path"]).read_bytes() == (replay / "estimate" / Path(file["path"]).name).read_bytes()
+
+    # Record the routed failure after changing the tool pins in the current
+    # checkout. The archived execution metadata must remain authoritative.
+    versions = checkout / "flow/versions.mk"
+    versions_text = versions.read_text()
+    new_pin = "99.0.0"
+    driver.write_text(driver.read_text().replace(f"klayout-tools=={sta_check.klt_pin()}", f"klayout-tools=={new_pin}"))
+    versions.write_text(versions_text.replace(sta_check.OPENROAD_PIN, "fixture-new-openroad"))
+    done = run("flow/sta/run.sh", "record", "routed", "--failed", "delayed-failure")
+    assert done.returncode == 0, done.stderr
+    attempt = json.loads((checkout / "flow/sta/records/delayed-failure/attempt.json").read_text())
+    for key, value in failed_execution.items():
+        assert attempt[key] == value
+    assert attempt["flow"]["head"] == run_head
+    assert attempt["tools"]["klt"] == sta_check.klt_pin()
+    assert attempt["tools"]["openroad"] == sta_check.OPENROAD_PIN
+    driver.write_bytes(driver_bytes)
+    versions.write_text(versions_text)
     scratch_report = checkout / "flow/build/sta/estimate.json"
     scratch_report.write_bytes(scratch_report.read_bytes() + b"\n")
     done = run("make", "sta-record", "STEM=estimate")

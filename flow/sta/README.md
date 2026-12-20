@@ -34,10 +34,14 @@ documents, `liberties.json` the fresh Liberty record `pins` compares.
 The driver moves klt's engine sessions from `flow/sta/.klt/sta/` into
 `flow/build/sta/STEM.completed/` after a successful run, or
 `flow/build/sta/STEM.failed/` after a failure with engine sessions. The
-archive holds the executed request's SHA-256 and, for a successful run,
-the report's SHA-256. Each geometry's scratch evidence remains available
-to record after the other geometry runs. Starting klt again for the same
-stem replaces that stem's scratch evidence.
+archive holds the executed request's SHA-256, the start time, checkout
+HEAD, working tree status, host and driver digests captured before klt
+starts, and the tool and PDK identities at execution. A successful run
+also keeps the report's SHA-256. New records use the archived execution
+metadata, with the publication or recording timestamp kept separately.
+Each geometry's scratch evidence remains available to record after the
+other geometry runs. Starting klt again for the same stem replaces that
+stem's scratch evidence.
 
 ## Running it
 

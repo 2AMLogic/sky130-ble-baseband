@@ -75,6 +75,7 @@ pins() {
 
 run() { # <stem>
     local stem=$1 request request_sha rc=0 failed="$SCRATCH/$1.failed" completed="$SCRATCH/$1.completed"
+    local execution="$SCRATCH/$1.execution.json"
     request=$(request_of "$stem")
     mkdir -p "$SCRATCH"
     # klt writes both requests' sessions beside the requests. Serialize runs
@@ -85,12 +86,16 @@ run() { # <stem>
     pins
     rm -rf "$LOGS" "$failed" "$completed"
     request_sha=$(sha "$request")
+    python3 -c 'import json, sys; sys.path.insert(0, "flow/sta"); import publish
+print(json.dumps(publish.execution_metadata(sys.argv[1], sys.argv[2]), indent=2))' \
+        "$KLT_PIN" "$version" > "$execution"
     klt sta "$request" --pdk "$VARIANT" --pdk-root "$PDK_ROOT" --format json \
         > "$SCRATCH/$stem.json" 2> "$SCRATCH/$stem.error.json" || rc=$?
     if [ "$rc" -ne 0 ]; then
         if [ -d "$LOGS/sta" ]; then
             mv "$LOGS/sta" "$failed"
             printf '%s\n' "$request_sha" > "$failed/request.sha256"
+            mv "$execution" "$failed/execution.json"
         fi
         echo "ERROR: klt sta $request exited $rc (any engine logs under $failed/, error in $SCRATCH/$stem.error.json):" >&2
         python3 -c 'import json, sys
@@ -107,6 +112,7 @@ print("\n".join(message.splitlines()[-3:]))' "$SCRATCH/$stem.error.json" >&2
     mv "$LOGS/sta" "$completed"
     printf '%s\n' "$request_sha" > "$completed/request.sha256"
     sha "$SCRATCH/$stem.json" > "$completed/report.sha256"
+    mv "$execution" "$completed/execution.json"
 }
 
 check() {

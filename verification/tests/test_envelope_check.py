@@ -421,12 +421,14 @@ def test_committed_manifest_rejects_wrong_pin(monkeypatch):
     problems, total, _ = envelope_check.check_manifest(
         COMMITTED_MANIFEST, "0.8.0")
     assert total == 27
+    manifest = json.loads(Path(COMMITTED_MANIFEST).read_text())
+    sta, = (c["file"] for c in manifest["evidence"]["5"] if c["file"].startswith("manifests/reports/sta/"))
     assert {p[0] for p in problems} == {
         "manifests/item1-attestation.json",
         "manifests/item2-attestation.json",
         "manifests/item9-attestation.json",
         "manifests/item10-attestation.json",
-        "manifests/reports/sta/estimate.json",
+        sta,
     }
 
 
