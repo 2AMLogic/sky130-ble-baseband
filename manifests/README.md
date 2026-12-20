@@ -66,7 +66,7 @@ rather than from prose.
   carries the one `cold_start` invocation that runs them all from a clean
   checkout, and the `pins` block (PDK revision and tool versions) item 9
   requires. The cold start is marked `local_only` — it needs Icarus,
-  Verilator, Yosys and the cocotb venv, so `--attest` runs it and `--check`
+  Verilator and the cocotb venv, so `--attest` runs it and `--check`
   carries its committed outcome. The cold start runs the bench targets
   only. Item 10 covers `lint`, item 1 covers `synth`, and the `sim/`
   reference-model, channel-model
