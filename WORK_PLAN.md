@@ -6,7 +6,7 @@ Direction lives in the hand-written roadmap: [ROADMAP.md](ROADMAP.md).
 The body below is a snapshot of GitHub label state as of the last merged docs-maintenance PR — it may lag live labels until the next one merges. The `_Generated:` stamp at the top of the generated region dates the snapshot.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-19T21:13:25Z (snapshot; compare against live labels)_
+_Generated: 2026-12-20T19:14:31Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -17,14 +17,15 @@ _None._
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-_None._
+- **#40**: T1 item 3 (DRC clean): klt drc clean on the routed baseband, coverage quoted
 
 ## Important
 
 `loom:important`; taken before unlabelled work.
 
-- **#39**: T1 item 2 (layout): committed OpenROAD place-and-route flow and routed GDS of the baseband top
-- **#240**: Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules *(held)*
+- **#41**: T1 item 4 (LVS clean): klt lvs match of the routed baseband against its gate-level netlist
+- **#44**: T1 item 7 (post-layout verification): SDF-annotated re-run of the bit-exact suite on the post-route netlist
+- **#240**: Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules
 
 ## Ready
 
@@ -42,7 +43,9 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#39**: T1 item 2 (layout): committed OpenROAD place-and-route flow and routed GDS of the baseband top
+- **#41**: T1 item 4 (LVS clean): klt lvs match of the routed baseband against its gate-level netlist
+- **#42**: T1 item 5 (corner verification): klt sta at the six Used sky130_fd_sc_hd corners at 32 MHz, plus the bit-exact suite as a klt functional-verification report
+- **#240**: Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules
 
 ## PRs Awaiting Review
 
@@ -61,8 +64,9 @@ _None._
 Issues carrying `loom:curated`.
 
 - **#5**: Track the gap to T1 (klayout-tools design-evidence-tiers.md) *(curated)*
-- **#39**: T1 item 2 (layout): committed OpenROAD place-and-route flow and routed GDS of the baseband top *(curated)*
-- **#240**: Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules *(curated)* *(held)*
+- **#41**: T1 item 4 (LVS clean): klt lvs match of the routed baseband against its gate-level netlist *(curated)*
+- **#42**: T1 item 5 (corner verification): klt sta at the six Used sky130_fd_sc_hd corners at 32 MHz, plus the bit-exact suite as a klt functional-verification report *(curated)*
+- **#240**: Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -77,14 +81,14 @@ _None._
 | Bucket | Count |
 |------|-------|
 | Operator merge-risk holds | 0 |
-| Very important | 0 |
-| Important | 2 |
+| Very important | 1 |
+| Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
-| Held, no other bucket | 7 |
+| In Progress (`loom:building`) | 3 |
+| Held, no other bucket | 3 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 3 |
+| Curated | 4 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
