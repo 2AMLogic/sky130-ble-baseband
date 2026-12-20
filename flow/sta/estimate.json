@@ -1,0 +1,24 @@
+{
+  "schema": "klt.sta.request/1",
+  "verilog": "../build/pnr/out/baseband_top.v",
+  "hdl_toplevel": "baseband_top",
+  "geometry_source": "netlist_estimate",
+  "pdk": {
+    "cell_library": "sky130_fd_sc_hd",
+    "corners": [
+      "ss_n40C_1v60",
+      "ss_100C_1v60",
+      "tt_025C_1v80",
+      "tt_100C_1v80",
+      "ff_n40C_1v95",
+      "ff_100C_1v95"
+    ]
+  },
+  "constraints": {
+    "clock_port": "clk",
+    "clock_period_ns": 31.25,
+    "clock_uncertainty_ns": { "setup_ns": 0.25 },
+    "wire_load_model": "Small",
+    "wire_load_mode": "top"
+  }
+}

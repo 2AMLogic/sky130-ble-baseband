@@ -7,9 +7,11 @@ rather than from prose.
 ## Files
 
 - **`sky130-ble-baseband.json`** — the block manifest: `block`,
-  `kind: digital`, and an `evidence` map. It cites evidence for item 1 (design sources and the mapped netlist), item 5 (the
-  functional half: `klt functional-verification` reports, see
-  `requests/fv/` below), item 9 (the testbench attestation) and item 10 (the
+  `kind: digital`, and an `evidence` map. It cites evidence for item 1 (design sources and the mapped netlist), item 2 (the
+  routed stream's attestation), item 5 (the functional half: `klt
+  functional-verification` reports, see `requests/fv/` below, and the timing
+  half: a `klt sta` report, see `reports/sta/` below), item 9 (the testbench
+  attestation) and item 10 (the
   hygiene attestation). Item 6 declares seven statistical rows under
   `spec_rows."6"`. Each ID is the row key in its committed sweep. The
   measurements and the limits of the pinned grader are recorded in the
@@ -46,12 +48,26 @@ rather than from prose.
   (part of `make lint`) re-validates all of that, plus that no report
   contains an absolute host path. Regenerate everything with
   `make fv-reports`.
+- **`reports/sta/estimate.json`** — the committed item-5 timing evidence: a
+  `klt sta` report of the as-built routed netlist at the six Used corners
+  under the section-2 constraints (`geometry_source: netlist_estimate`: no
+  placement or routing parasitics). It is cited because both slow corners
+  fail setup, so the verdict of record states the miss, and because the
+  pinned klt 0.9.2 writes no report on the routed DEF. The request is
+  `flow/sta/estimate.json`, the run record `flow/sta/records/estimate/`, and
+  the [STA record](../flow/sta/README.md) has the result. `make sta-check`
+  (part of `make lint`; `flow/sta/run.sh check` in CI) re-reads the cited
+  report against its request, the route-outputs receipt, the Liberty record,
+  the citation and the record's digest of the report's own bytes, and refuses
+  a request that drops a corner or relaxes a constraint. Regenerate with
+  `make sta-estimate` and `make sta-record STEM=estimate`.
 - **`sky130-ble-baseband.signoff.json`** — the **verdict of record**:
   committed output of the command below. Never hand-edit it. Today item 5
-  reads `unmet` / `partial_coverage` (the functional half is cited; the
-  grader's `detail.missing_kinds` names `sta`, which stays open in #42
-  until the routed netlist exists). Item 6 reads `unmet` / `partial_coverage`
-  with all seven rows in `detail.declared_gaps`. Items 1, 9 and 10 read `met`.
+  reads `unmet` / `check_failed`: the 22 functional reports are cited and
+  pass, and the cited `klt sta` report fails setup at both slow corners
+  (#42, #373). The routed-DEF report that supersedes the estimate waits on
+  the klt pin bump (#372). Item 6 reads `unmet` / `partial_coverage`
+  with all seven rows in `detail.declared_gaps`. Items 1, 2, 9 and 10 read `met`.
   Every other T1 item reads `unmet` / `no_evidence`. The three rows beyond T1 read
   `unmet` / `tier_not_supported`.
 - **`testbench-inventory.json`** — the item-9 attestation inventory. Its
@@ -179,6 +195,12 @@ run) and `0` when every item is `met`. Any change that affects the verdict
 checklist bundled in the wheel) — regenerates and commits the record in the
 same PR.
 
+Run it where `flow/build/` holds no routed DEF or as-built netlist, or use
+`flow/sta/run.sh verdict`, which stages exactly such a tree. With
+`flow/build/pnr/out/baseband_top.v` present the grader can re-hash it for
+the STA citation; CI holds no such file, and the committed record is the one
+CI can reproduce byte for byte.
+
 ### The item-1 synthesis inputs or stored netlist changed
 
 Publish the regenerated netlist as described in the [synthesis
@@ -242,6 +264,25 @@ caveat goes away. Until then CI's flow job — which re-runs the benches
 themselves on every PR — is what turns a behavioural RTL break red; no
 repo-local hash checker is added to substitute for the missing verb
 capability.
+
+### The item-5 STA evidence changed
+
+```console
+make sta-estimate              # klt sta flow/sta/estimate.json; needs the artifact broker and the pinned OpenROAD
+make sta-record STEM=estimate  # report, run record, citation and verdict of record
+```
+
+`make sta-record` runs `flow/sta/publish.py`, which validates the scratch
+report with `flow/sta/sta_check.py`, copies it to `manifests/reports/sta/`
+as klt wrote it, writes `flow/sta/records/<STEM>/record.json` with every
+corner's Tcl and transcript, pins the citation's `content_hash` to the
+artifact digest the route-outputs receipt gives (`provenance.input.content_hash`
+is what the grader compares for a `klt sta` citation), and regenerates the
+verdict of record from a stage without `flow/build/`. `make sta` is the same
+for the routed-DEF request; at klt 0.9.2 it does not complete, and
+`flow/sta/run.sh record routed --failed <name>` records the attempt without
+touching the manifest. `make sta-check` then re-validates everything but the
+run. The [STA record](../flow/sta/README.md) describes both requests.
 
 ### A hygiene artifact changed
 
@@ -320,4 +361,5 @@ The routed stream is held the same way: `flow/pnr/evidence_check.py` re-hashes
 `layout/baseband_top.oas` on every run against the item-2 envelope, the
 manifest citation and the portable P&R response's conversion record, so an
 edited stream fails CI although the grader itself reads the envelope, not the
-bytes.
+bytes. The STA evidence is held by `flow/sta/run.sh check`: an edited report,
+request or run record fails the same job.

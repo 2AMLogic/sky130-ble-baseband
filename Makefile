@@ -31,7 +31,7 @@ CIEL_HOME?= $(HOME)/.ciel
 PDK_ROOT ?= $(CIEL_HOME)/ciel/$(PDK_FAMILY)/versions/$(PDK_REV)
 LIB_FILE := $(PDK_ROOT)/$(PDK_VARIANT)/libs.ref/$(STD_CELL_LIB)/lib/$(STD_CELL_LIB)__$(LIB_CORNER).lib
 
-.PHONY: all venv check-synth-tool check-verif-tools check-tools check-pdk check-rtl-list check-tool-pins fv-requests fv-requests-check fv-reports fv-check test test-negative lint synth clean model-test parser-test host-test host-test-negative host-lint test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative synth-check mac-test mac-test-negative mac-lint
+.PHONY: all venv check-synth-tool check-verif-tools check-tools check-pdk check-rtl-list check-tool-pins fv-requests fv-requests-check fv-reports fv-check sta sta-estimate sta-record sta-check test test-negative lint synth clean model-test parser-test host-test host-test-negative host-lint test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative synth-check mac-test mac-test-negative mac-lint
 
 all: check-tools test test-negative test-le1m-rx test-le1m-rx-negative lint synth model-test parser-test test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative
 
@@ -165,9 +165,28 @@ fv-check:
 $(FLISTS)/%.f: $(RTL_LIST) $(RTL_SOURCES)
 	python3 $(RTL_SOURCES) --out $@ $*
 
+# T1 item 5, timing half: standalone multi-corner STA on the routed top
+# (flow/sta) at the six Used corners and the section-2 constraints. `sta` is
+# the signoff run on the routed DEF and `sta-estimate` the netlist estimate on
+# the as-built netlist; both fetch their artifact through the artifact broker
+# and need the pinned OpenROAD. `sta-record STEM=routed|estimate` publishes a
+# completed run as item-5 evidence. sta-check is pure Python (no klt, no PDK)
+# and runs in lint; the signoff CI job runs it too.
+sta:
+	flow/sta/run.sh sta
+
+sta-estimate:
+	flow/sta/run.sh estimate
+
+sta-record:
+	flow/sta/run.sh record $(STA_STEM)
+
+sta-check:
+	@flow/sta/run.sh check
+
 LINT_BLOCKS := le1m_tx le1m_rx oqpsk_tx oqpsk_rx
 
-lint: check-verif-tools check-rtl-list check-tool-pins fv-requests-check fv-check host-lint $(addprefix $(FLISTS)/,$(addsuffix .f,$(LINT_BLOCKS)))
+lint: check-verif-tools check-rtl-list check-tool-pins fv-requests-check fv-check sta-check host-lint $(addprefix $(FLISTS)/,$(addsuffix .f,$(LINT_BLOCKS)))
 	verilator --lint-only -Wall --top-module baseband_top -f $(RTL_LIST)
 	verilator --lint-only -Wall --top-module le1m_tx -f $(FLISTS)/le1m_tx.f
 	verilator --lint-only -Wall --top-module le1m_rx -f $(FLISTS)/le1m_rx.f

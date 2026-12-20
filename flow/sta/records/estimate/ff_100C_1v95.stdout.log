@@ -1,0 +1,47 @@
+OpenROAD 26Q3-1510-g6cb3f2b704 
+Features included (+) or not (-): +GPU +GUI +Python
+This program is licensed under the BSD-3 license. See the LICENSE file for details.
+Components of this program may be licensed under more restrictive licenses which must be honored.
+[INFO ODB-0227] LEF file: /home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef, created 14 layers, 25 vias
+[WARNING ODB-0220] WARNING (LEFPARS-2008): NOWIREEXTENSIONATPIN statement is obsolete in version 5.6 or later.
+The NOWIREEXTENSIONATPIN statement will be ignored. See file /home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef at line 2.
+
+[INFO ODB-0227] LEF file: /home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef, created 437 library cells
+===KLT_STA_SETUP_VIOLATIONS_BEGIN===
+No paths found.
+
+===KLT_STA_SETUP_VIOLATIONS_END===
+===KLT_STA_HOLD_VIOLATIONS_BEGIN===
+No paths found.
+
+===KLT_STA_HOLD_VIOLATIONS_END===
+===KLT_STA_WORST_PATHS_BEGIN===
+PATH	max	recovery	2.9259320299956926e-8	u_host/_8_/Q	u_host/u_irq/_193_/RESET_B
+PATH	max	setup	1.801874205398235e-8	u_oq_be/u_corr/_52940_/Q	u_oq_be/u_corr/_52609_/D
+PATH	min	removal	1.4721934782357948e-10	u_host/_8_/Q	u_host/u_irq/_186_/RESET_B
+PATH	min	hold	2.0099602537904104e-10	u_rx_cordic/_10647_/Q	u_rx_cordic/_10644_/D
+===KLT_STA_WORST_PATHS_END===
+===KLT_STA_CONSTRAINT_COMPLETENESS_BEGIN===
+CHECK	unconstrained_endpoints	2376
+ITEM	unconstrained_endpoints	PRDATA[0]
+ITEM	unconstrained_endpoints	PRDATA[10]
+ITEM	unconstrained_endpoints	PRDATA[11]
+ITEM	unconstrained_endpoints	PRDATA[12]
+ITEM	unconstrained_endpoints	PRDATA[13]
+ITEM	unconstrained_endpoints	PRDATA[14]
+ITEM	unconstrained_endpoints	PRDATA[15]
+ITEM	unconstrained_endpoints	PRDATA[16]
+ITEM	unconstrained_endpoints	PRDATA[17]
+ITEM	unconstrained_endpoints	PRDATA[18]
+ITEM	unconstrained_endpoints	PRDATA[19]
+ITEM	unconstrained_endpoints	PRDATA[1]
+ITEM	unconstrained_endpoints	PRDATA[20]
+ITEM	unconstrained_endpoints	PRDATA[21]
+ITEM	unconstrained_endpoints	PRDATA[22]
+ITEM	unconstrained_endpoints	PRDATA[23]
+ITEM	unconstrained_endpoints	PRDATA[24]
+ITEM	unconstrained_endpoints	PRDATA[25]
+ITEM	unconstrained_endpoints	PRDATA[26]
+ITEM	unconstrained_endpoints	PRDATA[27]
+CHECK	unclocked_registers	0
+===KLT_STA_CONSTRAINT_COMPLETENESS_END===

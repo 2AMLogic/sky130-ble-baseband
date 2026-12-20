@@ -26,7 +26,7 @@ GitHub-Actions `::error file=<f>::...` diagnostics:
   string, and an envelope file that is not JSON
 - multiple offending envelopes are all reported before the non-zero exit
 - the repo's committed manifests/sky130-ble-baseband.json passes whole
-  (26 envelopes, 22 functional-verification) against the recorded pin
+  (27 envelopes, 22 functional-verification) against the recorded pin
 - usage errors exit 2; check_reports.py shares the shape and host-path
   validators (no second copy of the regex, the walker or either shape table),
   suite.py shares the runner tables (run_host.CONFIGS, rtl_sources), and
@@ -405,27 +405,28 @@ def test_committed_manifest_passes_at_the_pin(monkeypatch):
     problems, total, fv = envelope_check.check_manifest(
         COMMITTED_MANIFEST, PIN)
     assert problems == []
-    assert (total, fv) == (26, 22)
+    assert (total, fv) == (27, 22)
     # The one real CLI run, through the script's own `__main__` entry point.
     rc = subprocess.run(
         [sys.executable, str(SCRIPT), "--manifest", COMMITTED_MANIFEST,
          "--want-klt", PIN],
         capture_output=True, text=True, cwd=REPO_ROOT)
     assert rc.returncode == 0
-    assert "envelope-check OK: 26 envelope(s)" in rc.stdout
-    assert "(22 functional-verification, 4 provenance-pinned)" in rc.stdout
+    assert "envelope-check OK: 27 envelope(s)" in rc.stdout
+    assert "(22 functional-verification, 5 provenance-pinned)" in rc.stdout
 
 
 def test_committed_manifest_rejects_wrong_pin(monkeypatch):
     monkeypatch.chdir(REPO_ROOT)
     problems, total, _ = envelope_check.check_manifest(
         COMMITTED_MANIFEST, "0.8.0")
-    assert total == 26
+    assert total == 27
     assert {p[0] for p in problems} == {
         "manifests/item1-attestation.json",
         "manifests/item2-attestation.json",
         "manifests/item9-attestation.json",
         "manifests/item10-attestation.json",
+        "manifests/reports/sta/estimate.json",
     }
 
 

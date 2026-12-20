@@ -33,13 +33,13 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:a7c83c1c1a09946d8fced80ecf5a9af0e222a5857bc1fb23f1720c6030a1be41",
+        "content_hash": "sha256:fcf0fc5b17f4175cdbfacb18b1f96873e919fae3e79809e99e5dd1ec27c1fb50",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
           "t1_item": 1,
           "path": null,
-          "content_hash": "sha256:a7c83c1c1a09946d8fced80ecf5a9af0e222a5857bc1fb23f1720c6030a1be41",
+          "content_hash": "sha256:fcf0fc5b17f4175cdbfacb18b1f96873e919fae3e79809e99e5dd1ec27c1fb50",
           "input_verified": true,
           "members": [
             {
@@ -47,7 +47,7 @@
                 "path": "Makefile",
                 "scope": "repo"
               },
-              "content_hash": "sha256:c8f515d565e48ce0142fdcce113bef4863a9e93aec779f6d4b3c30f92712c123",
+              "content_hash": "sha256:578fe783b153a2d94c0f67fd9b740bea7bc96df9c20d9037db0d83a0cbc71446",
               "status": "verified"
             },
             {
@@ -498,7 +498,7 @@
         "Both require the spec table itself to be ratified \u2014 verdicts against a draft spec are provisional by construction."
       ],
       "status": "unmet",
-      "reason": "partial_coverage",
+      "reason": "check_failed",
       "graded_by_build": true,
       "citation": null,
       "citations_graded": [
@@ -611,11 +611,16 @@
           "citation": "manifests/reports/fv/top_latency.json",
           "status": "met",
           "reason": null
+        },
+        {
+          "citation": "manifests/reports/sta/estimate.json",
+          "status": "unmet",
+          "reason": "check_failed"
         }
       ],
       "detail": {
-        "missing_kinds": [
-          "sta"
+        "failed_citations": [
+          "manifests/reports/sta/estimate.json"
         ]
       }
     },
