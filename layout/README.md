@@ -55,10 +55,29 @@ Every command checks the physical PDK under `$PDK_ROOT/$PDK_VARIANT` against
 `flow/versions.mk`. The variant comes from `.config/nodeinfo.json` and the
 open_pdks revision from `SOURCES`. The driver also checks Yosys and the
 Liberty SHA-256 against `flow/synth/liberty_record.txt`, and invokes klt at
-the signoff pin (`klayout-tools==0.9.2`) with the explicit KLayout pin in
+the signoff pin (`klayout-tools==0.10.0`) with the explicit KLayout pin in
 `flow/pnr/run.sh`. Only `route` and `reproduce` require the pinned `openroad`
 executable on `PATH`. Saved reports must record the same PDK variant, full
 revision and OpenROAD version.
+
+**The committed evidence is the 0.9.2 run's, retained at the 0.10.0 pin.**
+The stream, `manifests/reports/pnr.json` and the run records were made by
+klt 0.9.2, the pin when they were published. The pin moved to 0.10.0 in #372
+for the routed STA run, and the route was not repeated: `klt
+place-and-route --check` at 0.10.0 accepts the committed report with
+`status: match`, so `flow/pnr/run.sh check` at this pin verifies that one
+report, at its committed path, at the build it records. Nothing else about
+it is relaxed — the request, route-input, hook, PDK, engine, GDS and OASIS
+bindings are all checked as before. The 0.10.0 route stage emits
+`set_routing_layers -signal met1-met5` followed by
+`global_route -verbose -congestion_report_file out/baseband_top_route_congestion.rpt`.
+The hook wraps that call and forwards its arguments. The same report bytes
+at any other path, a `route` and an `attest` are held to the signoff pin. `reproduce`
+compares every stable field including `provenance`, so at 0.10.0 it stops
+there: the fresh report records klt 0.10.0 and the committed one klt 0.9.2,
+and the message says so. To reproduce the committed run, run `reproduce`
+from a revision that pinned 0.9.2 (`ad130d6` or earlier), where it passes as
+recorded under Attempt 10.
 `route` refuses a non-empty `out/`.
 `prepare` and `route` are the steps the runs below exercised. `reproduce`,
 `check` and `attest` need a completed full-chip route. Their checkers and
@@ -495,6 +514,13 @@ check` after it:
   the stream's digest, and the regenerated verdict of record grades T1 item 2
   `met`. A fresh run of the pinned `klt signoff` command is byte-identical to
   it and exits 3 for the other T1 items.
+
+The envelope was minted at klt 0.9.2 and re-minted at klt 0.10.0 in #372,
+directly against the same stream bytes, so its `provenance.klt_version` is
+the attesting build and its `klayout_version` the pinned KLayout. The
+regeneration claim it carries is the attempt-10 route above, an independent
+run at klt 0.9.2 that wrote the same OASIS digest; no route was repeated at
+0.10.0. The stream, the report and the citation's digest did not change.
 
 CI re-hashes the stream on every run (`flow/pnr/evidence_check.py` against
 the envelope, the manifest and the report), so an edited stream cannot ride a

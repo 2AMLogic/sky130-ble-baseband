@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 4,
   "engine": "icarus",
   "hdl_toplevel": "le1m_tx",
   "testbench": "bench_le1m_tx",
@@ -13,7 +13,7 @@
       "name": "replay/case=0",
       "status": "failed",
       "sim_time_ns": 157796.875,
-      "real_time_s": 0.4400367736816406,
+      "real_time_s": 0.3249671459197998,
       "error_type": "AssertionError",
       "error_message": "model_traces/tx_adv_ch37.trace: first mismatch at record group 1 (sample 0, field txdev): rtl=['0'] expected=['1'] (rtl 1250 records, model 1250)"
     },
@@ -21,43 +21,43 @@
       "name": "replay/case=1",
       "status": "passed",
       "sim_time_ns": 213796.875,
-      "real_time_s": 0.5385956764221191
+      "real_time_s": 0.42870569229125977
     },
     {
       "name": "replay/case=2",
       "status": "passed",
       "sim_time_ns": 285796.875,
-      "real_time_s": 0.665977954864502
+      "real_time_s": 0.60601806640625
     },
     {
       "name": "replay/case=3",
       "status": "passed",
       "sim_time_ns": 85796.875,
-      "real_time_s": 0.20711970329284668
+      "real_time_s": 0.17496180534362793
     },
     {
       "name": "replay/case=4",
       "status": "passed",
       "sim_time_ns": 69796.875,
-      "real_time_s": 0.14212799072265625
+      "real_time_s": 0.15978574752807617
     },
     {
       "name": "replay/case=5",
       "status": "passed",
       "sim_time_ns": 2125796.875,
-      "real_time_s": 5.223050355911255
+      "real_time_s": 4.298237562179565
     },
     {
       "name": "replay/case=6",
       "status": "passed",
       "sim_time_ns": 133796.875,
-      "real_time_s": 0.3121490478515625
+      "real_time_s": 0.25114893913269043
     },
     {
       "name": "replay/case=7",
       "status": "passed",
       "sim_time_ns": 125796.875,
-      "real_time_s": 0.307861328125
+      "real_time_s": 0.24815034866333008
     }
   ],
   "coverage": null,
@@ -70,12 +70,12 @@
     "results_xml": {
       "path": "flow/build/fv/le1m_tx.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:9bd08ee624bc87fe2a55ac54bd2ce93d24661819887c677403b9c28f98582b1a"
+      "sha256": "sha256:c3a4e6f5405ccb20dd8690261a984c2b28744c66cb303b6ed26d5ab52e293f2e"
     },
     "test_log": {
       "path": "flow/build/fv/le1m_tx.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:1478bb13994bfcf245c82a060ca4674d30859f1304ea0f97838a2423f80613ab"
+      "sha256": "sha256:fe38797e5a646cd6bef364f860a61921445d09d3242e7a2da7641556bfe4e0c6"
     },
     "build_log": {
       "path": "flow/build/fv/le1m_tx.negative/build_icarus.log",
@@ -83,11 +83,53 @@
       "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "random_seed": 202,
-    "source_defines": {},
+    "source_defines": [],
     "env": {
       "LE1M_TX_NEGATIVE": "1"
     },
+    "parameters": {},
+    "plusargs": [],
     "initial_state": null,
-    "sdf": null
+    "sdf": null,
+    "sources": [
+      {
+        "path": "rtl/le1m_tx/le1m_whiten.v",
+        "scope": "repo",
+        "sha256": "3da7c91ebb3ff7080984855384090967f1206d254baeacf799f6560a94846c0d"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_crc24.v",
+        "scope": "repo",
+        "sha256": "23fe7e8c5fe07a32ae3fb6d3b6e74e69c422e47c2a41d9eb40b7ad041bd36bd0"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_frame.v",
+        "scope": "repo",
+        "sha256": "b7fe374fe96f4f25b2e7ec297e92a381beecc2b1f157adc4d1571bd947ec8b31"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_gauss.v",
+        "scope": "repo",
+        "sha256": "a27939ac78ff973b10a8c9453fc9c33b31b2a44b71ada9bf5fb9a44a48947e7a"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_tx.v",
+        "scope": "repo",
+        "sha256": "7f137b1080796ff7c4a5195f43379fc516087228e1bcc42f508ffa0b97954880"
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "role": "source",
+      "content_hash": "sha256:9f7e73c909c00eebef22d2ba484b552c99ca6c83ba5ae6b3219100e50d56220b"
+    },
+    "request_sha256": "bf81ecffd656eba6e740af47fa7eecb6a19fc768fcd156bf03d876d147a823cc"
   }
 }

@@ -9,20 +9,22 @@ Every envelope the block manifest cites is one of two kinds:
   pinned release the caller installed (`--want-klt`), or the envelope was
   re-attested off-pin and the evidence provenance is broken;
 - a klt functional-verification report (`"tests" in d and "test_count" in d`,
-  the same classifier the gate always used), which carries NO provenance
-  block at the klayout-tools==0.9.2 pin -- its verdict depends on no PDK and
-  no rule deck (klt docs/cli/functional-verification.md at the pin; upstream
-  2AMLogic/klayout-tools#5550's fix is unreleased). Such an envelope is
-  instead shape-checked (status/counts/tests, the same envelope shape klt
-  signoff itself validates) and must contain no absolute host path -- the
-  same invariant `make fv-check` enforces on the reports directory, so
-  committed evidence cannot name the machine that produced it.
+  the same classifier the gate always used). Its verdict depends on no PDK
+  and no rule deck, and a report written before 2AMLogic/klayout-tools#5550
+  carries no provenance block at all. Such an envelope is shape-checked
+  (status/counts/tests, the same envelope shape klt signoff itself
+  validates) and must contain no absolute host path -- the same invariant
+  `make fv-check` enforces on the reports directory, so committed evidence
+  cannot name the machine that produced it. Each FV citation must include
+  a `report_hash` binding the SHA-256 of the report's exact bytes (with a
+  `sha256:` prefix). Klt 0.10.0 uses the RTL input digest for
+  `content_hash`, which can be shared by distinct bench configurations.
 
 The functional-verification provenance exemption is self-retiring, not
-lenient: it applies only while `provenance` is absent or null. The day a
-future klt release adds a provenance block to FV reports and this repo bumps
-its pin, the block is already held to the same `klt_version == want`
-assertion instead of being skipped silently while the gate stays green.
+lenient: it applies only while `provenance` is absent or null. At the
+klayout-tools==0.10.0 pin (#372) `klt functional-verification` writes the
+block, so every committed FV report is held to the same `klt_version == want`
+assertion as every other envelope; only a legacy report without one is exempt.
 
 Pure Python stdlib on purpose: `.github/workflows/signoff.yml` runs this on
 bare system Python with only klayout-tools installed (no `.venv`, no
@@ -35,6 +37,7 @@ invariant.
 Envelope paths in the manifest are repo-relative: run from the repo root.
 """
 
+import hashlib
 import json
 import re
 import sys
@@ -203,14 +206,20 @@ def check_manifest(manifest_path, want):
                 continue
             ef = e["file"]
             try:
-                with open(ef) as fh:
-                    d = json.load(fh)
+                report_bytes = Path(ef).read_bytes()
+                d = json.loads(report_bytes)
             except (OSError, ValueError) as e2:
                 problems.append((ef, f"unreadable as JSON ({e2})"))
                 continue
             envelope_count += 1
-            fv_count += 1 if is_fv_envelope(d) else 0
+            is_fv = is_fv_envelope(d)
+            fv_count += 1 if is_fv else 0
             problems += check_envelope(ef, d, want)
+            if is_fv or "report_hash" in e:
+                actual = "sha256:" + hashlib.sha256(report_bytes).hexdigest()
+                if e.get("report_hash") != actual:
+                    problems.append((ef, f"citation report_hash is {e.get('report_hash')!r}, "
+                                         f"but report bytes hash to {actual}"))
     if envelope_count == 0 and not problems:
         problems.append((f, "cites no evidence envelopes (every evidence "
                             "entry is an empty list)"))

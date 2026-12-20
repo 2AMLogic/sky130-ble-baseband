@@ -24,7 +24,7 @@ cd "$(dirname "$0")/../.."
 
 # The klt pin below is scanned by verification/tool_pins.py and must equal the
 # version .github/workflows/signoff.yml installs.
-KLT_PIN="klayout-tools==0.9.2"
+KLT_PIN="klayout-tools==0.10.0"
 # report_check.py also reads this pin for conversion and validation.
 KLAYOUT_PIN="0.30.14"
 RECEIPT=flow/synth/netlist-artifact.json

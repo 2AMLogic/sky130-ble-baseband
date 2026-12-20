@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 4,
   "engine": "icarus",
   "hdl_toplevel": "le1m_rx",
   "testbench": "bench_le1m_rx",
@@ -13,7 +13,7 @@
       "name": "replay_matches_model",
       "status": "failed",
       "sim_time_ns": 168520.0,
-      "real_time_s": 1.9519884586334229,
+      "real_time_s": 2.7001795768737793,
       "error_type": "AssertionError",
       "error_message": "nominal_noiseless: first mismatch at record group 2 (sample 852, field bit): rtl=['0'] expected=['1'] (rtl 390 records, model 390)"
     },
@@ -21,7 +21,7 @@
       "name": "dewhitening_recovers_the_pdu",
       "status": "passed",
       "sim_time_ns": 352680.0,
-      "real_time_s": 5.242485761642456
+      "real_time_s": 7.066912412643433
     }
   ],
   "coverage": null,
@@ -34,12 +34,12 @@
     "results_xml": {
       "path": "flow/build/fv/le1m_rx.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:0673579923b69f660714e8233bdb494891dcd0efecc46446d5604b9321429472"
+      "sha256": "sha256:fa74cf7c1efc8ff6075ed4ff4d5a289dfd4a661e3b1ea429f6065bb978ff8cdf"
     },
     "test_log": {
       "path": "flow/build/fv/le1m_rx.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:7a1db10abe2c78adab7fc7090dacb41fd85f8b0557576747c3332b8c638eab34"
+      "sha256": "sha256:be664531630512d02f2eb46ac9c8f9bfb615d23d66b3af3915810689de77ca2b"
     },
     "build_log": {
       "path": "flow/build/fv/le1m_rx.negative/build_icarus.log",
@@ -47,11 +47,73 @@
       "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "random_seed": 202,
-    "source_defines": {},
+    "source_defines": [],
     "env": {
       "LE1M_RX_NEGATIVE": "1"
     },
+    "parameters": {},
+    "plusargs": [],
     "initial_state": null,
-    "sdf": null
+    "sdf": null,
+    "sources": [
+      {
+        "path": "rtl/le1m_rx/rx_fir.v",
+        "scope": "repo",
+        "sha256": "81c682ed18cb4f738e4102cdc9d7fc73b40fcc208576b185e89b833f32a20df7"
+      },
+      {
+        "path": "rtl/le1m_rx/le1m_rx_disc.v",
+        "scope": "repo",
+        "sha256": "0be93220468e2afef002edff4f64d2c6fea5630ffa5a281885aba47e529c6883"
+      },
+      {
+        "path": "rtl/le1m_rx/le1m_rx_cordic.v",
+        "scope": "repo",
+        "sha256": "d9bfddaf1c9393d2b0eea9e7f19cb8fe79a2167bc4261bda566fc1c763093cb8"
+      },
+      {
+        "path": "rtl/le1m_rx/rx_moving_sum.v",
+        "scope": "repo",
+        "sha256": "86a630045fe6684c7a80ffb8c9c11410d94e29abced9847888395dee3873f5fa"
+      },
+      {
+        "path": "rtl/le1m_rx/rx_sample_hist.v",
+        "scope": "repo",
+        "sha256": "7ab38bd625a0486f696eff273c27969525404faf5a79b397c6800b377cfd3163"
+      },
+      {
+        "path": "rtl/le1m_rx/le1m_rx_sync.v",
+        "scope": "repo",
+        "sha256": "7d048c6e6772f31b93901232c6a63c58a50c45a87aadfb4afb8cb833376f0d18"
+      },
+      {
+        "path": "rtl/le1m_rx/le1m_rx_pkt.v",
+        "scope": "repo",
+        "sha256": "c294cef8cb0961ec38498a27401c388f64c83633b73533702a27d9311d86cbe6"
+      },
+      {
+        "path": "rtl/le1m_rx/le1m_rx_be.v",
+        "scope": "repo",
+        "sha256": "039016fc792f052007f8f0027482396e772fc671e3a398153989efb3c2d4b049"
+      },
+      {
+        "path": "rtl/le1m_rx/le1m_rx.v",
+        "scope": "repo",
+        "sha256": "0e86f67dce25e058f0ae0a45319b1f37e64198759de8c9c1e0b2745ef02d62f2"
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "role": "source",
+      "content_hash": "sha256:88ffada45408408c028085e67b49aad7a7490a2499c324800e7fee4901ef5611"
+    },
+    "request_sha256": "7f386d6efd2ebfc5fe736cb221ff785d9fa15c3f9deb0a03bd77db35e0ca55c4"
   }
 }

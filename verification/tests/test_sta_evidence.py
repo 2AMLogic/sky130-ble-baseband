@@ -218,7 +218,7 @@ def test_report_of_each_geometry_kind_passes():
 
 def test_report_defects_are_named():
     assert "false_path_from" in _problem(_changed(_report(), false_path_from=["rst_n"]))
-    assert "klt" in _problem(_changed(_report(), **{"provenance.klt_version": "0.10.0"}))
+    assert "klt" in _problem(_changed(_report(), **{"provenance.klt_version": "0.9.2"}))
     assert "openroad" in _problem(_changed(_report(), engine_version="26Q3-9999-g000000000"))
     pdk = {"name": "sky130B", "source": "--pdk-root flag", "version": "open_pdks " + sta_check.PDK_REVISION}
     assert "PDK" in _problem(_changed(_report(), **{"provenance.pdk": pdk}))
