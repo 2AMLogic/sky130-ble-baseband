@@ -76,9 +76,9 @@ shim: on this host `openroad` is a container wrapper. It mounts $PWD, $PDK_ROOT 
 
 small-block reproduction
   design: le1m_rx_disc, 3,163 cells, a leaf module of the route input
-  script: repro-le1m_rx_disc.tcl, the klt stage sequence with the request's settings and the committed hook's three calls; log repro-le1m_rx_disc.log
+  script: repro-le1m_rx_disc.tcl, the standalone stage sequence with the request's floorplan, placement and CTS settings, 0.2 layer adjustment and met3-met5 clock range; log repro-le1m_rx_disc.log
   method: openroad -threads 4 -exit, standalone, not the driver; PDK_ROOT as the driver sets it; scratch /tmp/pnr39/disc_full
-  route: global route, no overflow; detailed_route iterations 0-4 ended at 1192, 651, 620, 55, 0 violations in 24, 26, 27, 17 and 1 s; pin access 9 s; detailed_route runtime 107 s; whole flow 113 s
+  route: global route, no overflow, with no preceding pin_access; the sole pin-access pass was within detailed_route (9 s). Detailed_route iterations 0-4 ended at 1192, 651, 620, 55, 0 violations in 24, 26, 27, 17 and 1 s; detailed_route runtime 107 s; whole flow 113 s. This convergence result applies to the isolated leaf.
   drc: the iteration-1 report of a second run stopped after that iteration (scratch, not committed): 497 shorts, 152 metal spacing, 2 cut spacing; 207 of the shorts are a 0.14 x 0.14 um overlap of two met1 wire ends. Example: _1017_ runs on met1 track y = 134.47 um, steps up to y = 134.81 um at x = 14.95 um and back down at x = 13.11 um; _3059_[0] drops from met2 through a via at (14.95, 134.81) um onto the middle of that detour. Ordinary conflicts between neighbouring nets, repaired by iteration.
 
 platform check
