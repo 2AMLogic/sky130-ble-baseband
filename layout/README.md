@@ -271,38 +271,48 @@ to x = 14.49 µm before going down to its pin. The second iteration removes
 almost nothing (651 → 620) and the third 91 %. On the full top no attempt has
 finished a fourth iteration.
 
-klt's stage sequence is OpenROAD-flow-scripts' own sky130hd configuration at
-the pinned image (`flow/platforms/sky130hd/config.mk` in the image: placement
-density 0.60, no cell padding in global or detailed placement, `met1`–`met5`
-signal and `met3`–`met5` clock layers, default `detailed_route` arguments), so
-there is no platform setting left out of the request to try.
+klt's stage sequence applies OpenROAD-flow-scripts' own sky130hd settings at
+the pinned image (`flow/platforms/sky130hd/config.mk` and the
+`scripts/variables.yaml` defaults it leaves alone: placement density 0.60,
+no cell padding in global or detailed placement, `met1`–`met5` signal and
+`met3`–`met5` clock layers, default `detailed_route` arguments), so none of
+the platform's routing-relevant settings is missing from the request or the
+hook.
 
 ### Attempts 7 and 8: two clean runs through the driver
 
 Running the driver on this worker at all first needed the shim fix described
 under [Running it](#running-it): the committed one could not reach a
-container-wrapped engine. With it, two `flow/pnr/run.sh route` runs were
-started from clean scratch, about 08:06 and 08:07 UTC on a shared 16-vCPU worker
-whose load average ran 13–27, both at `OPENROAD_THREADS=4` so the pair takes
-the 8 threads one default run takes. Each rebuilt the route input to the
-digest above, and both wrote byte-identical floorplan, placement and CTS
-databases; the DEFs are attempt 1's. Each route stage's stdout shows the
-committed hook's banner once.
+container-wrapped engine. With it, attempts 7 and 8 are two
+`flow/pnr/run.sh route` runs started from clean scratch at about 08:06 and
+08:07 UTC on a shared 16-vCPU worker whose load average ran 13–39, both at
+`OPENROAD_THREADS=4` so the pair takes the 8 threads one default run takes.
+Each rebuilt the route input to the digest above, and both wrote
+byte-identical floorplan, placement and CTS databases; the DEFs are
+attempt 1's. Each route stage's stdout shows the committed hook's banner
+once.
 
-Each route stage spends about six minutes in each of its two pin-access
-passes. Detailed routing so far, both runs:
+Each route stage spends about 12 minutes in its two pin-access passes, and
+under that load each of the first three iterations of the detailed route
+took half an hour:
 
 | Detailed route | Attempt 7 | Attempt 8 |
 |---|---|---|
 | Iteration 0 | 109,436 violations in 31 min 23 s | 109,436 in 31 min 39 s |
-| Iteration 1 | in progress at the time of this record | in progress |
+| Iteration 1 | 68,809 in 30 min 37 s | 68,809 in 30 min 25 s |
+| Iteration 2 | 64,975 in 31 min 6 s | 64,975 in 31 min 4 s |
 
 After iteration 0, 64,888 of the violations are `met1` shorts and 18,793
-`met1` spacing, with 7,833 `met2` shorts; the route has 4.61 m of wire and
-990,452 vias. For comparison, attempt 4 at 8 threads ended iteration 0 at
-111,145 and attempt 1 at 154,889. At every progress point the two runs
-printed the same count — 23,826 at 30 % and 40 %, 48,167 at 60 %, 72,423 at
-80 % and 90 % of iteration 0 — and the same wire length and via count.
+`met1` spacing, with 7,833 `met2` shorts; after iteration 1, 48,331 `met1`
+shorts and 13,985 `met1` spacing, with 3,646 `met2` shorts, 4.57 m of wire
+and 977,678 vias. For comparison, attempt 4 at 8 threads ended iterations 0
+and 1 at 111,145 and 69,641, and attempt 1 at 154,889 and 97,665. At every
+progress point the two runs printed the same count: 23,826 at 30–50 %,
+48,167 at 60–70 % and 72,423 at 80–90 % of iteration 0, then 99,479, 89,413
+and 78,838 through iteration 1 and 68,098, 67,096 and 66,016 through
+iteration 2. 23,826 is also what attempt 5 printed at 30–50 % at 8 threads
+with the same settings. Both runs were stopped at 10:00 UTC in iteration 3,
+1 h 49 min into the route stage.
 
 ### Area against the budget
 
@@ -317,15 +327,13 @@ what to do about it is a decision record (§4).
 
 ### Still open for item 2
 
-A `route` run that completes: attempts 7 and 8 were still in detailed
-routing when this was written, and the full top has not yet been given the
-five iterations the module needs. Then a second run whose stream hashes
+A `route` run that completes: both runs were stopped at 10:00 UTC in
+iteration 3, 1 h 49 min into the route stage. The module converges in five
+iterations, and on the full top the count barely moves in the second, as it
+did on the module. Then a second run whose stream hashes
 identically, then `flow/pnr/run.sh attest` (stream,
 `manifests/reports/pnr.json`, envelope, manifest citation, regenerated
-verdict) and a CI step re-hashing the stream against the envelope. On a
-loaded 16-vCPU worker at 4 threads, iteration 0 of the full top takes about
-half an hour before the antenna repair and the second `detailed_route` pass
-begin.
+verdict) and a CI step re-hashing the stream against the envelope.
 
 ## What this is not
 
