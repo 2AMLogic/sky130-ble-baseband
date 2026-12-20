@@ -1,5 +1,11 @@
-// 802.15.4 receive backend. The despreader, synchronizer and packet engine
-// consume the 4-sample integrator output and its history.
+// 802.15.4 receive backend. The RSSI window, the despreader, synchronizer and
+// packet engine consume the 4-sample integrator output and its history.
+//
+// The window is the shared rx_rssi_window (model: le1m_rx._rssi) at STAGES = 2,
+// on the backend's own in_valid and in_mag: a sample's scaled RSSI stands from
+// the second clk after its strobe, the cycle the despreader reports that
+// sample, so it is the value the packet engine captures on `found`. The
+// despreader itself carries no RSSI state here (oqpsk_rx_corr EXT_RSSI = 1).
 //
 // One packet per capture, as the model: after the SFD the engine decodes one
 // packet (or runs to rx_flush), then stays quiet until rst_n. Trace taps
@@ -35,6 +41,13 @@ module oqpsk_rx_be (
     output wire [31:0]       ev_index,
     output wire [23:0]       ev_value
 );
+    wire              rssi_v;
+    wire [16:0]       rssi_sum;
+    wire [8:0]        c_rssi;
+    rx_rssi_window #(.STAGES(2)) u_rssi (
+        .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_mag(in_mag),
+        .out_valid(rssi_v), .out_sum(rssi_sum), .out_rssi(c_rssi));
+
     wire              c_valid;
     wire [31:0]       c_n;
     wire [22:0]       c_corr0;
@@ -42,8 +55,9 @@ module oqpsk_rx_be (
     wire [3:0]        c_best;
     wire              c_ok;
     wire [16:0]       c_rsum;
-    oqpsk_rx_corr #(.SIDE_W(9), .EXT_HIST(1)) u_corr (
-        .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_g(in_g), .ext_ghp(ghp), .in_mag(in_mag),
+    wire _unused_rssi = &{1'b0, rssi_v, rssi_sum, c_rsum};
+    oqpsk_rx_corr #(.EXT_HIST(1), .EXT_RSSI(1)) u_corr (
+        .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_g(in_g), .ext_ghp(ghp), .in_mag(9'd0),
         .o_valid(c_valid), .o_n(c_n), .o_corr0(c_corr0), .o_prev_step(c_prev_step),
         .o_best(c_best), .o_ok(c_ok), .o_rsum(c_rsum));
 
@@ -54,7 +68,7 @@ module oqpsk_rx_be (
 
     oqpsk_rx_pkt u_pkt (
         .clk(clk), .rst_n(rst_n),
-        .c_valid(c_valid), .c_n(c_n), .c_prev_step(c_prev_step), .c_best(c_best), .c_rsum(c_rsum),
+        .c_valid(c_valid), .c_n(c_n), .c_prev_step(c_prev_step), .c_best(c_best), .c_rssi(c_rssi),
         .found(found), .flush(rx_flush),
         .ev_valid(ev_valid), .ev_kind(ev_kind), .ev_index(ev_index), .ev_value(ev_value),
         .pkt_done(pkt_done), .pkt_synced(pkt_synced), .pkt_crc_ok(pkt_crc_ok),

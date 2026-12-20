@@ -29,7 +29,8 @@
 //           (sample base - 4*(31-k), base = t + 120, value 32*sym + k), and a
 //           step record at base +/- 1 with value 32*sym + 31
 //   octet   base of the octet's second symbol; crc, rssi at the last symbol's base
-//   rssi    (sum of 320 magnitudes ending at the sync sample * 205 + 2^15) >> 16
+//   rssi    the sync sample's RSSI from rx_rssi_window: (sum of 320 magnitudes
+//           ending at the sync sample * 205 + 2^15) >> 16, captured on `found`
 // `gain` records echo the stimulus and are not produced here (as le1m_rx).
 module oqpsk_rx_pkt (
     input  wire               clk,
@@ -39,7 +40,7 @@ module oqpsk_rx_pkt (
     input  wire [31:0]        c_n,
     input  wire [1:0]         c_prev_step,    // timing step of the previous result's winner
     input  wire [3:0]         c_best,
-    input  wire [16:0]        c_rsum,
+    input  wire [8:0]         c_rssi,         // scaled RSSI of the result at c_n, valid with c_valid
     input  wire               found,
     input  wire               flush,
 
@@ -74,7 +75,7 @@ module oqpsk_rx_pkt (
     reg [8:0]  nsym;                // 2 + 2*length once known
     reg [3:0]  psym;                // previous symbol
     reg [15:0] crc;
-    reg [16:0] rsum_l;              // RSSI window sum at the sync sample
+    reg [8:0]  rssi_l;               // RSSI at the sync sample, captured on found
     reg        done_req, done_sent;
 
     // --- the decision --------------------------------------------------------
@@ -89,8 +90,6 @@ module oqpsk_rx_pkt (
     wire        is_last  = (symcnt != 9'd0) && (symcnt + 9'd1 == nsym_n);
     wire        oct_v    = symcnt[0] && (symcnt >= 9'd3);
     wire [15:0] crc_n    = oct_v ? crc_octet(crc, {m, psym}) : crc;
-    wire [24:0] rssi_p   = {8'd0, rsum_l} * 25'd205 + 25'd32768;
-    wire        _unused_rssi = &{1'b0, rssi_p[15:0]};
 
     // --- the record burst ----------------------------------------------------
     reg        b_act, b_sync, b_oct_v, b_crc_v, b_crc, b_rssi_v;
@@ -99,7 +98,6 @@ module oqpsk_rx_pkt (
     reg [7:0]  b_sym;
     reg [31:0] b_idx;
     reg [7:0]  b_oct;
-    reg [8:0]  b_rssi;
     reg [4:0]  ph;
 
     wire [4:0] kk = {(b_edge == 2'd2), 4'd0} + {1'b0, ph[3:0] - 4'd2};   // chip within the symbol, ph 2..17
@@ -119,7 +117,7 @@ module oqpsk_rx_pkt (
             nsym       <= 9'd2;
             psym       <= 4'd0;
             crc        <= 16'd0;
-            rsum_l     <= 17'd0;
+            rssi_l     <= 9'd0;
             done_req   <= 1'b0;
             done_sent  <= 1'b0;
             pkt_synced <= 1'b0;
@@ -137,7 +135,7 @@ module oqpsk_rx_pkt (
                 state      <= P_DEC;
                 pkt_synced <= 1'b1;
                 dly        <= 8'd128;
-                rsum_l     <= c_rsum;
+                rssi_l     <= c_rssi;
                 symcnt     <= 9'd0;
                 crc        <= 16'd0;
                 b_act      <= 1'b1;
@@ -169,12 +167,11 @@ module oqpsk_rx_pkt (
                 b_crc_v  <= is_last;
                 b_crc    <= len_ge2 && (crc_n == 16'd0);
                 b_rssi_v <= is_last && len_ge2;
-                b_rssi   <= rssi_p[24:16];
                 ph       <= 5'd0;
                 if (is_last) begin
                     state      <= P_DONE;
                     pkt_crc_ok <= len_ge2 && (crc_n == 16'd0);
-                    rssi_lin   <= rssi_p[24:16];
+                    rssi_lin   <= rssi_l;
                     done_req   <= 1'b1;
                 end
             end
@@ -199,7 +196,7 @@ module oqpsk_rx_pkt (
                     end
                     5'd20: begin
                         if (b_rssi_v) begin
-                            ev_valid <= 1'b1; ev_kind <= 4'd6; ev_index <= b_idx; ev_value <= {15'd0, b_rssi};
+                            ev_valid <= 1'b1; ev_kind <= 4'd6; ev_index <= b_idx; ev_value <= {15'd0, rssi_l};
                             rssi_valid <= 1'b1;
                         end
                         b_act <= 1'b0;

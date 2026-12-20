@@ -21,7 +21,7 @@ module le1m_rx_pkt #(
     input  wire [31:0]          found_t,
     input  wire [24:0]          found_corr,
     input  wire signed [24:0]   found_sumv,
-    input  wire [19:0]          found_w,
+    input  wire [8:0]           found_rssi,      // scaled RSSI at found_t, valid with found
     input  wire [31:0]          n_cnt,
     input  wire [HIST_W*19-1:0] hist,
     input  wire                 flush,
@@ -66,7 +66,7 @@ module le1m_rx_pkt #(
     // sits in [4098, 524479] < 2^20 (strictly >= 4098, never < 1)
     reg        [24:0] corr_r;
     reg signed [24:0] sumv_r;
-    reg        [19:0] w_r;
+    reg        [8:0]  rssi_r;
     reg        [19:0] amp;
     reg        [4:0]  inv_a;
     reg        [2:0]  dcnt;
@@ -184,11 +184,6 @@ module le1m_rx_pkt #(
                                            :  $signed({1'b0, mul_out[35:16]});
     wire        _unused   = &{1'b0, d_err[5:0], e_diff[21:20], mul_out[15:0], prod[11:0]};
 
-    // RSSI: (window sum * 205 + 2^15) >> 16
-    /* verilator lint_off UNUSEDSIGNAL */
-    wire [31:0] rssi_calc = {12'd0, w_r} * 32'd205 + 32'd32768;       // result is bits [24:16]
-    /* verilator lint_on UNUSEDSIGNAL */
-
     always @(posedge clk) begin
         ev_valid   <= 1'b0;
         done       <= 1'b0;
@@ -207,7 +202,7 @@ module le1m_rx_pkt #(
                     t       <= found_t;
                     corr_r  <= found_corr;
                     sumv_r  <= found_sumv;
-                    w_r     <= found_w;
+                    rssi_r  <= found_rssi;
                     flushed <= found_flush | flush;
                     state   <= P_I1;
                 end
@@ -220,7 +215,7 @@ module le1m_rx_pkt #(
                     state <= P_I3;
                 end
                 P_I3: begin
-                    rssi_lin <= rssi_calc[24:16];
+                    rssi_lin <= rssi_r;
                     rem      <= 17'd65536;
                     inv_a    <= 5'd0;
                     dcnt     <= 3'd4;
