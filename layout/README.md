@@ -68,9 +68,11 @@ place-and-route --check` at 0.10.0 accepts the committed report with
 `status: match`, so `flow/pnr/run.sh check` at this pin verifies that one
 report, at its committed path, at the build it records. Nothing else about
 it is relaxed — the request, route-input, hook, PDK, engine, GDS and OASIS
-bindings are all checked as before, the 0.10.0 route stage still calls the
-bare `global_route` the hook wraps, and the same report bytes at any other
-path, a `route` and an `attest` are held to the signoff pin. `reproduce`
+bindings are all checked as before. The 0.10.0 route stage emits
+`set_routing_layers -signal met1-met5` followed by
+`global_route -verbose -congestion_report_file out/baseband_top_route_congestion.rpt`.
+The hook wraps that call and forwards its arguments. The same report bytes
+at any other path, a `route` and an `attest` are held to the signoff pin. `reproduce`
 compares every stable field including `provenance`, so at 0.10.0 it stops
 there: the fresh report records klt 0.10.0 and the committed one klt 0.9.2,
 and the message says so. To reproduce the committed run, run `reproduce`

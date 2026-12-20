@@ -15,7 +15,10 @@ Every envelope the block manifest cites is one of two kinds:
   (status/counts/tests, the same envelope shape klt signoff itself
   validates) and must contain no absolute host path -- the same invariant
   `make fv-check` enforces on the reports directory, so committed evidence
-  cannot name the machine that produced it.
+  cannot name the machine that produced it. Each FV citation must include
+  a `report_hash` binding the SHA-256 of the report's exact bytes (with a
+  `sha256:` prefix). Klt 0.10.0 uses the RTL input digest for
+  `content_hash`, which can be shared by distinct bench configurations.
 
 The functional-verification provenance exemption is self-retiring, not
 lenient: it applies only while `provenance` is absent or null. At the
@@ -34,6 +37,7 @@ invariant.
 Envelope paths in the manifest are repo-relative: run from the repo root.
 """
 
+import hashlib
 import json
 import re
 import sys
@@ -202,14 +206,20 @@ def check_manifest(manifest_path, want):
                 continue
             ef = e["file"]
             try:
-                with open(ef) as fh:
-                    d = json.load(fh)
+                report_bytes = Path(ef).read_bytes()
+                d = json.loads(report_bytes)
             except (OSError, ValueError) as e2:
                 problems.append((ef, f"unreadable as JSON ({e2})"))
                 continue
             envelope_count += 1
-            fv_count += 1 if is_fv_envelope(d) else 0
+            is_fv = is_fv_envelope(d)
+            fv_count += 1 if is_fv else 0
             problems += check_envelope(ef, d, want)
+            if is_fv or "report_hash" in e:
+                actual = "sha256:" + hashlib.sha256(report_bytes).hexdigest()
+                if e.get("report_hash") != actual:
+                    problems.append((ef, f"citation report_hash is {e.get('report_hash')!r}, "
+                                         f"but report bytes hash to {actual}"))
     if envelope_count == 0 and not problems:
         problems.append((f, "cites no evidence envelopes (every evidence "
                             "entry is an empty list)"))

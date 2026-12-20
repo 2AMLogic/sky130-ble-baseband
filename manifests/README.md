@@ -44,11 +44,12 @@ rather than from prose.
   with a failure whose `error_message` carries the same right-reason
   pattern the Makefile's own negative targets grep for. Since the 0.10.0
   bump each report carries the `provenance` block: the klt build, the
-  request's digest and the RTL digest of the sources it ran, which is what
-  the manifest's citation pins. `make fv-check`
-  (part of `make lint`) re-validates all of that, plus that no report
-  contains an absolute host path. Regenerate everything with
-  `make fv-reports`.
+  request's digest and the RTL digest of the sources it ran. The manifest's
+  citation pins both the RTL digest (`content_hash`) and the SHA-256 of the
+  report's exact bytes (`report_hash`). The signoff gate checks both pins.
+  `make fv-check` (part of `make lint`) re-validates the report shapes and
+  outcomes and checks that no report contains an absolute host path.
+  Regenerate everything with `make fv-reports`.
 - **`sky130-ble-baseband.signoff.json`** — the **verdict of record**:
   committed output of the command below. Never hand-edit it. Today item 5
   reads `unmet` / `partial_coverage` (the functional half is cited; the
@@ -187,7 +188,9 @@ text of items 3, 4, 6 and 11 (opt-in coverage-disclosure grading, the
 FinFET supply-connectivity derivation, `spec_rows."6.digital"` partitioning,
 and declared gaps keeping T1 blocked) and the notes of items 6 and 11. Item
 5's `citations_graded` entries now also carry the citation's `content_hash`
-and `input_verified`, the grader's evidence-file re-hash. The citations of
+and `input_verified` (null for these FV reports). Klt compares the recorded
+RTL digest with the citation, and the signoff envelope checker independently
+re-hashes each cited report's bytes. The citations of
 items 1, 9 and 10 echo their inventory's description, and item 9 reports 63
 checks where 0.9.2's attestation ran 33: `--attest 9` at 0.10.0 adds one
 dependency-binding check per bench beside each file-presence check, all of
@@ -228,18 +231,24 @@ whole input set. Regenerate the verdict of record with the command above.
 ### The item-5 functional evidence changed
 
 Regenerate the reports (and their negative controls) from the requests, then
-re-pin the citations' `content_hash` values and regenerate the record, all in
-the same PR:
+re-pin the citations' `content_hash` and `report_hash` values and regenerate
+the record, all in the same PR:
 
 ```console
 make fv-reports     # runs every request; regenerates manifests/reports/fv/
 .venv/bin/python - <<'PY'
-import json, sys
+import hashlib, json, sys
 sys.path[:0] = ["verification/fv"]
 import suite
-cites = [{"file": (f := suite.REPORTS_DIR / f"{b['name']}.json").relative_to(suite.ROOT).as_posix(),
-          "content_hash": json.load(open(f))["provenance"]["input"]["content_hash"]}
-         for b in suite.POSITIVE]
+cites = []
+for b in suite.POSITIVE:
+    f = suite.REPORTS_DIR / f"{b['name']}.json"
+    report_bytes = f.read_bytes()
+    cites.append({
+        "file": f.relative_to(suite.ROOT).as_posix(),
+        "content_hash": json.loads(report_bytes)["provenance"]["input"]["content_hash"],
+        "report_hash": "sha256:" + hashlib.sha256(report_bytes).hexdigest(),
+    })
 manifest = json.load(open("manifests/sky130-ble-baseband.json"))
 manifest["evidence"]["5"] = cites
 with open("manifests/sky130-ble-baseband.json", "w") as fh:
@@ -255,29 +264,21 @@ part of `make lint`.
 **How stale item-5 evidence is caught.** Since the 0.10.0 bump (#372) a
 `klt functional-verification` report carries the shared `provenance` block
 (2AMLogic/klayout-tools#5550): the klt build, the request's digest and the
-RTL digest of the sources it ran, `provenance.input.content_hash`. Each
-citation's `content_hash` pins that **RTL digest**, not the report file's
-own bytes: the byte-hash pin the 0.9.2 runbook took under #4893 grades
-`stale_evidence` against a provenance-bearing report. So a committed report re-run
-after an RTL edit grades `stale_evidence`, as does a hand-edit that touches
-the block, and the byte-compare step in `signoff.yml` fails on the changed
-verdict. `verification/fv/envelope_check.py` holds these envelopes to the
-installed klt version the same way as every other envelope; its earlier
-exemption retired with the provenance block.
+RTL digest of the sources it ran, `provenance.input.content_hash`. Klt grades
+the citation's `content_hash` against that RTL digest. The signoff gate also
+requires a `report_hash` in every FV citation, in `sha256:<hex>` form.
+`verification/fv/envelope_check.py` re-hashes the cited file's exact bytes,
+so replacing the depth-5, 16-clock/µs host report with the depth-288,
+32-clock/µs report fails CI even though their RTL digests agree. Report
+edits, missing byte pins and off-pin provenance also fail this check.
 
-Two things that basis does **not** do, both checked at 0.10.0 on this
-manifest. The grader compares the pin with the digest the report records,
-not with the RTL on disk, so an edit to an RTL source under `rtl/` that
-leaves the committed reports untouched still grades every item-5 citation
-`met`. And the report's own bytes are no longer bound by the citation:
-`make fv-check` is what validates each committed report's shape, outcomes
-and right-reason failures. What turns an RTL edit red is item 1: the grader
-re-hashes the item-1 envelope's inventoried inputs, every RTL source among
-them, and grades item 1 `stale_evidence` (verified at 0.10.0 by editing one
-inventoried source with the reports untouched). Editing a bench under
-`verification/` is caught by the item-9 `--check` step (the envelope records
-every inventoried file's sha256). CI's flow job still re-runs the benches
-themselves on every PR; no repo-local hash checker substitutes for a verb.
+The grader compares the RTL pin with the digest recorded by the report.
+An RTL source edit with the reports untouched is caught by item 1, whose
+attestation re-hashes every inventoried input, including the RTL sources.
+Editing an inventoried bench under `verification/` is caught by the
+item-9 `--check` step, which checks each file's SHA-256. `make fv-check`
+validates report shapes, outcomes, right-reason failures and host paths.
+CI's flow job re-runs the benches themselves on every PR.
 
 ### A hygiene artifact changed
 
@@ -349,9 +350,10 @@ envelope.
 
 `.github/workflows/signoff.yml` re-runs the grader on every push to `main`
 and every pull request, accepts exit codes 0 and 3, and fails when the
-fresh output differs byte-for-byte from the committed record. It also re-runs
-both attestations with `--check`, so a bench or hygiene artifact that is
-deleted or renamed without re-attesting fails CI rather than passing quietly.
+fresh output differs byte-for-byte from the committed record. Its envelope
+checker verifies each FV citation's report-byte pin against the cited file.
+It also re-runs both attestations with `--check`, so a bench or hygiene
+artifact that is deleted or renamed without re-attesting fails CI.
 The routed stream is held the same way: `flow/pnr/evidence_check.py` re-hashes
 `layout/baseband_top.oas` on every run against the item-2 envelope, the
 manifest citation and the portable P&R response's conversion record, so an

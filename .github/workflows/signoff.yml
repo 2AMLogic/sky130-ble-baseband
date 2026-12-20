@@ -30,7 +30,7 @@ jobs:
       - name: Install pinned klt
         run: pip install klayout-tools==0.10.0
 
-      - name: Assert every envelope records the installed klt version
+      - name: Check evidence provenance and FV report hashes
         # Each committed evidence envelope that carries a provenance block
         # names the klt build that produced it (provenance.klt_version). It
         # must match the pinned release this job just installed, or the
@@ -52,8 +52,10 @@ jobs:
         # fv-check` enforces on the reports directory, must contain no
         # absolute host path -- committed evidence must not name the machine
         # that produced it.
-        # Its staleness is pinned by the manifest's content_hash over the
-        # report's own bytes.
+        # Klt grades the manifest's content_hash against the report's RTL
+        # input digest. The envelope checker also requires report_hash, the
+        # SHA-256 of each cited FV report's exact bytes, and verifies it
+        # independently. Two configurations can share the same RTL digest.
         #
         # The check lives in verification/fv/envelope_check.py, pure
         # Python stdlib on purpose: this job installs klt on bare system
