@@ -158,8 +158,8 @@
         "report_hash": "sha256:394861eb687ff901d40ae8a3e1889b2906ee1fdd449f0058d5880a0aa5243e1d"
       },
       {
-        "file": "manifests/reports/sta/estimate.json",
-        "content_hash": "sha256:11953b6029b9454f81386f546f5be4b225e026460eaee8613b36325431af905e"
+        "file": "manifests/reports/sta/routed.json",
+        "content_hash": "sha256:453883fc6456d8d50b7c3c55666d5f22328004bb7a7aa834a547fef6e197bb0f"
       }
     ],
     "2": {
