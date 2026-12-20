@@ -66,3 +66,28 @@ attempt6
 
 placement: placement-statistics.txt (flow/pnr/abutment_stats.py on baseband_top.cts.def)
 outcome: no routed stream. The recipe lowers every detailed-route count by about a third and does not make the route converge; the leading met1 categories are shorts between two signal nets (9917), spacing records naming two signal nets (5994), and spacing records naming one signal net (3224).
+
+third session (2026-12-20, origin/main f1dfdaa)
+host: loom-crew-1, shared 16-vCPU AWS dispatch worker, load average 7 before the runs and 13-38 during them
+klt: 0.9.2, openroad 26Q3-1510-g6cb3f2b704 (openroad/orfs@sha256:bb7f31697fb8466ab61852fc796376cc16d9df38f762ccb733218b8a5e55824b), -threads 4 (OPENROAD_THREADS=4) pinned by flow/pnr/bin/openroad
+item1_netlist: 14290441 bytes, sha256 70e85b1559447827cd882f917ee2d2bef9eb5ac2f0a4cfeada6c103e1655ced2 (flow/pnr/run.sh prepare, artifact broker)
+route_input: 14604657 bytes, sha256 ed3df08fed5eab40ca8a25516f026f7cff499f1e36df597a014705038ed28d4b, rebuilt by the driver before every run
+shim: on this host `openroad` is a container wrapper. It mounts $PWD, $PDK_ROOT and $TMPDIR, forwards OPENROAD_* variables only and passes no descriptor above 2. The committed flow/pnr/bin/openroad handed the hook over as /dev/fd/N plus KLT_PNR_* variables, so no stage could start: "[ERROR STA-0340] cannot open '/dev/fd/4'". The shim now feeds the engine its script on standard input; attempts 7 and 8 are the first full-top runs of the driver on such a worker.
+
+small-block reproduction
+  design: le1m_rx_disc, 3,163 cells, a leaf module of the route input
+  script: repro-le1m_rx_disc.tcl, the klt stage sequence with the request's settings and the committed hook's three calls; log repro-le1m_rx_disc.log
+  method: openroad -threads 4 -exit, standalone, not the driver; PDK_ROOT as the driver sets it; scratch /tmp/pnr39/disc_full
+  route: global route, no overflow; detailed_route iterations 0-4 ended at 1192, 651, 620, 55, 0 violations in 24, 26, 27, 17 and 1 s; pin access 9 s; detailed_route runtime 107 s; whole flow 113 s
+  drc: the iteration-1 report of a second run stopped after that iteration (scratch, not committed): 497 shorts, 152 metal spacing, 2 cut spacing; 207 of the shorts are a 0.14 x 0.14 um overlap of two met1 wire ends. Example: _1017_ runs on met1 track y = 134.47 um, steps up to y = 134.81 um at x = 14.95 um and back down at x = 13.11 um; _3059_[0] drops from met2 through a via at (14.95, 134.81) um onto the middle of that detour. Ordinary conflicts between neighbouring nets, repaired by iteration.
+
+platform check
+  klt's stage sequence equals OpenROAD-flow-scripts' sky130hd configuration in the pinned image (flow/platforms/sky130hd/config.mk and scripts/variables.yaml defaults): PLACE_DENSITY 0.60, CELL_PAD_IN_SITES_GLOBAL_PLACEMENT and CELL_PAD_IN_SITES_DETAIL_PLACEMENT 0, signals met1-met5, clock met3-met5, detailed_route with default arguments. No platform setting is missing from the request.
+
+attempts 7 and 8
+  method: two `flow/pnr/run.sh route` runs from clean scratch through the driver, started together so the pair takes the 8 threads of one default run; attempt 7 in the issue worktree, attempt 8 in a byte-identical copy of the checkout with the same flow files
+  timeline_utc: attempt 7 driver 08:06, floorplan 08:06:54, place 08:10:32, cts 08:11:12, route stage from 08:11; attempt 8 one minute behind
+  input: both route inputs sha256 ed3df08f...; both route-stage logs carry the hook banner once, sha256 4b239c23817ff98e9584131a6e50c63a7a6109d330cc44053b0dcea42fe88e79 (the committed flow/pnr/global_route_hook.tcl)
+  checkpoint: baseband_top_floorplan.odb d64251003eec3f6513884efa353e6c8a1ede9c8a6ddbda2ac6b5e3be6e9b474a, baseband_top_place.odb 24311b5f9dbfd7a092a7f2da4514752219e677a02f4648313db945e91993e5b9 and baseband_top_cts.odb bdf0bfbb32a16c4f0b7f40bb2f5165974191d1032936a05f8f72bce2ba214faa, identical in both runs; baseband_top.place.def f80b0857a1f76afe2f5e429057994aa37d1e3853c95a917765a9a8c91393b02b and baseband_top.cts.def 9943be2083ee75e1ecf7eb2fe8e481dd8377cc31d904f4a150c271978be6f3bd, equal to attempts 1 and 2 at 8 threads
+  route: hook pin access 5 min 47 s / 5 min 32 s; global route, no overflow; detailed_route pin access 5 min 50 s / 5 min 58 s; iteration 0 ended at 109436 violations in both runs (31 min 23 s / 31 min 39 s; met1 short 64888, met1 spacing 18793, met2 short 7833; 4613152 um of wire, 990452 vias); iteration 1 in progress at the time of this record
+  files: attempt7-route.tcl (the driver's generated route stage, attempt 7), attempt7-route.log and attempt8-route.log (the route stages' stdout, as flushed when stopped)
