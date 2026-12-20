@@ -5,7 +5,7 @@
   "tier": null,
   "t1_item_count": 11,
   "build_t1_item_count": 11,
-  "t1_met_count": 3,
+  "t1_met_count": 2,
   "source_doc": "docs/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:d9287ec9dc6107e560e00b1a8b7a670f757722713b5c651dee3d2cbde058490a",
   "build": {
@@ -25,22 +25,12 @@
       "partition": null,
       "text": "committed RTL sources plus the synthesized gate-level netlist derived from them, regenerated on design change. For a hand-captured full-custom digital partition (no RTL, no synthesis step \u2014 see \"Full-custom digital sub-case\" above), this item is satisfied instead by the Analog column's artifact: committed schematic sources (or generator) plus the netlist derived from them, regenerated on design change, with every logic gate captured as a schematic exactly like an analog partition's.",
       "notes": [],
-      "status": "met",
-      "reason": null,
+      "status": "unmet",
+      "reason": "stale_evidence",
       "graded_by_build": true,
-      "citation": {
-        "file": "manifests/item1-attestation.json",
-        "command": null,
-        "kind": "generic",
-        "check_status": "pass",
-        "content_hash": "sha256:e7f91607bb121b3744778c34096a010f2ead1245e6d0a615505145e9de0160d6",
-        "input_verified": true,
-        "exit_status": 0,
+      "citation": null,
+      "detail": {
         "artifact_binding": {
-          "t1_item": 1,
-          "path": null,
-          "content_hash": "sha256:e7f91607bb121b3744778c34096a010f2ead1245e6d0a615505145e9de0160d6",
-          "input_verified": true,
           "members": [
             {
               "path": {
@@ -224,7 +214,7 @@
                 "scope": "repo"
               },
               "content_hash": "sha256:060e89d902fbcb756348e6156fb88dae6f02d78bda576f61c4e3d683a817708a",
-              "status": "verified"
+              "status": "stale"
             },
             {
               "path": {
@@ -360,7 +350,7 @@
                 "scope": "repo"
               },
               "content_hash": "sha256:8ee7c8bf078d7962bb6ff056a1a5643d777d4ef4c7581c6d635ddf4a5c2960b2",
-              "status": "verified"
+              "status": "stale"
             },
             {
               "path": {
@@ -418,15 +408,7 @@
               "content_hash": "sha256:314d5b36c3813391d81797e1b39b1d289342b6c437e50332b3982343e9ed8425",
               "status": "verified"
             }
-          ],
-          "summary": "T1 item 1 (Design sources): 47/47 attestation checks passed (klt signoff --attest)",
-          "source": "manifests/item1-inventory.json",
-          "attestation": {
-            "producer": "klt signoff --attest",
-            "inventory_schema_version": 1,
-            "check_count": 47,
-            "passed_count": 47
-          }
+          ]
         }
       }
     },
