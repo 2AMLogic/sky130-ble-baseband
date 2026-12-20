@@ -62,7 +62,13 @@ def _inventory(layout):
     beyond them -- text attributes OASIS cannot hold, and exact repeats."""
     cells, reduced_texts, repeats = {}, 0, 0
     for cell in layout.each_cell():
-        instances = Counter((layout.cell(i.cell_index).name, i.trans) for i in cell.each_inst())
+        # OASIS may group placements differently from GDS. Compare each physical
+        # placement with its full transform, expanding any instance arrays.
+        instances = Counter()
+        for instance in cell.each_inst():
+            child = layout.cell(instance.cell_index).name
+            for trans in instance.cell_inst.each_cplx_trans():
+                instances[child, trans] += 1
         shapes = {}
         for index in layout.layer_indexes():
             distinct = set()

@@ -53,18 +53,19 @@ def attest(klt, route_digest, scratch, report_path, stream, envelope, manifest, 
     scratch_report = scratch / "pnr.json"
     report = report_check.check(json.loads(scratch_report.read_text()), route_digest)
     gds = scratch / "out" / report_check.GDS
-    if report_check.route_stream(report, gds) != report.get("gds_sha256"):
-        report_check._fail("route stream differs from the digest recorded at route completion")
+    report_check.check_route_stream(report, gds)
     # The GDS is the engine's 174 MB, too large for git: the committed stream
     # is the OASIS converted from it. A run routed before the driver converted
     # its stream has none yet.
-    if "stream" not in report:
+    needs_conversion = "stream" not in report
+    if needs_conversion:
         report_check.convert_stream(report, gds)
-        scratch_report.write_text(json.dumps(report, indent=2) + "\n")
     scratch_stream = gds.parent / report_check.OASIS
     if report["stream"]["path"] != scratch_stream.as_posix():
         report_check._fail(f"stream path {report['stream']['path']!r} does not name {scratch_stream}")
     report_check.check_stream(report, scratch_stream)
+    if needs_conversion:
+        scratch_report.write_text(json.dumps(report, indent=2) + "\n")
 
     files = (stream, report_path, envelope, manifest, verdict)
     with tempfile.TemporaryDirectory(prefix="attest-", dir=scratch) as directory:

@@ -305,6 +305,26 @@ def test_stream_record_failures_are_named(tmp_path, mutate, reason):
     assert reason in str(exc.value)
 
 
+@pytest.mark.parametrize("field", ["gds_sha256", "source_sha256"])
+@pytest.mark.parametrize("value", [None, "", "a" * 63, "g" * 64, 123])
+def test_offline_stream_requires_valid_source_digests(tmp_path, field, value):
+    report = copy.deepcopy(REPORT)
+    target = report if field == "gds_sha256" else report["stream"]
+    target[field] = value
+    stream = tmp_path / "layout.oas"
+    stream.write_bytes(STREAM_BYTES)
+    with pytest.raises(SystemExit, match=f"invalid {field}"):
+        report_check.check_stream(report, stream)
+
+    # Matching missing or malformed hashes cannot establish provenance either.
+    report["gds_sha256"] = value
+    report["stream"]["source_sha256"] = value
+    if value is None:
+        del report["stream"]["source_sha256"]
+    with pytest.raises(SystemExit, match="invalid gds_sha256"):
+        report_check.check_stream(report, stream)
+
+
 def test_stream_bytes_are_bound_to_the_record(tmp_path):
     stream = tmp_path / "layout.oas"
     stream.write_bytes(STREAM_BYTES)
@@ -573,6 +593,7 @@ def test_compare_ignores_only_engine_logs(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     stream = tmp_path / "layout.oas"
     stream.write_bytes(STREAM_BYTES)
+    (tmp_path / "run.gds").write_bytes(STREAM_BYTES)
     fresh = copy.deepcopy(REPORT)
     committed = copy.deepcopy(REPORT)
     committed["engine_logs"] = [{"invocation_id": "two"}]
@@ -619,10 +640,10 @@ print(json.dumps({
 """
 
 
-def _converter_env(tmp_path):
+def _converter_env(tmp_path, version=report_check.KLAYOUT_PIN):
     """KLAYOUT_PYTHON as a stand-in for the pinned KLayout running to_oasis.py."""
     fake = tmp_path / "fake_to_oasis.py"
-    fake.write_text(FAKE_CONVERTER.replace("VERSION", repr(report_check.KLAYOUT_PIN)))
+    fake.write_text(FAKE_CONVERTER.replace("VERSION", repr(version)))
     return {"KLAYOUT_PYTHON": f"{sys.executable} {fake}"}
 
 
@@ -702,7 +723,21 @@ def test_report_cli_records_and_compares_stream(tmp_path):
     fresh.write_text(json.dumps(raw))
     snapshot = tmp_path / "run-request.json"
     snapshot.write_bytes(request.read_bytes())
+    wrong_converter = _converter_env(tmp_path, version="0.30.13")
+    result = _cli("report_check.py", fresh, DIGEST, "--request", snapshot,
+                  "--record-stream", "run.gds", cwd=tmp_path, env=wrong_converter)
+    assert result.returncode != 0 and "not OASIS from the pinned KLayout" in result.stderr
+    bound = json.loads(fresh.read_text())
+    assert bound["gds_sha256"] == hashlib.sha256(b"route stream").hexdigest()
+    assert "stream" not in bound
+    # Retrying recording after a failed conversion cannot bind different GDS bytes.
+    (tmp_path / "run.gds").write_bytes(b"changed GDS")
     converter = _converter_env(tmp_path)
+    result = _cli("report_check.py", fresh, DIGEST, "--request", snapshot,
+                  "--record-stream", "run.gds", cwd=tmp_path, env=converter)
+    assert result.returncode != 0 and "route stream differs from the digest" in result.stderr
+    assert json.loads(fresh.read_text()) == bound
+    (tmp_path / "run.gds").write_bytes(b"route stream")
     result = _cli("report_check.py", fresh, DIGEST, "--request", snapshot,
                   "--record-stream", "run.gds", cwd=tmp_path, env=converter)
     assert result.returncode == 0, result.stderr
@@ -743,6 +778,20 @@ def test_report_cli_records_and_compares_stream(tmp_path):
                   "--stream", "layout.oas", cwd=tmp_path)
     assert result.returncode == 0, result.stderr
     assert "reproduces the committed report" in result.stdout
+    # The portable report must still describe the actual GDS of the fresh run.
+    gds = tmp_path / "run.gds"
+    gds.write_bytes(b"changed GDS")
+    result = _cli("report_check.py", fresh, DIGEST, "--compare", committed,
+                  "--stream", "layout.oas", cwd=tmp_path)
+    assert result.returncode != 0 and "route stream differs from the digest" in result.stderr
+    gds.unlink()
+    result = _cli("report_check.py", fresh, DIGEST, "--compare", committed,
+                  "--stream", "layout.oas", cwd=tmp_path)
+    assert result.returncode != 0 and "missing or empty route stream" in result.stderr
+    # Offline verification needs the digests and OASIS, without the scratch GDS.
+    result = _cli("report_check.py", committed, DIGEST, "--stream", "layout.oas", cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    gds.write_bytes(b"route stream")
     (tmp_path / "layout.oas").write_bytes(b"changed stream")
     result = _cli("report_check.py", fresh, DIGEST, "--compare", committed,
                   "--stream", "layout.oas", cwd=tmp_path)
@@ -890,14 +939,9 @@ def test_attest_converts_a_run_that_predates_the_stream_step(tmp_path, monkeypat
     request = Path("flow/pnr/request.json")
     request.parent.mkdir(parents=True)
     request.write_bytes(REQUEST.read_bytes())
-    calls = []
-
-    def convert(target, gds):
-        calls.append(gds)
-        assert json.loads((scratch / "pnr.json").read_text())["gds_sha256"] == report["gds_sha256"]
-        Path(gds).with_name("baseband_top.oas").write_bytes(b"oasis " + data)
-        target["stream"] = {**_conversion(b"oasis " + data, data), "path": "scratch/out/baseband_top.oas"}
-    monkeypatch.setattr(report_check, "convert_stream", convert)
+    scratch_report = scratch / "pnr.json"
+    bound = scratch_report.read_bytes()
+    monkeypatch.setenv("KLAYOUT_PYTHON", _converter_env(tmp_path, "0.30.13")["KLAYOUT_PYTHON"])
     report_path, stream, envelope, manifest, verdict = map(Path, (
         "report.json", "layout.oas", "envelope.json", "manifest.json", "verdict.json"))
     manifest.write_text('{"evidence": {}}')
@@ -908,12 +952,19 @@ def test_attest_converts_a_run_that_predates_the_stream_step(tmp_path, monkeypat
                     "else:\n"
                     "    print(json.dumps({'items': [{'tier': 'T1', 'id': 2, 'status': 'met'}]}))\n"
                     "    sys.exit(3)\n")
-    attest.attest([sys.executable, str(fake)], DIGEST, scratch, report_path, stream, envelope, manifest, verdict)
-    assert calls == [scratch / "out/baseband_top.gds"]
+    args = ([sys.executable, str(fake)], DIGEST, scratch, report_path, stream, envelope, manifest, verdict)
+    with pytest.raises(SystemExit, match="not OASIS from the pinned KLayout"):
+        attest.attest(*args)
+    assert scratch_report.read_bytes() == bound
+    assert not stream.exists() and not envelope.exists()
+
+    monkeypatch.setenv("KLAYOUT_PYTHON", _converter_env(tmp_path)["KLAYOUT_PYTHON"])
+    attest.attest(*args)
     assert stream.read_bytes() == b"oasis " + data
+    assert json.loads(scratch_report.read_bytes())["stream"]["version"] == report_check.KLAYOUT_PIN
     # The scratch report carries the conversion, so a second attest verifies rather than converts.
-    attest.attest([sys.executable, str(fake)], DIGEST, scratch, report_path, stream, envelope, manifest, verdict)
-    assert calls == [scratch / "out/baseband_top.gds"]
+    monkeypatch.setenv("KLAYOUT_PYTHON", f"{sys.executable} missing_converter.py")
+    attest.attest(*args)
 
 
 TINY_GDS = """import sys
@@ -977,6 +1028,59 @@ def test_to_oasis_holds_the_layout_and_names_what_it_drops(tmp_path):
                                capture_output=True, text=True)
         assert check.returncode != 0 and reason in check.stderr
     assert oasis.read_bytes() == again.read_bytes()
+
+
+PLACEMENT_LAYOUT = """import sys
+import klayout.db as db
+layout = db.Layout()
+layout.dbu = 0.001
+top, leaf = layout.create_cell("baseband_top"), layout.create_cell("leaf")
+leaf.shapes(layout.layer(68, 20)).insert(db.Box(0, 0, 10, 20))
+variant = sys.argv[2]
+columns = 2 if variant == "count" else 3
+pitch = 150 if variant == "pitch" else 100
+mag = 2.0 if variant == "magnification" else 1.0
+angle = 30 if variant == "rotation" else 0
+mirror = variant == "mirror"
+if variant == "complex":
+    mag, angle, mirror = 1.5, 30, True
+if variant == "expanded":
+    for col in range(columns):
+        for row in range(2):
+            top.insert(db.CellInstArray(leaf.cell_index(), db.Trans(col * pitch, row * 200)))
+else:
+    top.insert(db.CellInstArray(leaf.cell_index(), db.Trans(),
+                                db.Vector(pitch, 0), db.Vector(0, 200), columns, 2))
+top.insert(db.CellInstArray(leaf.cell_index(), db.ICplxTrans(mag, angle, mirror, 500, 0)))
+layout.write(sys.argv[1])
+"""
+
+
+def test_to_oasis_compares_every_physical_placement(tmp_path):
+    if not shutil.which("uvx"):
+        pytest.skip("uvx is not installed: the pinned KLayout environment is unavailable")
+    python = report_check.klayout_python(KLT_PIN)
+    build = tmp_path / "placements.py"
+    build.write_text(PLACEMENT_LAYOUT)
+    gds, oasis = tmp_path / "run.gds", tmp_path / "run.oas"
+    subprocess.run([*python, str(build), str(gds), "source"], check=True, capture_output=True)
+    converter = [*python, str(FLOW_PNR / "to_oasis.py"), str(gds), str(oasis)]
+    converted = subprocess.run(converter, capture_output=True, text=True)
+    assert converted.returncode == 0, converted.stderr
+    assert json.loads(converted.stdout)["instances"] == 7
+    # Array encoding may change even when every physical placement is identical.
+    for variant in ("expanded", "count", "pitch", "magnification", "rotation", "mirror"):
+        subprocess.run([*python, str(build), str(oasis), variant], check=True, capture_output=True)
+        checked = subprocess.run([*converter, "--check"], capture_output=True, text=True)
+        if variant == "expanded":
+            assert checked.returncode == 0, checked.stderr
+        else:
+            assert checked.returncode != 0 and "cell baseband_top: instances differ" in checked.stderr, variant
+    # Complex placements themselves are supported when their transforms agree.
+    subprocess.run([*python, str(build), str(gds), "complex"], check=True, capture_output=True)
+    converted = subprocess.run(converter, capture_output=True, text=True)
+    assert converted.returncode == 0, converted.stderr
+    assert json.loads(converted.stdout)["instances"] == 7
 
 
 def test_publication_failure_rolls_back(tmp_path, monkeypatch):

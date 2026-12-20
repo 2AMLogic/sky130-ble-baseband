@@ -15,7 +15,7 @@ commits, 16.5 MB against the engine's 174 MB. Verification checks the request
 against flow/pnr/request.json by default, and --stream checks the OASIS
 binding. With --compare it also fails when a field other than `engine_logs`
 differs from the committed report, or the stream the fresh run wrote is not
-byte-identical to STREAM.
+byte-identical to STREAM, or the fresh run's GDS differs from its recorded digest.
 """
 
 import argparse
@@ -151,12 +151,13 @@ def convert_stream(report, gds):
     if converter.returncode:
         _fail(converter.stderr.strip() or f"{CONVERTER} exited {converter.returncode}")
     record = json.loads(converter.stdout)
-    if record["source_sha256"] != report.get("gds_sha256"):
-        _fail(f"converted GDS sha256 {record['source_sha256']} is not the run's gds_sha256 "
-              f"{report.get('gds_sha256')!r}")
     if record["top_cells"] != [report["hdl_toplevel"]]:
         _fail(f"stream top cells {record['top_cells']} are not [{report['hdl_toplevel']}]")
-    report["stream"] = {"path": oasis.as_posix(), **record}
+    # Use the same validation as offline checks before exposing a conversion
+    # record to either caller. A failed conversion leaves only the GDS bound.
+    candidate = {**report, "stream": {"path": oasis.as_posix(), **record}}
+    check_stream(candidate, oasis)
+    report["stream"] = candidate["stream"]
 
 
 def stream_record(report):
@@ -167,6 +168,10 @@ def stream_record(report):
     if record.get("format") != "oasis" or record.get("tool") != "klayout" or record.get("version") != KLAYOUT_PIN:
         _fail(f"stream is {record.get('format')!r} written by {record.get('tool')} {record.get('version')}, "
               f"not OASIS from the pinned KLayout {KLAYOUT_PIN}")
+    for field, digest in (("gds_sha256", report.get("gds_sha256")),
+                          ("source_sha256", record.get("source_sha256"))):
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            _fail(f"missing or invalid {field}: {digest!r}")
     if record.get("source_sha256") != report.get("gds_sha256"):
         _fail(f"stream source_sha256 {record.get('source_sha256')} is not the run's gds_sha256 "
               f"{report.get('gds_sha256')!r}")
@@ -197,6 +202,7 @@ def summary(report):
 
 
 def compare(fresh, committed, stream):
+    check_route_stream(fresh, Path(fresh["gds_path"]["path"]))
     stable = [{k: v for k, v in r.items() if k not in VOLATILE} for r in (fresh, committed)]
     differing = sorted(k for k in stable[0].keys() | stable[1].keys() if stable[0].get(k) != stable[1].get(k))
     if differing:
@@ -215,6 +221,12 @@ def route_stream(report, stream):
     if not Path(stream).is_file() or not Path(stream).stat().st_size:
         _fail(f"missing or empty route stream {stream}")
     return _sha256(stream)
+
+
+def check_route_stream(report, gds):
+    """The engine output must still match the digest recorded at route completion."""
+    if route_stream(report, gds) != report.get("gds_sha256"):
+        _fail("route stream differs from the digest recorded at route completion")
 
 
 def check_stream(report, stream):
@@ -254,7 +266,11 @@ def main(argv):
         # The pinned KLT response contains a portable output path but no output
         # digest. Bind the bytes immediately after a successful route, the GDS
         # first so a failed conversion leaves it bound for attest to convert.
-        report["gds_sha256"] = route_stream(report, args.record_stream)
+        digest = route_stream(report, args.record_stream)
+        if "gds_sha256" in report and report["gds_sha256"] != digest:
+            _fail("route stream differs from the digest recorded at route completion")
+        report["gds_sha256"] = digest
+        report.pop("stream", None)
         args.report.write_text(json.dumps(report, indent=2) + "\n")
         convert_stream(report, args.record_stream)
         args.report.write_text(json.dumps(report, indent=2) + "\n")

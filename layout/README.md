@@ -445,15 +445,16 @@ measured value equals attempt 9's:
 |---|---|---|
 | Floorplan, placement and CTS databases | | byte-identical to attempt 9's |
 | Detailed-route violations after every iteration, both passes | 109,436 → … → 0; 25,717 → … → 0 | the same at every progress point |
-| Route-stage transcript | 1,620 lines | 1,620 lines, differing in four runtime lines |
+| Route-stage transcript | 1,620 lines | 1,620 lines, with 205 differing lines (201 timing/memory measurements and four stage runtimes) |
 | `baseband_top.gds` | `71009a6a…8ebe8` | `71009a6a2f1ab55666e7bff41fd11c41c1173ee3a3bafc710c481fdfee68ebe8`, byte-identical |
 | Routed DEF, as-built netlist, route ODB | | byte-identical to attempt 9's |
 | OASIS, converted from each run's GDS | `c7b36194…8988` | `c7b36194fb0b4bc006973468ff45a7d20a6fe61651d3019958672e6972788988`, byte-identical |
 
 The first detailed-route pass took 49 min 16 s against 53 min 56 s and the
 second 14 min 14 s against 13 min 23 s; with the global route's 25 s against
-22 s and detailed placement's 0.90 s against 0.82 s these are the transcript's
-only differences. Antenna repair found the same 244 violations, inserted the
+22 s and detailed placement's 0.90 s against 0.82 s these account for four
+of the 205 differing lines. The other 201 contain elapsed-time and memory
+measurements. Antenna repair found the same 244 violations, inserted the
 same 461 diodes and left the same single `GRT-0243` warning. The transcript is
 `attempt10-route.log`, the driver's output `attempt10-driver.log`, and
 `run-meta.txt` in the same directory has the timeline.
