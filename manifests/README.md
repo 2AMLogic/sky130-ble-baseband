@@ -66,8 +66,9 @@ rather than from prose.
   **`reports/sta/estimate.json`** is the netlist estimate of the as-built
   netlist (`geometry_source: netlist_estimate`), the cited evidence until the
   routed report was recorded and since then a reference that `make sta-check`
-  still validates against `flow/sta/estimate.json` (`make sta-estimate` and
-  `make sta-record STEM=estimate` regenerate it).
+  still validates against `flow/sta/estimate.json`. To refresh both reports,
+  publish the estimate first and the routed report last, as described under
+  [The item-5 STA evidence changed](#the-item-5-sta-evidence-changed).
 - **`sky130-ble-baseband.signoff.json`** — the **verdict of record**:
   committed output of the command below. Never hand-edit it. Today item 5
   reads `unmet` / `check_failed`: the 22 functional reports are cited and
@@ -309,11 +310,22 @@ CI's flow job re-runs the benches themselves on every PR.
 
 ### The item-5 STA evidence changed
 
+If you also need to refresh the optional netlist estimate, do that first.
+`make sta-estimate` alone leaves the result in scratch. Publishing it
+replaces the item-5 STA citation with the estimate until the routed report
+is published again.
+
 ```console
-make sta                       # klt sta flow/sta/request.json on the routed DEF; needs the artifact broker and the pinned OpenROAD
-make sta-record STEM=routed    # report, run record, citation and verdict of record
-make sta-estimate              # klt sta flow/sta/estimate.json on the as-built netlist
-make sta-record STEM=estimate  # its report and run record; refused if the estimate closes timing
+make sta-estimate
+make sta-record STEM=estimate
+```
+
+For signoff, run STA on the routed DEF with the pinned OpenROAD and publish
+the completed run. This leaves item 5 citing `reports/sta/routed.json`.
+
+```console
+make sta
+make sta-record STEM=routed
 ```
 
 `make sta-record` runs `flow/sta/publish.py`, which validates the scratch
@@ -323,13 +335,18 @@ corner's Tcl and transcript, pins the citation's `content_hash` to the
 artifact digest the route-outputs receipt gives (`provenance.input.content_hash`
 is what the grader compares for a `klt sta` citation), and regenerates the
 verdict of record from a stage without `flow/build/`. The recorded report
-becomes the citation under item 5 in place of the other geometry's.
-`make sta` and `make sta-record STEM=routed` are the signoff pair, complete
-at klt 0.10.0; if a `klt sta` run does not complete,
-`flow/sta/run.sh record routed --failed <name>` records the attempt without
-touching the manifest. `make sta-check` then re-validates everything but the
-run: the cited report with its run record, and any other committed report
-under `reports/sta/` against its request.
+becomes the citation under item 5 in place of the other geometry's. The
+publisher refuses an estimate that closes timing. `make sta-check` validates
+the cited report and its run record, and checks each other committed STA
+report against its request.
+
+If the routed run fails after starting the engine, archive the failure
+under a new record name. This preserves the last published citation.
+
+```console
+flow/sta/run.sh record routed --failed NAME
+```
+
 The [STA record](../flow/sta/README.md) describes both requests.
 
 ### A hygiene artifact changed

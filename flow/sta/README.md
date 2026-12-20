@@ -49,17 +49,32 @@ stem's scratch evidence.
 
 ## Running it
 
+For an optional netlist estimate, `make sta-estimate` writes the result to
+scratch. If you need to update the committed estimate too, run both commands
+below before the routed signoff run. Publishing the estimate makes it the
+item-5 STA citation until you publish the routed report.
+
 ```sh
-flow/sta/run.sh inputs    # routed DEF and as-built netlist from the artifact store, checked against their receipt
-flow/sta/run.sh sta       # pins, then klt sta flow/sta/request.json on the routed DEF: the signoff run
-flow/sta/run.sh estimate  # pins, then klt sta flow/sta/estimate.json on the as-built netlist
-flow/sta/run.sh record estimate               # publish flow/build/sta/estimate.json: report, record, citation, verdict
-flow/sta/run.sh record routed --failed NAME   # record a run klt did not complete
-flow/sta/run.sh verdict   # regenerate the verdict of record the way CI grades it
-flow/sta/run.sh check     # no klt, OpenROAD or PDK: the committed evidence (make sta-check, in make lint and CI)
+make sta-estimate
+make sta-record STEM=estimate
 ```
 
-`inputs` obtains the two artifacts the requests time from the artifact store
+For signoff, run STA on the routed DEF and publish its report, run record,
+item-5 citation and verdict of record.
+
+```sh
+make sta
+make sta-record STEM=routed
+```
+
+If the routed run fails after starting the engine, archive the failed
+attempt under a new record name. The last published citation stays in place.
+
+```sh
+flow/sta/run.sh record routed --failed NAME
+```
+
+Both runs call `inputs` to obtain the two artifacts from the artifact store
 through `flow/pnr/records/2026-12-20/attempt9-route-outputs-artifact.json`:
 the routed DEF, 168,418,532 bytes with SHA-256 `453883fc…7bb0f`, and the
 as-built netlist, 24,019,078 bytes with `11953b60…f905e`. A file already on
@@ -81,14 +96,14 @@ digest, and regenerates the verdict of record in a staged tree. The stage
 holds the tracked files and the new ones but not
 `flow/build/`, which is how the signoff CI job sees the repository: there no
 DEF or netlist can be re-hashed, so the committed bytes match what CI
-grades. `verdict` does the same from the tracked files alone; run it instead
-of a bare `klt signoff` whenever `flow/build/` holds a routed artifact, and
+grades. `flow/sta/run.sh verdict` does the same from the tracked files alone.
+Run it instead of a bare `klt signoff` whenever `flow/build/` holds a routed artifact, and
 `git add` new files first. A netlist estimate that closes timing is refused: item 5 may rest only
 on the routed-DEF report. Timing closure requires measured, nonnegative
 setup and hold slack at every Used corner.
 
-`check` is what CI runs. For the cited report it fails unless the request is
-the section-2 policy (the six Used corners in the spec's order, 31.25 ns,
+CI runs `flow/sta/run.sh check` (`make sta-check`). For the cited report it
+fails unless the request is the section-2 policy (the six Used corners in the spec's order, 31.25 ns,
 0.25 ns setup uncertainty, no additional timing constraints), the
 report was made by the pinned klt and OpenROAD on the pinned PDK, it times
 the artifact the receipt names (its `provenance.input.content_hash` is the
@@ -106,12 +121,13 @@ report is cited. Editing either file therefore fails
 
 Both requests carry a clock and nothing else: 31.25 ns on `clk`, 0.25 ns
 setup uncertainty, no hold uncertainty, no input or output delays. That is
-the section-2 constraint set, and it times register-to-register paths. Every
-corner reports `constraint_completeness: incomplete` for one reason: 2,376
-output endpoints are unconstrained, because the spec has no I/O timing
-budget to constrain them with. No register is unclocked. Neither committed
-report carries a SPEF: `spef_annotation` is `null` and `power_basis.parasitics`
-is `estimate_only` in every corner. The routed report's generated Tcl also
+the section-2 constraint set, and it times register-to-register paths. At
+each routed corner, `constraint_completeness` is `incomplete`. The report
+counts 2,376 unconstrained endpoints and zero unclocked registers. Its
+truncated sample of 20 endpoints per corner includes primary outputs.
+
+Both reports show `spef_annotation` as `null` and `power_basis.parasitics`
+as `estimate_only` in every corner. The routed report's generated Tcl also
 sets no wire RC and no wire-load model, and its
 `electrical_checks.parasitics_source` is `none`: it times the placed and
 routed cells with their own clock tree and pin capacitances, and no wire
@@ -232,9 +248,9 @@ nothing from this run is cited.
 
 The P&R run's own corner sweep (`manifests/reports/pnr.json`) timed the same
 routed DEF inside the flow, with parasitics estimated from the global route,
-an ideal clock and no uncertainty. All three six-corner measurements agree
-on the order of the corners and on the two that fail. The cited report has
-no wire delay and is the least pessimistic of them:
+an ideal clock and no uncertainty. At each corner the routed signoff run
+measured the highest setup WNS, followed by the netlist estimate and then
+the in-flow sweep. All slack values below are in ns.
 
 | Corner | Routed DEF, no wire RC (cited): setup / hold-side WNS | Netlist estimate: setup / hold-side WNS | In-flow sweep, routed DEF with estimated wire RC: setup / hold |
 |---|---|---|---|
@@ -243,16 +259,15 @@ no wire delay and is the least pessimistic of them:
 | `tt_025C_1v80` | +11.88 / +0.168 | +10.77 / +0.178 | +4.526 / +0.238 |
 | `tt_100C_1v80` | +11.58 / +0.187 | +10.47 / +0.197 | +4.510 / +0.258 |
 | `ff_n40C_1v95` | +19.26 / +0.117 | +18.48 / +0.121 | +14.692 / +0.165 |
-| `ff_100C_1v95` | +18.81 / +0.142 | +18.02 / +0.147 | +14.341 / +0.191 | |
+| `ff_100C_1v95` | +18.81 / +0.142 | +18.02 / +0.147 | +14.341 / +0.191 |
 
-Wire parasitics are most of the slow-corner path. With no wire RC the
-routed DEF's worst path takes 42.82 ns at `ss_n40C_1v60` (above); the
-estimate's wire-load model costs that path about 2 ns more (13.06 against
-10.86 ns of slack), and the global-route estimate about 18 ns more again
-(29.04). The cited report is therefore the floor of the miss, and it is
-still 10.86 ns at `ss_n40C_1v60`, a third of the period, and 8.50 ns at
-`ss_100C_1v60`, just over a quarter. Hold is positive at every corner in all
-three.
+At `ss_n40C_1v60` the worst setup path ends at `u_oq_be/u_corr/_52617_/D`
+with the routed run's propagated clock and at `u_oq_be/u_corr/_52609_/D`
+with the estimate's ideal clock. The two standalone runs apply 0.25 ns of
+setup uncertainty. The in-flow sweep applies none. Isolating the effect of
+wire RC would require comparing the same path under the same clock
+constraints. All three runs miss setup at 32 MHz at both slow corners and
+report positive hold-side slack at all six.
 
 ### Binding corners
 
@@ -283,11 +298,11 @@ run record on every CI run.
 Timing closure: the miss is recorded, not fixed, and what to do about it is
 [#373](https://github.com/2AMLogic/sky130-ble-baseband/issues/373) and a
 decision record. A parasitic-annotated signoff number: the committed report
-times the routed DEF with its clock tree but without wire delay (above), so
-the in-flow sweep with estimated wire RC is the more pessimistic measurement
-of the same geometry; both keep item 5 unmet. The checker refuses to cite a
-passing estimate. The routed-DEF request attaches no SPEF and times no I/O
-path (above). An electrical-rules result: no measurement's electrical checks
+times the routed DEF with its clock tree but without wire delay. The in-flow
+sweep uses estimated wire RC and measures lower setup slack at every corner.
+The checker refuses to cite a passing estimate. The routed-DEF request
+attaches no SPEF and times no I/O path (above). An electrical-rules result:
+no measurement's electrical checks
 are graded here. The routed report's `electrical_checks` leave two of the
 four classes incomplete. Max transition is `unsupported` at both slow
 corners, where the engine printed part of its violator table malformed
