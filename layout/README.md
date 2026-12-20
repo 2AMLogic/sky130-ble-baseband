@@ -20,12 +20,13 @@ tools named with it.
 | `flow/pnr/prepare.ys` | Tie-cell preparation of the item-1 netlist (Yosys script). |
 | `flow/pnr/check_route_input.py` | Proves the route input is the item-1 netlist plus tie cells. |
 | `flow/pnr/report_check.py`, `flow/pnr/evidence_check.py` | Read the P&R response and the stream against the committed evidence. |
+| `flow/pnr/attest.py` | Validate, stage, grade and publish the item-2 evidence. |
 | `manifests/reports/pnr.json` | The portable `klt place-and-route --format json` response of the committed run, once it exists. |
 | `manifests/item2-attestation.json` | The item-2 envelope (`klt signoff --attest 2 --input layout/baseband_top.gds`), once the stream exists. |
 
 Scratch, all under the gitignored `flow/build/pnr/`: `item1/` the receipt's
-netlist, `route_input/` the prepared netlist with its two `stat` reports and
-`route_input.json`, `out/` the P&R run (one ODB, DEF and metrics file per
+netlist, `route_input/` the prepared netlist with its two `stat` reports,
+Liberty pin directions (`cell_ports.json`) and `route_input.json`, `out/` the P&R run (one ODB, DEF and metrics file per
 stage, the generated Tcl, the route DRC and congestion reports, and
 `openroad-logs/` with every stage's transcript; a completed run adds
 `baseband_top.gds`, `baseband_top.def`, `baseband_top.v` the as-built netlist
@@ -49,9 +50,12 @@ the liberty SHA-256 against `flow/synth/liberty_record.txt`, OpenROAD against
 (`klayout-tools==0.9.2`). It needs the pinned PDK at `$PDK_ROOT` (the Makefile
 default) and an `openroad` on `PATH`. `route` refuses a non-empty `out/`.
 `prepare` and `route` are the steps the runs below exercised. `reproduce`,
-`check` and `attest` need a completed route and have not run yet; their
-checkers have controls in `verification/tests/test_pnr_evidence.py`
-(`make parser-test`).
+`check` and `attest` need a completed full-chip route. Their checkers and
+publication logic have controls in `verification/tests/test_pnr_evidence.py`
+(`make parser-test`). A successful `route` adds the raw-byte `gds_sha256`
+to the portable report. `attest` rebuilds the route input, verifies the report
+and its stream digest, then stages and grades the evidence before publishing
+it at the final repository-relative paths.
 
 ## Route input: tie cells and `signed`
 
@@ -74,8 +78,9 @@ it is, and both are fixed in scratch by `prepare`:
 
 `check_route_input.py` then compares the route input with the item-1 netlist
 bit by bit: same modules and port lists, and with the tie-cell outputs read
-back as the constants they drive, every cell pin on the same net (nets compared
-by their pins and ports, since re-reading a netlist renames internal wires)
+back as the constants they drive, every cell pin and ordered port bit has
+the same directed drivers (pins and ports identify drivers since re-reading
+a netlist renames internal wires)
 and no constant bit left in any connection.
 
 | Netlist | Cells | Chip area, `tt_025C_1v80` (µm²) | SHA-256 |
@@ -156,14 +161,14 @@ run, wrote byte-identical files: `baseband_top.place.def` SHA-256
 
 | Attempt | Change from the committed request | Global route | Detailed route |
 |---|---|---|---|
-| 1 | none | 6.32 mm of wire, no overflow, `met1` 31 % and `met2` 35 % used | iterations 0–2 ended at 154,889 → 97,665 → 91,454 violations, 13–16 min each; after iteration 2, 63,959 `met1` shorts and 16,895 `met1` spacing. Killed after 49 min, in iteration 3 |
-| 2 | `library.route_layers` `met2`–`met5` | 6.46 mm, no overflow | failed in about two minutes: 59 × `[ERROR DRT-0218] Guide is not connected to design` |
-| 3 | utilization 30 %, `placement_density` 0.5 | 6.58 mm, no overflow, `met1` 24 % | iteration 0 reached 80 % with 86,993 violations at 7 min 37 s. Killed after 11 min |
+| 1 | none | 6.32 m of wire, no overflow, `met1` 31 % and `met2` 35 % used | iterations 0–2 ended at 154,889 → 97,665 → 91,454 violations, 13–16 min each; after iteration 2, 63,959 `met1` shorts and 16,895 `met1` spacing. Killed after 49 min, in iteration 3 |
+| 2 | `library.route_layers` `met2`–`met5` | 6.46 m, no overflow | failed in about two minutes: 59 × `[ERROR DRT-0218] Guide is not connected to design` |
+| 3 | utilization 30 %, `placement_density` 0.5 | 6.58 m, no overflow, `met1` 24 % | iteration 0 reached 80 % with 86,993 violations at 7 min 37 s. Killed after 11 min |
 
 Attempt 3 placed and built the clock tree with the same slack (setup +6.906
 and +6.808 ns, hold +0.311 and +0.223 ns) on a 3,968,501 µm² core with 177,749
-and 183,680 instances. Neither halving the density nor moving signals off
-`met1` made the detailed router converge, and the `met1`–`met5` route at 8
+and 183,680 instances. Reducing placement density from 0.6 to 0.5 and moving
+signals off `met1` both failed to make the detailed router converge, and the `met1`–`met5` route at 8
 threads did not come close inside 49 minutes. OpenROAD-flow-scripts' own
 `sky130hd` platform global-routes with `set_global_routing_layer_adjustment
 met1-met5 0.2` and a `met3`–`met5` clock range; klt 0.9.2's request has no

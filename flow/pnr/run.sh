@@ -77,7 +77,7 @@ prepare() {
     sed -E 's/^([[:space:]]*(input|output|inout|wire|reg|logic)[[:space:]]+)signed[[:space:]]+/\1/' \
         "$PREP/baseband_top_tied.v" > "$ROUTE_INPUT"
     python3 flow/pnr/check_route_input.py "$ITEM1" "$ROUTE_INPUT" \
-        "$PREP/stat_item1.txt" "$PREP/stat_route_input.txt" > "$PREP/route_input.json"
+        "$PREP/stat_item1.txt" "$PREP/stat_route_input.txt" "$PREP/cell_ports.json" > "$PREP/route_input.json"
     echo "route input: $ROUTE_INPUT"
     echo "  sha256 $(sha "$ROUTE_INPUT"), $(stat -c %s "$ROUTE_INPUT") bytes"
 }
@@ -96,17 +96,18 @@ route() {
     klt place-and-route "$REQUEST" --pdk "$VARIANT" --pdk-root "$PDK_ROOT" --format json \
         > "$SCRATCH/pnr.json" 2> "$SCRATCH/pnr.error.json" || rc=$?
     [ "$rc" -eq 0 ] || { cat "$SCRATCH/pnr.error.json" >&2; die "klt place-and-route exited $rc"; }
-    python3 flow/pnr/report_check.py "$SCRATCH/pnr.json" "$(sha "$ROUTE_INPUT")"
+    python3 flow/pnr/report_check.py "$SCRATCH/pnr.json" "$(sha "$ROUTE_INPUT")" --record-stream "$OUT/baseband_top.gds"
 }
 
 reproduce() {
     route
-    python3 flow/pnr/report_check.py "$SCRATCH/pnr.json" --compare "$REPORT" --stream "$STREAM"
+    python3 flow/pnr/report_check.py "$SCRATCH/pnr.json" "$(sha "$ROUTE_INPUT")" --compare "$REPORT" --stream "$STREAM"
 }
 
 check() {
     prepare
     klt place-and-route "$REQUEST" --pdk "$VARIANT" --pdk-root "$PDK_ROOT" --check "$REPORT"
+    python3 flow/pnr/report_check.py "$REPORT" "$(sha "$ROUTE_INPUT")" --stream "$STREAM"
     python3 flow/pnr/evidence_check.py "$STREAM" "$ENVELOPE" "$MANIFEST"
 }
 
@@ -116,26 +117,10 @@ check() {
 # stream) adds the regeneration claim to the envelope.
 attest() {
     [[ -f "$SCRATCH/pnr.json" && -f "$OUT/baseband_top.gds" ]] || die "run 'flow/pnr/run.sh route' first"
-    cp "$OUT/baseband_top.gds" "$STREAM"
-    cp "$SCRATCH/pnr.json" "$REPORT"
-    local claim=()
-    [ -z "${REGENERATED_HASH:-}" ] || claim=(--generator "flow/pnr/run.sh route" --regenerated-hash "$REGENERATED_HASH")
-    klt signoff --attest 2 --input "$STREAM" "${claim[@]}" -o "$ENVELOPE"
-    python3 - "$ENVELOPE" "$MANIFEST" <<'PY'
-import json, sys
-envelope, manifest = sys.argv[1:]
-bound = json.load(open(envelope))["provenance"]["input"]["content_hash"]
-doc = json.load(open(manifest))
-doc["evidence"]["2"] = {"file": envelope, "content_hash": bound}
-with open(manifest, "w") as fh:
-    json.dump(doc, fh, indent=2)
-    fh.write("\n")
-PY
-    local rc=0
-    klt signoff --manifest "$MANIFEST" --format json > manifests/sky130-ble-baseband.signoff.json || rc=$?
-    [ "$rc" -eq 3 ] || [ "$rc" -eq 0 ] || die "klt signoff exited $rc"
-    python3 flow/pnr/evidence_check.py "$STREAM" "$ENVELOPE" "$MANIFEST"
-    echo "verdict of record regenerated (klt signoff exit $rc)"
+    prepare
+    klt place-and-route "$REQUEST" --pdk "$VARIANT" --pdk-root "$PDK_ROOT" --check "$SCRATCH/pnr.json"
+    python3 flow/pnr/attest.py "$KLT_PIN" "$(sha "$ROUTE_INPUT")" "$SCRATCH" \
+        "$REPORT" "$STREAM" "$ENVELOPE" "$MANIFEST" manifests/sky130-ble-baseband.signoff.json
 }
 
 case "${1:-}" in

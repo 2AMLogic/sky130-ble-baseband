@@ -1,17 +1,21 @@
 """Read a `klt place-and-route --format json` report against the run that made it.
 
-    flow/pnr/report_check.py REPORT ROUTE_INPUT_SHA256
+    flow/pnr/report_check.py REPORT ROUTE_INPUT_SHA256 --record-stream ROUTE_GDS
+    flow/pnr/report_check.py REPORT ROUTE_INPUT_SHA256 --stream STREAM
     flow/pnr/report_check.py REPORT ROUTE_INPUT_SHA256 --compare COMMITTED --stream STREAM
 
 Fails when the report did not reach the route stage, does not bind the given
 route-input digest, was not made by the pinned klt and OpenROAD builds, or
-lacks the power grid the power-delivery item grades. With --compare it also
-fails when a field other than `engine_logs` differs from the committed report,
+lacks the power grid the power-delivery item grades. --record-stream binds
+the just-produced GDS to the report; --stream checks that binding. With
+--compare it also fails when a field other than `engine_logs` differs from the committed report,
 or the stream the fresh run wrote is not byte-identical to STREAM.
 """
 
+import argparse
 import hashlib
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -53,12 +57,20 @@ def check(report, route_input_sha256):
     if report.get("hdl_toplevel") != "baseband_top":
         _fail(f"hdl_toplevel is {report.get('hdl_toplevel')!r}")
     power = report.get("power") or {}
-    if not power.get("pdn") or not power.get("tapcell_master"):
+    if power.get("pdn") is not True or not isinstance(power.get("tapcell_master"), str) or not power["tapcell_master"]:
         _fail(f"no power grid to grade: pdn={power.get('pdn')} tapcell_master={power.get('tapcell_master')!r}")
+    for metric in ("die_area_um2", "core_area_um2", "utilization_pct"):
+        value = report.get(metric)
+        if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
+            _fail(f"missing or invalid {metric}: {value!r}")
+    for artifact in ("gds_path", "def_path", "verilog_path"):
+        location = report.get(artifact)
+        if not isinstance(location, dict) or location.get("scope") != "repo" or not location.get("path"):
+            _fail(f"missing or non-portable {artifact}: {location!r}")
     return report
 
 
-def summary(report):
+def summary(report, stream=None):
     corners = ", ".join(f"{c['name']} {c['setup_slack_ns']}/{c['hold_slack_ns']}" for c in report.get("corners") or [])
     placed = (report.get("power") or {}).get("placed") or {}
     lines = [
@@ -72,7 +84,7 @@ def summary(report):
         f"setup/hold violators {report.get('setup_violation_count')}/{report.get('hold_violation_count')}",
         f"power: pdn {report['power']['pdn']}, tapcell {report['power']['tapcell_master']}, "
         f"placed {placed.get('components')} components, {placed.get('tapcells')} tapcells, {placed.get('fillers')} fillers",
-        f"stream {report['gds_path']}, sha256 {_sha256(report['gds_path']['path'])}",
+        f"stream {report['gds_path']}, sha256 {_sha256(stream or report['gds_path']['path'])}",
         f"def {report['def_path']}, netlist {report['verilog_path']}",
     ]
     return "\n".join(lines)
@@ -89,16 +101,53 @@ def compare(fresh, committed, stream):
     return f"reproduces the committed report and the stream sha256 {fresh_sha}"
 
 
+def route_stream(report, stream):
+    """The portable response must name the actual output of this run."""
+    location = report.get("gds_path") or {}
+    if location != {"scope": "repo", "path": Path(stream).as_posix()}:
+        _fail(f"gds_path {location!r} does not name {stream}")
+    if not Path(stream).is_file() or not Path(stream).stat().st_size:
+        _fail(f"missing or empty route stream {stream}")
+    return _sha256(stream)
+
+
+def check_stream(report, stream):
+    digest = _sha256(stream)
+    if report.get("gds_sha256") != digest:
+        _fail(f"{stream} sha256 {digest} does not match report gds_sha256 {report.get('gds_sha256')!r}")
+
+
 def main(argv):
-    report = check(json.loads(Path(argv[0]).read_text()), argv[1])
-    if len(argv) == 2:
-        print(summary(report))
-        return
-    if argv[2:4] != ["--compare", "--stream"]:
-        _fail(f"usage: report_check.py REPORT ROUTE_INPUT_SHA256 [--compare COMMITTED --stream STREAM]")
-    print(summary(report))
-    print(compare(report, json.loads(Path(argv[4]).read_text()), argv[5]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("report", type=Path)
+    parser.add_argument("route_input_sha256")
+    parser.add_argument("--compare", type=Path)
+    parser.add_argument("--stream", type=Path)
+    parser.add_argument("--record-stream", type=Path)
+    args = parser.parse_args(argv)
+    if args.compare and not args.stream:
+        parser.error("--compare requires --stream")
+    if args.record_stream and (args.compare or args.stream):
+        parser.error("--record-stream is exclusive with --compare and --stream")
+
+    report = check(json.loads(args.report.read_text()), args.route_input_sha256)
+    if args.record_stream:
+        # The pinned KLT response contains a portable output path but no output
+        # digest. Bind the bytes immediately after a successful route.
+        report["gds_sha256"] = route_stream(report, args.record_stream)
+        args.report.write_text(json.dumps(report, indent=2) + "\n")
+    if args.compare:
+        committed = check(json.loads(args.compare.read_text()), args.route_input_sha256)
+        check_stream(report, report["gds_path"]["path"])
+        check_stream(committed, args.stream)
+        print(compare(report, committed, args.stream))
+    elif args.stream:
+        check_stream(report, args.stream)
+    print(summary(report, args.stream))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    try:
+        main(sys.argv[1:])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        _fail(str(exc))

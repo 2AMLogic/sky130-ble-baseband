@@ -1,11 +1,12 @@
 """Check the tie-mapped route input against the item-1 netlist it derives from.
 
-    flow/pnr/check_route_input.py ITEM1 ROUTE_INPUT STAT_ITEM1 STAT_ROUTE_INPUT
+    flow/pnr/check_route_input.py ITEM1 ROUTE_INPUT STAT_ITEM1 STAT_ROUTE_INPUT CELL_PORTS_JSON
 
 Prints a JSON summary and exits 0 only when the route input is the item-1
-netlist plus tie cells: same modules and port lists, every non-tie cell with
-the same pins and every assign the same once the tie-cell outputs are read
-back as the constants they drive, no other constant bit in any connection,
+netlist plus tie cells: same modules and ordered port lists, every non-tie
+cell pin and module port with the same upstream drivers after the tie-cell
+outputs are read back as
+the constants they drive, no other constant bit in any connection,
 and tie cells where the item-1 netlist had constant drivers.
 """
 
@@ -22,7 +23,7 @@ CELL_END = re.compile(r"^\s*\);\s*$")
 PORT = re.compile(r"^\s+\.(\w+)\((.*)\),?\s*$")
 ASSIGN = re.compile(r"^\s*assign\s+(.*?)\s*=\s*(.*?);\s*$")
 DECL = re.compile(r"^\s*(input|output|inout|wire)\s+(?:signed\s+)?(?:\[(\d+):(\d+)\]\s+)?"
-                  r"(\\\S+ ?|\w+)\s*;")
+                  r"(\\\S+ ?|\w+)\s*;\s*$")
 SIGNED = re.compile(r"^\s*(?:input|output|inout|wire|reg|logic)\s+signed\b", re.M)
 
 
@@ -76,6 +77,11 @@ def _literal_bits(width, base, digits):
     return [("const", b) for b in bits.upper()]
 
 
+def _indices(msb, lsb):
+    step = 1 if msb < lsb else -1
+    return range(msb, lsb + step, step)
+
+
 def _item_bits(tokens, widths):
     if len(tokens) == 1 and tokens[0][0] == "lit":
         return _literal_bits(*tokens[0][1:])
@@ -87,7 +93,7 @@ def _item_bits(tokens, widths):
         hi, lo = msb, lsb
     elif lo is None:
         lo = hi
-    return [("net", name, i) for i in range(int(hi), int(lo) - 1, -1)]
+    return [("net", name, i) for i in _indices(int(hi), int(lo))]
 
 
 def _bits(expr, widths):
@@ -109,7 +115,7 @@ def _bits(expr, widths):
 
 def _parse(path):
     """module name -> ports, widths, (cell type, instance, pin, bits) list, assign bit pairs."""
-    modules, current, header, cell = {}, None, False, None
+    modules, current, header, cell = {}, None, None, None
     for line in Path(path).read_text().splitlines():
         if cell is not None:
             if CELL_END.match(line):
@@ -117,18 +123,28 @@ def _parse(path):
                 cell = None
             else:
                 m = PORT.match(line)
-                if m:
-                    cell[2][m.group(1)] = m.group(2)
+                if not m or m.group(1) in cell[2]:
+                    _fail(f"{path}: invalid cell pin: {line.strip()!r}")
+                cell[2][m.group(1)] = m.group(2)
             continue
         if line.startswith("module "):
-            name = line[len("module "):].split("(", 1)[0]
-            current = modules.setdefault(name, {"ports": [], "widths": {}, "cells": [], "assigns": []})
-            header = not line.rstrip().endswith(");")
+            name, header = line[len("module "):].split("(", 1)
+            name = name.strip()
+            if current is not None or name in modules:
+                _fail(f"{path}: unexpected module {name}")
+            current = modules[name] = {"ports": [], "widths": {}, "cells": [], "assigns": []}
+        elif header is not None:
+            header += " " + line
+        if header is not None:
+            if header.rstrip().endswith(");"):
+                ports = header.rstrip()[:-2].strip()
+                current["header"] = [name.strip() for name in ports.split(",")] if ports else []
+                header = None
             continue
-        if current is None:
+        if current is None or not line.strip():
             continue
-        if header:
-            header = not line.rstrip().endswith(");")
+        if line.strip() == "endmodule":
+            current = None
             continue
         m = DECL.match(line)
         if m:
@@ -145,9 +161,17 @@ def _parse(path):
             current["assigns"] += list(zip(lhs, rhs))
             continue
         m = CELL.match(line)
-        if m:
-            cell = [m.group(1), m.group(2), {}]
-    for module in modules.values():
+        if not m:
+            _fail(f"{path}: unsupported mapped-netlist statement: {line.strip()!r}")
+        cell = [m.group(1), m.group(2), {}]
+    if current is not None or header is not None or cell is not None:
+        _fail(f"{path}: incomplete module")
+    for name, module in modules.items():
+        declarations = {port[3]: port for port in module["ports"]}
+        header = module["header"]
+        if len(header) != len(module["ports"]) or set(header) != declarations.keys():
+            _fail(f"{path}: {name}: module header differs from port declarations")
+        module["ports"] = [declarations[port] for port in header]
         module["pins"] = [
             (ctype, inst, pin, tuple(_bits(expr, module["widths"])))
             for ctype, inst, pins in module["cells"] for pin, expr in pins.items()
@@ -160,60 +184,73 @@ def _constant(bit):
     return bit[0] == "const"
 
 
-def _connectivity(module, ties):
-    """cell pin or module-port bit -> the net it sits on: a constant, or the
-    sorted set of pins and module ports sharing it once `assign`s are folded.
-    Wire names are not part of the key: re-reading a netlist through Yosys
-    renames internal wires."""
-    parent, value = {}, {}
+def _connectivity(module, ties, directions):
+    """Compare each bit's upstream drivers, through directed continuous assigns.
 
-    def find(bit):
-        parent.setdefault(bit, bit)
-        root = bit
-        while parent[root] != root:
-            root = parent[root]
-        while parent[bit] != root:
-            parent[bit], bit = root, parent[bit]
-        return root
-
-    def drive(bit, const):
-        root = find(bit)
-        if value.setdefault(root, const) != const:
-            _fail(f"{module['name']}: {bit!r} is driven to conflicting constants")
-
+    Non-tie drivers are identified by their pin or input port; tie drivers
+    and literals by their value. Internal wire names can change through Yosys.
+    Undriven nets retain the set of connected endpoints so dangling connections
+    are compared too.
+    """
+    assigns = {}
     for lhs, rhs in module["assigns"].elements():
-        if rhs[0] == "const":
-            drive(lhs, rhs)
-        else:
-            parent[find(lhs)] = find(rhs)
-    for bit, const in ties.items():
-        drive(bit, const)
-    members = {}
+        if lhs == rhs:
+            continue
+        if assigns.setdefault(lhs, rhs) != rhs:
+            _fail(f"{module['name']}: multiple assignments drive {lhs!r}")
 
-    def net(bit):
-        if bit[0] == "const":
-            return bit
-        root = find(bit)
-        return value.get(root, root)
+    endpoints = {}
+    drivers = {bit: {value} for bit, value in ties.items()}
 
-    def add(bit, member):
-        members.setdefault(net(bit), []).append(member)
+    def add(bit, endpoint, drives):
+        endpoints[endpoint] = bit
+        if drives:
+            drivers.setdefault(bit, set()).add(endpoint)
 
-    pins = {}
     for ctype, inst, pin, bits in module["pins"]:
+        direction = directions.get(ctype, {}).get(pin)
+        if direction not in ("input", "output", "inout"):
+            _fail(f"{module['name']}: unknown direction of {ctype}.{pin}")
         for pos, bit in enumerate(bits):
-            add(bit, (ctype, inst, pin, pos))
-            pins[(ctype, inst, pin, pos)] = net(bit)
+            add(bit, (ctype, inst, pin, pos), direction in ("output", "inout"))
     for direction, msb, lsb, name in module["ports"]:
-        for idx in range(int(msb or 0), int(lsb or 0) - 1, -1):
-            add(("net", name, idx), ("port", name, idx, direction))
-            pins[("port", name, idx)] = net(("net", name, idx))
-    for key, net_id in pins.items():
-        pins[key] = net_id if net_id[0] == "const" else tuple(sorted(members[net_id]))
-    return pins
+        for idx in _indices(int(msb or 0), int(lsb or 0)):
+            add(("net", name, idx), ("port", name, idx), direction in ("input", "inout"))
+
+    resolved = {}
+
+    def resolve(bit):
+        if bit[0] == "const":
+            return frozenset((bit,)), bit
+        chain, visited = [], set()
+        while bit not in resolved and bit in assigns:
+            if bit in visited:
+                _fail(f"{module['name']}: circular assignments at {bit!r}")
+            visited.add(bit)
+            chain.append(bit)
+            bit = assigns[bit]
+        if bit[0] == "const":
+            upstream, root = frozenset((bit,)), bit
+        else:
+            upstream, root = resolved.get(bit, (frozenset(drivers.get(bit, ())), bit))
+        for alias in reversed(chain):
+            upstream = upstream.union(drivers.get(alias, ()))
+            resolved[alias] = upstream, root
+        return upstream, root
+
+    pins, undriven = {}, {}
+    for endpoint, bit in endpoints.items():
+        upstream, root = resolve(bit)
+        pins[endpoint] = (upstream, root)
+        if not upstream:
+            undriven.setdefault(root, []).append(endpoint)
+    return {
+        endpoint: upstream if upstream else tuple(sorted(undriven[root]))
+        for endpoint, (upstream, root) in pins.items()
+    }
 
 
-def _check_module(name, old, new):
+def _check_module(name, old, new, directions):
     if old["ports"] != new["ports"]:
         _fail(f"{name}: port list differs from the item-1 netlist")
     ties = {}
@@ -231,8 +268,8 @@ def _check_module(name, old, new):
             _constant(b) for pair in new["assigns"] for b in pair):
         _fail(f"{name}: a constant bit is still connected without a tie cell")
     old["name"] = new["name"] = name
-    before = _connectivity(old, {})
-    after = _connectivity({**new, "pins": [p for p in new["pins"] if p[0] != TIE]}, ties)
+    before = _connectivity(old, {}, directions)
+    after = _connectivity({**new, "pins": [p for p in new["pins"] if p[0] != TIE]}, ties, directions)
     if before != after:
         differing = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
         _fail(f"{name}: netlist connectivity differs beyond the tie cells, e.g. {differing[:3]}")
@@ -260,13 +297,21 @@ def _sha256(path):
     return digest.hexdigest()
 
 
-def main(item1, route_input, stat_item1, stat_route_input):
+def main(item1, route_input, stat_item1, stat_route_input, cell_ports):
     original, prepared = _parse(item1), _parse(route_input)
     if SIGNED.search(Path(route_input).read_text()):
         _fail("a declaration still carries the `signed` qualifier OpenSTA rejects")
     if set(original) != set(prepared):
         _fail("module set differs from the item-1 netlist")
-    checked = [_check_module(name, original[name], prepared[name]) for name in sorted(original)]
+    directions = {
+        name: {pin: spec["direction"] for pin, spec in cell["ports"].items()}
+        for name, cell in json.loads(Path(cell_ports).read_text())["modules"].items()
+    }
+    directions.update({
+        name: {port[3]: port[0] for port in module["ports"]}
+        for name, module in original.items()
+    })
+    checked = [_check_module(name, original[name], prepared[name], directions) for name in sorted(original)]
     tie_bits = sum(ties for ties, _ in checked)
     constants = sum(consts for _, consts in checked)
     cells, area = _stat(stat_item1, "baseband_top")

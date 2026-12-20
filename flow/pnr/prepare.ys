@@ -15,6 +15,8 @@ set item $::env(PREP_ITEM1)
 set out  $::env(PREP_OUT)
 set net  $::env(PREP_NETLIST)
 yosys read_liberty -lib $lib
+# Preserve library pin directions for the final emitted-Verilog driver check.
+yosys write_json $out/cell_ports.json
 yosys read_verilog $item
 yosys hierarchy -check -top baseband_top
 yosys check -mapped -assert

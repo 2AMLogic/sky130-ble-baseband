@@ -13,6 +13,9 @@ turn, and the compare step must ignore `engine_logs` but nothing else.
 """
 
 import copy
+import hashlib
+import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -22,6 +25,7 @@ FLOW_PNR = Path(__file__).resolve().parents[2] / "flow" / "pnr"
 sys.path.insert(0, str(FLOW_PNR))
 import check_route_input  # noqa: E402
 import report_check  # noqa: E402
+import attest  # noqa: E402
 
 ITEM1 = """module top(a, y, k);
   input a;
@@ -87,11 +91,19 @@ STAT = """=== design hierarchy ===
 
 
 def _write(tmp_path, route_input=ROUTE_INPUT, item1=ITEM1):
-    paths = [tmp_path / name for name in ("item1.v", "route.v", "stat1.txt", "stat2.txt")]
+    paths = [tmp_path / name for name in ("item1.v", "route.v", "stat1.txt", "stat2.txt", "cell_ports.json")]
     paths[0].write_text(item1)
     paths[1].write_text(route_input)
     paths[2].write_text(STAT.format(cells=3, area=20.0))
     paths[3].write_text(STAT.format(cells=6, area=31.26))
+    directions = {
+        "sky130_fd_sc_hd__inv_1": {"A": "input", "Y": "output"},
+        "sky130_fd_sc_hd__buf_2": {"A": "input", "X": "output"},
+    }
+    paths[4].write_text(json.dumps({"modules": {
+        name: {"ports": {pin: {"direction": direction} for pin, direction in pins.items()}}
+        for name, pins in directions.items()
+    }}))
     return paths
 
 
@@ -110,6 +122,8 @@ def test_route_input_is_item1_plus_tie_cells(tmp_path):
     ("    .A(t0),\n    .X(y)", "    .A(1'h1),\n    .X(y)",
      "still connected without a tie cell"),
     ("  assign w[1] = t2;", "  assign w[1] = t1;", "connectivity differs"),
+    ("  assign w[1] = t2;", "  assign t2 = w[1];", "connectivity differs"),
+    ("module top(a, y, k);", "module top(y, a, k);", "port list differs"),
     ("    .HI(t0)", "    .HI(1'h1)", "tie cell pin HI"),
     ("    .HI(t0)", "    .LO(t0)", "connectivity differs"),
     ("  assign k = { w[1], t1 };", "  assign k = { w[1], 1'h0 };",
@@ -122,6 +136,16 @@ def test_route_input_drift_is_named(tmp_path, needle, replacement, reason):
     with pytest.raises(SystemExit) as exc:
         check_route_input.main(*paths)
     assert reason in str(exc.value.code)
+
+
+def test_cell_output_alias_must_drive_towards_the_port(tmp_path):
+    route_input = ROUTE_INPUT.replace("  wire t0;", "  wire t0;\n  wire y_driver;")
+    route_input = route_input.replace("    .X(y)", "    .X(y_driver)")
+    route_input = route_input.replace("  assign k =", "  assign y = y_driver;\n  assign k =")
+    check_route_input.main(*_write(tmp_path, route_input))
+    reversed_assign = route_input.replace("assign y = y_driver;", "assign y_driver = y;")
+    with pytest.raises(SystemExit, match="connectivity differs"):
+        check_route_input.main(*_write(tmp_path, reversed_assign))
 
 
 def test_a_tie_cell_driving_both_values_is_a_conflict(tmp_path):
@@ -173,6 +197,8 @@ def test_report_binds_the_route_input_and_the_pins():
     (lambda r: r["power"].__setitem__("pdn", False), "no power grid"),
     (lambda r: r["power"].__setitem__("tapcell_master", None), "no power grid"),
     (lambda r: r.__setitem__("stage_reached", "cts"), "stage_reached is 'cts'"),
+    (lambda r: r.pop("core_area_um2"), "missing or invalid core_area_um2"),
+    (lambda r: r.__setitem__("def_path", None), "missing or non-portable def_path"),
 ])
 def test_report_failures_are_named(mutate, reason):
     report = copy.deepcopy(REPORT)
@@ -204,3 +230,122 @@ def test_compare_ignores_only_engine_logs(tmp_path, monkeypatch):
     with pytest.raises(SystemExit) as exc:
         report_check.compare(fresh, committed, stream)
     assert "is not the committed stream's" in str(exc.value)
+
+
+def _cli(script, *args, cwd):
+    return subprocess.run([sys.executable, str(FLOW_PNR / script), *map(str, args)],
+                          cwd=cwd, capture_output=True, text=True)
+
+
+def test_report_cli_records_and_compares_stream(tmp_path):
+    (tmp_path / "run.gds").write_bytes(b"stream bytes")
+    (tmp_path / "layout.gds").write_bytes(b"stream bytes")
+    fresh = tmp_path / "fresh.json"
+    fresh.write_text(json.dumps(REPORT))
+    result = _cli("report_check.py", fresh, DIGEST, "--record-stream", "run.gds", cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    committed = tmp_path / "committed.json"
+    committed.write_bytes(fresh.read_bytes())
+    result = _cli("report_check.py", fresh, DIGEST, "--compare", committed,
+                  "--stream", "layout.gds", cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert "reproduces the committed report" in result.stdout
+    (tmp_path / "layout.gds").write_bytes(b"changed stream")
+    result = _cli("report_check.py", fresh, DIGEST, "--compare", committed,
+                  "--stream", "layout.gds", cwd=tmp_path)
+    assert result.returncode != 0
+    assert "does not match report gds_sha256" in result.stderr
+
+
+def _envelope(stream, data, top="baseband_top"):
+    bound = "sha256:" + hashlib.sha256(data).hexdigest()
+    return {
+        "status": "pass", "t1_item": 2,
+        "provenance": {"input": {"path": {"path": str(stream), "scope": "repo"}, "content_hash": bound}},
+        "attestation": {"checks": [{"check": "top_cell_non_empty", "passed": True, "top_cells": [top]}]},
+    }
+
+
+def test_evidence_checker_cli(tmp_path):
+    data = b"stream bytes"
+    (tmp_path / "layout.gds").write_bytes(data)
+    envelope = _envelope("layout.gds", data)
+    (tmp_path / "envelope.json").write_text(json.dumps(envelope))
+    (tmp_path / "manifest.json").write_text(json.dumps({"evidence": {"2": {
+        "file": "envelope.json", "content_hash": envelope["provenance"]["input"]["content_hash"],
+    }}}))
+    result = _cli("evidence_check.py", "layout.gds", "envelope.json", "manifest.json", cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    (tmp_path / "layout.gds").write_bytes(b"changed stream")
+    result = _cli("evidence_check.py", "layout.gds", "envelope.json", "manifest.json", cwd=tmp_path)
+    assert result.returncode != 0 and "hashes to" in result.stderr
+
+
+@pytest.mark.parametrize("failure", ["empty_report", "input_digest", "stream_path", "changed_stream",
+                                     "wrong_top", "grade_unmet", "success"])
+def test_attest_validates_before_publication(tmp_path, monkeypatch, failure):
+    monkeypatch.chdir(tmp_path)
+    subprocess.run(["git", "init", "-q"], check=True)
+    scratch = Path("scratch")
+    (scratch / "out").mkdir(parents=True)
+    scratch_stream = scratch / "out/baseband_top.gds"
+    data = b"route stream"
+    scratch_stream.write_bytes(data)
+    report = copy.deepcopy(REPORT)
+    report["gds_path"]["path"] = str(scratch_stream)
+    report["gds_sha256"] = hashlib.sha256(data).hexdigest()
+    if failure == "input_digest":
+        report["provenance"]["input"]["content_hash"] = "sha256:" + "1" * 64
+    elif failure == "stream_path":
+        report["gds_path"]["path"] = "other.gds"
+    elif failure == "changed_stream":
+        scratch_stream.write_bytes(b"changed")
+    (scratch / "pnr.json").write_text("" if failure == "empty_report" else json.dumps(report))
+    report_path, stream, envelope, manifest, verdict = map(Path, (
+        "report.json", "layout.gds", "envelope.json", "manifest.json", "verdict.json"))
+    manifest.write_text('{"evidence": {}}')
+    for path in (report_path, stream, envelope, verdict):
+        path.write_bytes(b"older evidence")
+    files = (report_path, stream, envelope, manifest, verdict)
+    previous = {p: p.read_bytes() for p in files}
+
+    # Simulate KLT's two responses; its actual stream/grade contract is also
+    # exercised with the pinned tool in the attended verification.
+    fake = tmp_path / "fake_klt.py"
+    fake.write_text("import json, sys\nfrom pathlib import Path\n"
+                    "if '--attest' in sys.argv:\n"
+                    f"    Path({str(envelope)!r}).write_text({json.dumps(_envelope(stream, data, 'unrelated' if failure == 'wrong_top' else 'baseband_top'))!r})\n"
+                    "else:\n"
+                    f"    print({json.dumps({'items': [{'tier': 'T1', 'id': 2, 'status': 'unmet' if failure == 'grade_unmet' else 'met'}]})!r})\n"
+                    "    sys.exit(3)\n")
+    args = ([sys.executable, str(fake)], DIGEST, scratch, report_path, stream, envelope, manifest, verdict)
+    if failure == "success":
+        attest.attest(*args)
+        assert stream.read_bytes() == data
+        assert json.loads(verdict.read_text())["items"][0]["status"] == "met"
+    else:
+        with pytest.raises((SystemExit, ValueError, subprocess.CalledProcessError)):
+            attest.attest(*args)
+        assert {p: p.read_bytes() for p in files} == previous
+
+
+def test_publication_failure_rolls_back(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    stage = Path("stage")
+    stage.mkdir()
+    first, second = Path("first"), Path("second")
+    first.write_bytes(b"previous")
+    for path in (first, second):
+        (stage / path).write_bytes(b"staged")
+    replace = attest.os.replace
+
+    def interrupted(src, dst):
+        if src == stage / second:
+            raise InterruptedError("interrupt after first replacement")
+        replace(src, dst)
+
+    monkeypatch.setattr(attest.os, "replace", interrupted)
+    with pytest.raises(InterruptedError):
+        attest.publish(stage, (first, second))
+    assert first.read_bytes() == b"previous"
+    assert not second.exists()

@@ -2,8 +2,8 @@
 
     flow/pnr/evidence_check.py STREAM ENVELOPE MANIFEST
 
-Fails unless the item-2 envelope passes and its `provenance.input.content_hash`
-is the stream's raw-byte SHA-256, and the block manifest cites that envelope
+Fails unless the item-2 envelope attests a non-empty baseband_top stream,
+its path/hash match the actual stream, and the block manifest cites it
 under item 2 with the same digest.
 """
 
@@ -22,8 +22,16 @@ def main(stream, envelope_path, manifest_path):
     manifest = json.loads(Path(manifest_path).read_text())
     if envelope.get("status") != "pass":
         _fail(f"{envelope_path} status is {envelope.get('status')!r}")
+    if envelope.get("t1_item") != 2:
+        _fail(f"{envelope_path} is not an item-2 attestation")
+    top_checks = [c for c in envelope["attestation"]["checks"] if c["check"] == "top_cell_non_empty"]
+    if len(top_checks) != 1 or not top_checks[0]["passed"] or top_checks[0]["top_cells"] != ["baseband_top"]:
+        _fail(f"{envelope_path} does not attest a non-empty baseband_top stream")
+    binding = envelope["provenance"]["input"]
+    if binding.get("path") != {"path": Path(stream).as_posix(), "scope": "repo"}:
+        _fail(f"{envelope_path} does not bind the stream path {stream}")
     digest = hashlib.sha256(Path(stream).read_bytes()).hexdigest()
-    bound = envelope["provenance"]["input"]["content_hash"]
+    bound = binding["content_hash"]
     if bound != "sha256:" + digest:
         _fail(f"{stream} hashes to {digest} but {envelope_path} binds {bound}")
     citation = manifest["evidence"].get("2")
@@ -33,4 +41,9 @@ def main(stream, envelope_path, manifest_path):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:4])
+    if len(sys.argv) != 4:
+        _fail("usage: evidence_check.py STREAM ENVELOPE MANIFEST")
+    try:
+        main(*sys.argv[1:])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        _fail(str(exc))
