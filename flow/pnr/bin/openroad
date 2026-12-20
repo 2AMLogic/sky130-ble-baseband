@@ -62,8 +62,12 @@ def main():
     with tempfile.TemporaryFile() as script:
         script.write(wrapper(stage, (pnr / "global_route_hook.tcl").read_bytes()))
         script.seek(0)
-        os.dup2(script.fileno(), 0)
-    os.execvp(real, args)
+        if script.fileno() == 0:
+            # Closed stdin on entry let TemporaryFile take fd 0.
+            os.set_inheritable(0, True)
+        else:
+            os.dup2(script.fileno(), 0)
+        os.execvp(real, args)
 
 
 if __name__ == "__main__":

@@ -421,7 +421,8 @@ eval [read stdin]
     ]
 
 
-def test_shim_stops_a_failing_stage_and_exits_nonzero(tmp_path):
+@pytest.mark.parametrize("closed_stdin", [False, True], ids=["open-stdin", "closed-stdin"])
+def test_shim_stops_a_failing_stage_and_exits_nonzero(tmp_path, closed_stdin):
     # Read from standard input, a failing command neither ends the script
     # nor fails the run (the engine reads on and exits 0), so the stage is
     # sourced under catch: what follows the failure must not run.
@@ -434,7 +435,10 @@ def test_shim_stops_a_failing_stage_and_exits_nonzero(tmp_path):
 { printf '%s\\n' 'proc global_route {} {}'; cat; } | tclsh
 """)
     engine.chmod(0o755)
-    result = subprocess.run([FLOW_PNR / "bin/openroad", "-no_init", "-exit", stage], text=True, capture_output=True,
+    command = [FLOW_PNR / "bin/openroad", "-no_init", "-exit", stage]
+    if closed_stdin:
+        command = ["sh", "-c", 'exec "$@" 0<&-', "sh", *command]
+    result = subprocess.run(command, stdin=subprocess.DEVNULL, text=True, capture_output=True,
                             check=False, env={**os.environ, "OPENROAD_REAL": str(engine)})
     assert result.returncode == 1
     assert "before the failure" in result.stdout
