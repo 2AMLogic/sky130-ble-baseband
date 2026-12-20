@@ -16,7 +16,7 @@ if {[info commands ::klt_global_route] eq ""} {
 }
 
 proc ::global_route {args} {
-    puts "KLT_FLOW_GLOBAL_ROUTE_HOOK sha256=$::env(KLT_PNR_HOOK_SHA256)"
+    puts "KLT_FLOW_GLOBAL_ROUTE_HOOK sha256=$::klt_pnr_hook_sha256"
     pin_access
     set_global_routing_layer_adjustment met1-met5 0.2
     set_routing_layers -clock met3-met5

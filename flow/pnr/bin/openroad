@@ -1,11 +1,49 @@
 #!/usr/bin/env python3
-"""Run klt's OpenROAD stage at a fixed thread count with its global-route hook."""
+"""Run klt's OpenROAD stage at a fixed thread count with its global-route hook.
+
+klt launches `openroad -no_init -exit -metrics M stage.tcl`. The shim pins the
+thread count and, rather than handing the engine that filename, feeds it one
+script on standard input: the committed global-route hook, then the stage.
+Both run under `catch`, so a failure in either stops the run and exits 1.
+
+Standard input is the one channel every engine gets. An `openroad` that is a
+container wrapper mounts only the checkout, the PDK and the temp directory,
+passes no descriptor above 2 and exports no `KLT_*` variable, so a snapshot
+handed over as `/dev/fd/N` plus an environment variable never reaches it. The
+script lives in an anonymous in-memory file: interrupting the engine releases
+it, and exec gives OpenROAD the shim's PID and signals.
+"""
 
 import hashlib
 import os
 import sys
 import tempfile
 from pathlib import Path
+
+
+def tcl_literal(text):
+    """A double-quoted Tcl word: every character it would give a meaning is escaped."""
+    return text.replace("\\", "\\\\").replace("$", "\\$").replace("[", "\\[").replace('"', '\\"')
+
+
+def wrapper(stage, hook):
+    digest = hashlib.sha256(hook).hexdigest()
+    # Keep both the hook script and stage pathname as data until execution.
+    # An error while evaluating the hook must prevent the stage from starting.
+    return b"""set ::klt_pnr_hook_sha256 {%s}
+set ::klt_pnr_hook "%s"
+set ::klt_pnr_stage "%s"
+if {[catch {
+    eval $::klt_pnr_hook
+    source $::klt_pnr_stage
+} msg opts]} {
+    puts stderr "Error: hook or stage failed: $msg"
+    if {[dict exists $opts -errorinfo]} {
+        puts stderr [dict get $opts -errorinfo]
+    }
+    exit 1
+}
+""" % (digest.encode(), tcl_literal(hook.decode()).encode(), tcl_literal(stage).encode())
 
 
 def main():
@@ -19,21 +57,16 @@ def main():
     if not sys.argv[1:] or not args[-1].endswith(".tcl"):
         os.execvp(real, args)
 
+    stage = args.pop()
     pnr = Path(__file__).resolve().parents[1]
-    hook = (pnr / "global_route_hook.tcl").read_bytes()
-    # The engine inherits the open snapshot. The kernel releases it even if the
-    # stage is interrupted, and exec gives OpenROAD the shim's PID and signals.
-    with tempfile.TemporaryFile() as snapshot, (pnr / "openroad_stage.tcl").open("rb") as wrapper:
-        snapshot.write(hook)
-        snapshot.seek(0)
-        os.set_inheritable(snapshot.fileno(), True)
-        os.environ["KLT_PNR_HOOK"] = f"/dev/fd/{snapshot.fileno()}"
-        os.environ["KLT_PNR_HOOK_SHA256"] = hashlib.sha256(hook).hexdigest()
-        os.environ["KLT_PNR_STAGE"] = args[-1]
-        # OpenROAD 26Q3 interpolates the command filename in Tcl internally.
-        # The descriptor path is safe even when the checkout name has spaces.
-        os.set_inheritable(wrapper.fileno(), True)
-        args[-1] = f"/dev/fd/{wrapper.fileno()}"
+    with tempfile.TemporaryFile() as script:
+        script.write(wrapper(stage, (pnr / "global_route_hook.tcl").read_bytes()))
+        script.seek(0)
+        if script.fileno() == 0:
+            # Closed stdin on entry let TemporaryFile take fd 0.
+            os.set_inheritable(0, True)
+        else:
+            os.dup2(script.fileno(), 0)
         os.execvp(real, args)
 
 
