@@ -11,7 +11,12 @@ failure.
 route-input digest, the two tool pins, the power grid and the bound
 global-route hook are each wrong in turn, the hook is bound only when the
 route stage's own log names the executed snapshot, and the compare step must ignore
-`engine_logs` but nothing else. The committed stream is the OASIS that
+`engine_logs` but nothing else. The one committed historical report (#372),
+made by the klt build before the signoff pin moved, verifies offline at that
+recorded build only at its own path: every other binding still applies to it,
+the same bytes anywhere else, a `--record-stream` route and an attest are all
+held to the signoff pin, and a reproduction at another build is named. The
+committed stream is the OASIS that
 `to_oasis.py` converts from the run's GDS: its record must bind the run's GDS
 digest and the pinned KLayout, and the bytes on disk. The conversion itself
 stands in for the converter through `KLAYOUT_PYTHON`, and runs for real in the
@@ -37,6 +42,7 @@ from pathlib import Path
 import pytest
 
 FLOW_PNR = Path(__file__).resolve().parents[2] / "flow" / "pnr"
+REPO_ROOT = FLOW_PNR.parents[1]
 sys.path.insert(0, str(FLOW_PNR))
 import check_route_input  # noqa: E402
 import report_check  # noqa: E402
@@ -616,6 +622,117 @@ def test_compare_ignores_only_engine_logs(tmp_path, monkeypatch):
     with pytest.raises(SystemExit) as exc:
         report_check.compare(fresh, committed, stream)
     assert "is not the committed stream's" in str(exc.value)
+
+
+# ------------------------------------- the committed historical report (#372)
+# The committed P&R report records klt 0.9.2 while the signoff pin has moved.
+# Offline verification of that report, at its path, accepts the build it
+# records; a route and an attest never do, and nothing else about it relaxes.
+
+def _recorded_report(version=report_check.RECORDED_KLT):
+    report = copy.deepcopy(REPORT)
+    report["provenance"]["klt_version"] = version
+    return report
+
+
+def test_recorded_report_passes_only_with_the_recorded_build():
+    assert report_check.RECORDED_KLT != report_check._signoff_pin()
+    assert report_check.check(_recorded_report(), DIGEST, REQUEST, recorded=True)
+    # Without the flag it is an ordinary off-pin report.
+    with pytest.raises(SystemExit, match="not the signoff pin"):
+        report_check.check(_recorded_report(), DIGEST, REQUEST)
+    # The flag admits the one recorded build, not any older one.
+    with pytest.raises(SystemExit) as exc:
+        report_check.check(_recorded_report("0.8.0"), DIGEST, REQUEST, recorded=True)
+    assert "produced by klt 0.8.0, not the signoff pin" in str(exc.value)
+    assert f"nor the recorded {report_check.RECORDED_KLT}" in str(exc.value)
+
+
+@pytest.mark.parametrize("mutate, reason", [
+    (lambda r: r["provenance"]["input"].__setitem__("content_hash", "sha256:" + "9" * 64),
+     "is not the route input's"),
+    (lambda r: r["provenance"].pop("pdk"), "PDK"),
+    (lambda r: r.__setitem__("engine_version", "26Q3-0000-g000000000"),
+     "not the flow/versions.mk pin"),
+    (lambda r: r.pop("global_route_hook"), "global_route_hook"),
+    (lambda r: r.pop("request_sha256"), "request_sha256"),
+    (lambda r: r["congestion"]["completeness"].__setitem__("unrouted_net_count", 1),
+     "unrouted_net_count"),
+])
+def test_recorded_report_keeps_every_other_binding(mutate, reason):
+    # Only the klt build is accepted as recorded; the request, route input,
+    # hook, PDK, engine and completeness checks all still apply to it.
+    report = _recorded_report()
+    mutate(report)
+    with pytest.raises(SystemExit, match=reason):
+        report_check.check(report, DIGEST, REQUEST, recorded=True)
+
+
+def test_cross_version_reproduction_is_named(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    stream = tmp_path / "layout.oas"
+    stream.write_bytes(STREAM_BYTES)
+    (tmp_path / "run.gds").write_bytes(STREAM_BYTES)
+    fresh = copy.deepcopy(REPORT)  # the signoff pin
+    committed = _recorded_report()
+    with pytest.raises(SystemExit) as exc:
+        report_check.compare(fresh, committed, stream)
+    text = str(exc.value)
+    assert "['provenance']" in text
+    assert f"this run is klt {KLT_PIN} and the committed report records klt {report_check.RECORDED_KLT}" in text
+    assert f"Reproduce at the recorded revision, klayout-tools=={report_check.RECORDED_KLT}" in text
+    # A provenance difference within one build is an ordinary mismatch.
+    committed["provenance"]["deck"] = {"content_hash": "sha256:" + "2" * 64}
+    with pytest.raises(SystemExit) as exc:
+        report_check.compare(_recorded_report(), committed, stream)
+    assert str(exc.value) == "ERROR: place-and-route report: differs from the committed report in ['provenance']"
+
+
+def test_main_binds_the_recorded_build_to_the_committed_report_path(tmp_path, monkeypatch, capsys):
+    # A checkout of this repo's pin files, so the checker resolves them there.
+    for name in ("flow/versions.mk", ".github/workflows/signoff.yml", "flow/pnr/global_route_hook.tcl"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(REPO_ROOT / name, tmp_path / name)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(report_check, "ROOT", tmp_path)
+    request = tmp_path / "flow/pnr/request.json"
+    request.write_bytes(REQUEST.read_bytes())
+    committed = tmp_path / report_check.RECORDED_REPORT
+    committed.parent.mkdir(parents=True)
+    committed.write_text(json.dumps(_recorded_report()))
+    report_check.main([str(committed), DIGEST, "--request", str(request)])
+    assert f"klt {report_check.RECORDED_KLT}" in capsys.readouterr().out
+    # The same bytes anywhere else are a new report, held to the signoff pin.
+    elsewhere = tmp_path / "flow/build/pnr/pnr.json"
+    elsewhere.parent.mkdir(parents=True)
+    elsewhere.write_bytes(committed.read_bytes())
+    with pytest.raises(SystemExit, match="not the signoff pin"):
+        report_check.main([str(elsewhere), DIGEST, "--request", str(request)])
+    # A route at that path is still a route: --record-stream never opts in.
+    raw = _recorded_report()
+    for bound in ("request_sha256", "global_route_hook", "gds_sha256", "stream"):
+        del raw[bound]
+    route_log = tmp_path / "route.stdout.log"
+    route_log.write_text(f"KLT_FLOW_GLOBAL_ROUTE_HOOK sha256={REPORT['global_route_hook']['sha256']}\n")
+    raw["engine_logs"] = [{"invocation_id": "one", "script_name": "pnr_baseband_top_route.tcl",
+                           "stdout_path": {"path": str(route_log), "scope": "host"}}]
+    committed.write_text(json.dumps(raw))
+    (tmp_path / "run.gds").write_bytes(b"route stream")
+    raw_on_disk = committed.read_text()
+    with pytest.raises(SystemExit, match="not the signoff pin"):
+        report_check.main([str(committed), DIGEST, "--request", str(request),
+                           "--record-stream", "run.gds"])
+    assert committed.read_text() == raw_on_disk  # nothing bound to an off-pin route
+
+
+def test_attest_never_accepts_an_off_pin_route(tmp_path):
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    (scratch / "pnr.json").write_text(json.dumps(_recorded_report()))
+    paths = [scratch] + [tmp_path / name for name in
+                         ("pnr.json", "layout.oas", "item2.json", "block.json", "verdict.json")]
+    with pytest.raises(SystemExit, match="not the signoff pin"):
+        attest.attest([], DIGEST, *paths)
 
 
 def _cli(script, *args, cwd, env=None):

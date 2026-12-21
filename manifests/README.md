@@ -44,29 +44,36 @@ rather than from prose.
   `<name>.negative.json`). Every positive report is `status: "pass"` with
   zero failed and zero skipped tests; every negative is `status: "fail"`
   with a failure whose `error_message` carries the same right-reason
-  pattern the Makefile's own negative targets grep for. `make fv-check`
-  (part of `make lint`) re-validates all of that, plus that no report
-  contains an absolute host path. Regenerate everything with
-  `make fv-reports`.
-- **`reports/sta/estimate.json`** — the committed item-5 timing evidence: a
-  `klt sta` report of the as-built routed netlist at the six Used corners
-  under the section-2 constraints (`geometry_source: netlist_estimate`: no
-  placement or routing parasitics). It is cited because both slow corners
-  fail setup, so the verdict of record states the miss, and because the
-  pinned klt 0.9.2 writes no report on the routed DEF. The request is
-  `flow/sta/estimate.json`, the run record `flow/sta/records/estimate/`, and
-  the [STA record](../flow/sta/README.md) has the result. `make sta-check`
-  (part of `make lint`; `flow/sta/run.sh check` in CI) re-reads the cited
-  report against its request, the route-outputs receipt, the Liberty record,
-  the citation and the record's digest of the report's own bytes, and refuses
-  a request that drops a corner or relaxes a constraint. Regenerate with
-  `make sta-estimate` and `make sta-record STEM=estimate`.
+  pattern the Makefile's own negative targets grep for. Since the 0.10.0
+  bump each report carries the `provenance` block: the klt build, the
+  request's digest and the RTL digest of the sources it ran. The manifest's
+  citation pins both the RTL digest (`content_hash`) and the SHA-256 of the
+  report's exact bytes (`report_hash`). The signoff gate checks both pins.
+  `make fv-check` (part of `make lint`) re-validates the report shapes and
+  outcomes and checks that no report contains an absolute host path.
+  Regenerate everything with `make fv-reports`.
+- **`reports/sta/routed.json`** — the committed item-5 timing evidence: a
+  `klt sta` report of the routed DEF at the six Used corners under the
+  section-2 constraints (`geometry_source: routed`: the routed geometry with
+  its clock tree, no SPEF). It records setup failures at both slow corners.
+  The request is `flow/sta/request.json`, the run record
+  `flow/sta/records/routed/`, and the [STA record](../flow/sta/README.md) has
+  the result. `make sta-check` (part of `make lint`; `flow/sta/run.sh check`
+  in CI) re-reads the cited report against its request, the route-outputs
+  receipt, the Liberty record, the citation and the record's digest of the
+  report's own bytes, and refuses a request that drops a corner or relaxes a
+  constraint. Regenerate with `make sta` and `make sta-record STEM=routed`.
+  **`reports/sta/estimate.json`** is the netlist estimate of the as-built
+  netlist (`geometry_source: netlist_estimate`), the cited evidence until the
+  routed report was recorded and since then a reference that `make sta-check`
+  still validates against `flow/sta/estimate.json`. To refresh both reports,
+  publish the estimate first and the routed report last, as described under
+  [The item-5 STA evidence changed](#the-item-5-sta-evidence-changed).
 - **`sky130-ble-baseband.signoff.json`** — the **verdict of record**:
   committed output of the command below. Never hand-edit it. Today item 5
   reads `unmet` / `check_failed`: the 22 functional reports are cited and
   pass, and the cited `klt sta` report fails setup at both slow corners
-  (#42, #373). The routed-DEF report that supersedes the estimate waits on
-  the klt pin bump (#372). Item 6 reads `unmet` / `partial_coverage`
+  (#42, #373). Item 6 reads `unmet` / `partial_coverage`
   with all seven rows in `detail.declared_gaps`. Items 1, 2, 9 and 10 read `met`.
   Every other T1 item reads `unmet` / `no_evidence`. The three rows beyond T1 read
   `unmet` / `tier_not_supported`.
@@ -161,30 +168,58 @@ place.
 
 ## Pinned tool
 
-`klayout-tools==0.9.2`. Bumped from 0.8.0 (the first release with `--attest`,
-needed for items 9 and 10) because item 5's functional evidence needs
-request-level `env` for the cocotb benches (2AMLogic/klayout-tools#4338,
-first released in 0.9.0) and the evidence-file `content_hash` basis that lets
-a manifest pin a `functional-verification` citation
-(2AMLogic/klayout-tools#4893). CI and the committed record use the same pin.
-`make lint` checks these literals against CI's pin
+`klayout-tools==0.10.0`. Bumped from 0.9.2 in #372: at 0.9.2 the routed-DEF
+`klt sta` run stops on the max-slew violator table
+(2AMLogic/klayout-tools#10054); the routed STA baseline in #42 needs the pin
+that fixes it, and the reporter's single-corner probe at 0.10.0 completed
+(the six-corner run is #42's, not this bump's). 0.9.2 had been bumped from 0.8.0 (the first
+release with `--attest`, needed for items 9 and 10) because item 5's
+functional evidence needs request-level `env` for the cocotb benches
+(2AMLogic/klayout-tools#4338, first released in 0.9.0) and the evidence-file
+`content_hash` basis that lets a manifest pin a `functional-verification`
+citation (2AMLogic/klayout-tools#4893). CI and the committed record use the
+same pin. `make lint` checks these literals against CI's pin
 (`verification/tool_pins.py`, #171), so a bump changes `signoff.yml` and
-every command block here in the same commit.
+every command block here in the same commit. The P&R run records under
+`flow/pnr/records/` and the committed P&R report's `klt_reinstall_spec` are
+not pins: they name the build that made evidence already committed, the
+checker never compares them with the pin, and a bump leaves them as the run
+wrote them. The routed layout, its report and its stream are that earlier
+run's, made at 0.9.2 and retained at this pin; the
+[layout record](../layout/README.md#running-it) says how `check` verifies
+them and what `reproduce` does across the two builds.
 
 The T1-T4 checklist the grader parses is **not vendored in this repo**: it
 is the `docs/design-evidence-tiers.md` bundled inside the pinned
-`klayout-tools==0.9.2` wheel —
-[`2AMLogic/klayout-tools@v0.9.2`](https://github.com/2AMLogic/klayout-tools/blob/v0.9.2/docs/design-evidence-tiers.md)
+`klayout-tools==0.10.0` wheel —
+[`2AMLogic/klayout-tools@v0.10.0`](https://github.com/2AMLogic/klayout-tools/blob/v0.10.0/docs/design-evidence-tiers.md)
 — so the pin alone selects it (decision
 [0012](../spec/decisions/0012-drop-vendored-tiers-doc.md); the earlier
 vendored copy was removed by the operator ruling of 2026-11-23). A pin bump
 can change the bundled checklist — and with it the record's item texts —
 which is one reason it regenerates the record in the same PR.
 
+**What the 0.9.2 → 0.10.0 bump changed in the record.** No item's status or
+reason changed: items 1, 2, 9 and 10 stay `met`, item 5 stays `unmet` /
+`check_failed` on the timing estimate, and item 6 stays `unmet` /
+`partial_coverage`. Every other T1 item remains `unmet` / `no_evidence`. The
+checklist's content hash and the `build` block changed, and with them the
+text of items 3, 4, 6 and 11 (opt-in coverage-disclosure grading, the
+FinFET supply-connectivity derivation, `spec_rows."6.digital"` partitioning,
+and declared gaps keeping T1 blocked) and the notes of items 6 and 11. Item
+5's `citations_graded` entries now also carry the citation's `content_hash`
+and `input_verified` (null for these FV reports). Klt compares the recorded
+RTL digest with the citation, and the signoff envelope checker independently
+re-hashes each cited report's bytes. The citations of
+items 1, 9 and 10 echo their inventory's description, and item 9 reports 63
+checks where 0.9.2's attestation ran 33: `--attest 9` at 0.10.0 adds one
+dependency-binding check per bench beside each file-presence check, all of
+them passing.
+
 ## Regenerate
 
 ```console
-uvx --from "klayout-tools==0.9.2" klt signoff \
+uvx --from "klayout-tools==0.10.0" klt signoff \
     --manifest manifests/sky130-ble-baseband.json \
     --format json > manifests/sky130-ble-baseband.signoff.json
 ```
@@ -209,9 +244,9 @@ order emitted by `python3 verification/rtl_sources.py --all`. With the pinned
 Yosys and PDK installed, mint and check the envelope from the repo root:
 
 ```sh
-uvx --from "klayout-tools==0.9.2" klt signoff --attest 1 \
+uvx --from "klayout-tools==0.10.0" klt signoff --attest 1 \
     --inventory manifests/item1-inventory.json -o manifests/item1-attestation.json
-uvx --from "klayout-tools==0.9.2" klt signoff --attest 1 \
+uvx --from "klayout-tools==0.10.0" klt signoff --attest 1 \
     --inventory manifests/item1-inventory.json --check manifests/item1-attestation.json
 ```
 
@@ -222,8 +257,8 @@ whole input set. Regenerate the verdict of record with the command above.
 ### The item-5 functional evidence changed
 
 Regenerate the reports (and their negative controls) from the requests, then
-re-pin the citations' `content_hash` values and regenerate the record, all in
-the same PR:
+re-pin the citations' `content_hash` and `report_hash` values and regenerate
+the record, all in the same PR:
 
 ```console
 make fv-reports     # runs every request; regenerates manifests/reports/fv/
@@ -231,11 +266,19 @@ make fv-reports     # runs every request; regenerates manifests/reports/fv/
 import hashlib, json, sys
 sys.path[:0] = ["verification/fv"]
 import suite
-cites = [{"file": (f := suite.REPORTS_DIR / f"{b['name']}.json").relative_to(suite.ROOT).as_posix(),
-          "content_hash": "sha256:" + hashlib.sha256(f.read_bytes()).hexdigest()}
-         for b in suite.POSITIVE]
+cites = []
+for b in sorted(suite.POSITIVE, key=lambda bench: bench["name"]):
+    f = suite.REPORTS_DIR / f"{b['name']}.json"
+    report_bytes = f.read_bytes()
+    cites.append({
+        "file": f.relative_to(suite.ROOT).as_posix(),
+        "content_hash": json.loads(report_bytes)["provenance"]["input"]["content_hash"],
+        "report_hash": "sha256:" + hashlib.sha256(report_bytes).hexdigest(),
+    })
 manifest = json.load(open("manifests/sky130-ble-baseband.json"))
-manifest["evidence"]["5"] = cites
+other = [entry for entry in manifest["evidence"]["5"]
+         if not entry["file"].startswith("manifests/reports/fv/")]
+manifest["evidence"]["5"] = cites + other
 with open("manifests/sky130-ble-baseband.json", "w") as fh:
     json.dump(manifest, fh, indent=2); fh.write("\n")
 PY
@@ -246,30 +289,43 @@ negative fails for the right reason, no absolute host paths); `make
 fv-check` re-validates the committed set without running anything, and is
 part of `make lint`.
 
-**How stale item-5 evidence is caught.** Each citation's `content_hash`
-pins the report file's own bytes (`content_hash_basis: "evidence_file"`,
-2AMLogic/klayout-tools#4893 — this verb's envelope carries no input-hash
-`provenance` at the pinned release), so a re-run or hand-edit of a
-committed report makes `klt signoff` grade it `stale_evidence`, and the
-byte-compare step in `signoff.yml` fails on the changed verdict. Editing a
-bench under `verification/` is caught by the item-9 `--check` step (the
-envelope records every inventoried file's sha256). An edit to an RTL source
-under `rtl/` that leaves the committed reports untouched is **not**
-detected by `klt signoff` at any released klt: that is the gap
-2AMLogic/klayout-tools#5550 tracked, and its fix (a `provenance` block that
-pins citations to the RTL digest, upstream commit `74a3512b`) is not in a
-release at this pin. When a release carries it, bump the pin, regenerate
-the reports (they will carry provenance), re-pin the citations, and this
-caveat goes away. Until then CI's flow job — which re-runs the benches
-themselves on every PR — is what turns a behavioural RTL break red; no
-repo-local hash checker is added to substitute for the missing verb
-capability.
+**How stale item-5 evidence is caught.** Since the 0.10.0 bump (#372) a
+`klt functional-verification` report carries the shared `provenance` block
+(2AMLogic/klayout-tools#5550): the klt build, the request's digest and the
+RTL digest of the sources it ran, `provenance.input.content_hash`. Klt grades
+the citation's `content_hash` against that RTL digest. The signoff gate also
+requires a `report_hash` in every FV citation, in `sha256:<hex>` form.
+`verification/fv/envelope_check.py` re-hashes the cited file's exact bytes,
+so replacing the depth-5, 16-clock/µs host report with the depth-288,
+32-clock/µs report fails CI even though their RTL digests agree. Report
+edits, missing byte pins and off-pin provenance also fail this check.
+
+The grader compares the RTL pin with the digest recorded by the report.
+An RTL source edit with the reports untouched is caught by item 1, whose
+attestation re-hashes every inventoried input, including the RTL sources.
+Editing an inventoried bench under `verification/` is caught by the
+item-9 `--check` step, which checks each file's SHA-256. `make fv-check`
+validates report shapes, outcomes, right-reason failures and host paths.
+CI's flow job re-runs the benches themselves on every PR.
 
 ### The item-5 STA evidence changed
 
+If you also need to refresh the optional netlist estimate, do that first.
+`make sta-estimate` alone leaves the result in scratch. Publishing it
+replaces the item-5 STA citation with the estimate until the routed report
+is published again.
+
 ```console
-make sta-estimate              # klt sta flow/sta/estimate.json; needs the artifact broker and the pinned OpenROAD
-make sta-record STEM=estimate  # report, run record, citation and verdict of record
+make sta-estimate
+make sta-record STEM=estimate
+```
+
+For signoff, run STA on the routed DEF with the pinned OpenROAD and publish
+the completed run. This leaves item 5 citing `reports/sta/routed.json`.
+
+```console
+make sta
+make sta-record STEM=routed
 ```
 
 `make sta-record` runs `flow/sta/publish.py`, which validates the scratch
@@ -278,11 +334,20 @@ as klt wrote it, writes `flow/sta/records/<STEM>/record.json` with every
 corner's Tcl and transcript, pins the citation's `content_hash` to the
 artifact digest the route-outputs receipt gives (`provenance.input.content_hash`
 is what the grader compares for a `klt sta` citation), and regenerates the
-verdict of record from a stage without `flow/build/`. `make sta` is the same
-for the routed-DEF request; at klt 0.9.2 it does not complete, and
-`flow/sta/run.sh record routed --failed <name>` records the attempt without
-touching the manifest. `make sta-check` then re-validates everything but the
-run. The [STA record](../flow/sta/README.md) describes both requests.
+verdict of record from a stage without `flow/build/`. The recorded report
+becomes the citation under item 5 in place of the other geometry's. The
+publisher refuses an estimate that closes timing. `make sta-check` validates
+the cited report and its run record, and checks each other committed STA
+report against its request.
+
+If the routed run fails after starting the engine, archive the failure
+under a new record name. This preserves the last published citation.
+
+```console
+flow/sta/run.sh record routed --failed NAME
+```
+
+The [STA record](../flow/sta/README.md) describes both requests.
 
 ### A hygiene artifact changed
 
@@ -310,7 +375,7 @@ rebased tree — never by hand-merging the JSON.
 Item 10 (run `make venv` first so its `local_only` checks can run):
 
 ```console
-uvx --from "klayout-tools==0.9.2" klt signoff --attest 10 \
+uvx --from "klayout-tools==0.10.0" klt signoff --attest 10 \
     --inventory manifests/hygiene-inventory.json \
     -o manifests/item10-attestation.json
 ```
@@ -319,7 +384,7 @@ Item 9 (its `cold_start` runs `make venv` itself, then every bench; allow
 ~10 minutes with the pinned tools on `PATH`):
 
 ```console
-uvx --from "klayout-tools==0.9.2" klt signoff --attest 9 \
+uvx --from "klayout-tools==0.10.0" klt signoff --attest 9 \
     --inventory manifests/testbench-inventory.json \
     -o manifests/item9-attestation.json
 ```
@@ -333,7 +398,7 @@ PR, in addition to the re-attest. Item 9 (its `cold_start` runs `make venv`
 itself, then every bench; allow ~10 minutes with the pinned tools on `PATH`):
 
 ```console
-uvx --from "klayout-tools==0.9.2" klt signoff --attest 9 \
+uvx --from "klayout-tools==0.10.0" klt signoff --attest 9 \
     --inventory manifests/testbench-inventory.json \
     -o manifests/item9-attestation.json
 ```
@@ -341,7 +406,7 @@ uvx --from "klayout-tools==0.9.2" klt signoff --attest 9 \
 Item 10 (run `make venv` first so its `local_only` checks can run):
 
 ```console
-uvx --from "klayout-tools==0.9.2" klt signoff --attest 10 \
+uvx --from "klayout-tools==0.10.0" klt signoff --attest 10 \
     --inventory manifests/hygiene-inventory.json \
     -o manifests/item10-attestation.json
 ```
@@ -354,9 +419,10 @@ envelope.
 
 `.github/workflows/signoff.yml` re-runs the grader on every push to `main`
 and every pull request, accepts exit codes 0 and 3, and fails when the
-fresh output differs byte-for-byte from the committed record. It also re-runs
-both attestations with `--check`, so a bench or hygiene artifact that is
-deleted or renamed without re-attesting fails CI rather than passing quietly.
+fresh output differs byte-for-byte from the committed record. Its envelope
+checker verifies each FV citation's report-byte pin against the cited file.
+It also re-runs both attestations with `--check`, so a bench or hygiene
+artifact that is deleted or renamed without re-attesting fails CI.
 The routed stream is held the same way: `flow/pnr/evidence_check.py` re-hashes
 `layout/baseband_top.oas` on every run against the item-2 envelope, the
 manifest citation and the portable P&R response's conversion record, so an

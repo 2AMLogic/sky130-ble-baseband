@@ -20,7 +20,7 @@ cd "$(dirname "$0")/../.."
 
 # The klt pin below is scanned by verification/tool_pins.py and must equal the
 # version .github/workflows/signoff.yml installs.
-KLT_PIN="klayout-tools==0.9.2"
+KLT_PIN="klayout-tools==0.10.0"
 MANIFEST=manifests/sky130-ble-baseband.json
 SCRATCH=flow/build/sta
 LOGS=flow/sta/.klt

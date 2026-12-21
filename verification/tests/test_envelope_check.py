@@ -24,9 +24,13 @@ GitHub-Actions `::error file=<f>::...` diagnostics:
 - manifest-level failures are loud, never a vacuous pass: unreadable JSON,
   non-object top level, missing/empty evidence map, entry without a `file`
   string, and an envelope file that is not JSON
+- every FV citation requires the SHA-256 of the exact report bytes;
+  missing or wrong hashes, a byte-only edit, and a host configuration
+  substitution with the same RTL digest fail the signoff gate
 - multiple offending envelopes are all reported before the non-zero exit
 - the repo's committed manifests/sky130-ble-baseband.json passes whole
-  (27 envelopes, 22 functional-verification) against the recorded pin
+  (27 envelopes, including 22 FV reports and one STA report) at the pin;
+  a wrong pin flags all 27
 - usage errors exit 2; check_reports.py shares the shape and host-path
   validators (no second copy of the regex, the walker or either shape table),
   suite.py shares the runner tables (run_host.CONFIGS, rtl_sources), and
@@ -36,6 +40,7 @@ Pure Python: no simulator, no PDK, no cocotb. Carried by `make parser-test`.
 """
 
 import ast
+import hashlib
 import json
 import subprocess
 import sys
@@ -49,7 +54,7 @@ import envelope_check  # noqa: E402
 SCRIPT = Path(envelope_check.__file__).resolve()
 REPO_ROOT = Path(__file__).resolve().parents[2]
 COMMITTED_MANIFEST = "manifests/sky130-ble-baseband.json"
-PIN = "0.9.2"
+PIN = "0.10.0"
 
 
 def fv_envelope(**over):
@@ -90,7 +95,10 @@ def write_manifest(tmp_path, entries):
             p = tmp_path / rel
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(json.dumps(d))
-            evidence[item].append({"file": rel})
+            citation = {"file": rel}
+            if envelope_check.is_fv_envelope(d):
+                citation["report_hash"] = "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest()
+            evidence[item].append(citation)
     m = tmp_path / "manifests" / "block.json"
     m.parent.mkdir(parents=True, exist_ok=True)
     m.write_text(json.dumps({"kind": "block", "evidence": evidence}))
@@ -416,20 +424,89 @@ def test_committed_manifest_passes_at_the_pin(monkeypatch):
     assert "(22 functional-verification, 5 provenance-pinned)" in rc.stdout
 
 
+FV_PROVENANCE = "0.10.0"  # the release whose klt functional-verification writes the block (#5550)
+
+
+def test_host_report_substitution_fails_byte_pin(tmp_path, monkeypatch, capsys):
+    # Both authentic reports record the same RTL digest, but exercise distinct
+    # configurations. The signoff gate must check the bytes of each citation.
+    manifest = json.loads((REPO_ROOT / COMMITTED_MANIFEST).read_text())
+    citations = [e for e in manifest["evidence"]["5"]
+                 if Path(e["file"]).name in ("host_d288_c32.json", "host_d5_c16.json")]
+    assert len(citations) == 2
+    assert citations[0]["content_hash"] == citations[1]["content_hash"]
+    for citation in citations:
+        path = Path(citation["file"])
+        copy = tmp_path / path
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        copy.write_bytes((REPO_ROOT / path).read_bytes())
+    m = tmp_path / "block.json"
+    m.write_text(json.dumps({"evidence": {"5": citations}}))
+    rc = run_cli(capsys, monkeypatch, m, cwd=tmp_path)
+    assert rc.returncode == 0
+
+    reports = tmp_path / "manifests/reports/fv"
+    (reports / "host_d5_c16.json").write_bytes(
+        (reports / "host_d288_c32.json").read_bytes())
+    rc = run_cli(capsys, monkeypatch, m, cwd=tmp_path)
+    assert rc.returncode == 1
+    assert "::error file=manifests/reports/fv/host_d5_c16.json::" in rc.stdout
+    assert "report_hash" in rc.stdout
+
+
+@pytest.mark.parametrize("bad_hash", [None, "", "sha256:" + "0" * 64])
+def test_fv_citation_rejects_missing_or_wrong_report_hash(tmp_path, monkeypatch,
+                                                         bad_hash):
+    monkeypatch.chdir(tmp_path)
+    report = fv_envelope(provenance={"klt_version": PIN})
+    m = write_manifest(tmp_path, {"5": [("envs/fv.json", report)]})
+    manifest = json.loads(m.read_text())
+    citation = manifest["evidence"]["5"][0]
+    if bad_hash is None:
+        del citation["report_hash"]
+    else:
+        citation["report_hash"] = bad_hash
+    m.write_text(json.dumps(manifest))
+    problems, total, fv = envelope_check.check_manifest(m, PIN)
+    assert (total, fv) == (1, 1)
+    assert len(problems) == 1
+    assert problems[0][0] == "envs/fv.json"
+    assert "report_hash" in problems[0][1]
+
+
+def test_fv_citation_hashes_exact_report_bytes(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    m = write_manifest(tmp_path, {"5": [("envs/fv.json", fv_envelope())]})
+    report = tmp_path / "envs/fv.json"
+    report.write_bytes(report.read_bytes() + b"\n")
+    problems, _, _ = envelope_check.check_manifest(m, PIN)
+    assert len(problems) == 1
+    assert "report_hash" in problems[0][1]
+
+
 def test_committed_manifest_rejects_wrong_pin(monkeypatch):
     monkeypatch.chdir(REPO_ROOT)
     problems, total, _ = envelope_check.check_manifest(
         COMMITTED_MANIFEST, "0.8.0")
     assert total == 27
     manifest = json.loads(Path(COMMITTED_MANIFEST).read_text())
-    sta, = (c["file"] for c in manifest["evidence"]["5"] if c["file"].startswith("manifests/reports/sta/"))
+    item5 = {c["file"] for c in manifest["evidence"]["5"]}
+    assert len(item5) == 23
     assert {p[0] for p in problems} == {
         "manifests/item1-attestation.json",
         "manifests/item2-attestation.json",
         "manifests/item9-attestation.json",
         "manifests/item10-attestation.json",
-        sta,
-    }
+    } | item5
+
+
+def test_committed_fv_reports_carry_the_pinned_provenance(monkeypatch):
+    manifest = json.loads((REPO_ROOT / COMMITTED_MANIFEST).read_text())
+    fv = [c["file"] for c in manifest["evidence"]["5"]
+          if c["file"].startswith("manifests/reports/fv/")]
+    assert len(fv) == 22
+    for f in fv:
+        assert json.loads((REPO_ROOT / f).read_text())["provenance"]["klt_version"] == FV_PROVENANCE, f
 
 
 # -------------------------------------------------------------------- CLI
