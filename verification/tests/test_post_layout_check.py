@@ -16,6 +16,8 @@ import gzip
 import hashlib
 import json
 import os
+import signal
+import time
 import shutil
 import subprocess
 import sys
@@ -31,6 +33,7 @@ NEGATIVES = ["top_le1m_tx", "top_le1m_rx", "top_oqpsk_tx", "top_oqpsk_rx"]
 TESTS = NEGATIVES + ["top_rx_phy_switch"]
 REPO = chk.ROOT
 HISTORY = Path("flow/pnr/records/2026-12-20-sdf")
+RUN_DIR = Path("flow/build/post-layout/run.12345678")
 LOGS = {"build_log": b"", "test_log": b"cocotb regression finished\n"}
 REASONS = {t["name"]: t["error_message"] for t in
            json.loads((REPO / "manifests/reports/fv/top.negative.json").read_text())["tests"]}
@@ -111,7 +114,7 @@ def _report(test, *, positive=True, annotated=True):
                    "error_message": REASONS[test] if failed else None}],
         "environment": {
             "sources": SOURCES,
-            **{key: {"path": f"flow/build/post-layout/{name}/{file}", "scope": "repo",
+            **{key: {"path": f"{RUN_DIR}/{name}/{file}", "scope": "repo",
                      "sha256": "sha256:" + _sha(LOGS[key])} for key, file in chk.LOG_FILES.items()},
             "random_seed": 202, "engine_version": PINS["icarus"], "cocotb_version": PINS["cocotb"],
             "env": {"TOP_GATE_LEVEL": "1", "TOP_CLK_NS": "31.25", "TOP_TEST": test,
@@ -149,7 +152,7 @@ def tree(tmp_path, monkeypatch):
     _write(tmp_path, "flow/pnr/sdf_export.tcl", "historical script sdf_export.tcl")
     _write(tmp_path, HISTORY / "attempt.json", {"outcome": "attempt"})
     record = {
-        "schema": chk.SCHEMA, "archive": str(HISTORY), "route_outputs_receipt": chk.RECEIPT.as_posix(),
+        "schema": chk.SCHEMA, "archive": str(HISTORY), "invocation": str(RUN_DIR), "route_outputs_receipt": chk.RECEIPT.as_posix(),
         "inputs": {
             "netlist": {"path": chk.NETLIST, "sha256": NETLIST_SHA, "bytes": 7},
             "odb": {"path": chk.ODB, "sha256": ODB_SHA, "bytes": 3},
@@ -267,11 +270,15 @@ def worker(tree, monkeypatch):
             continue
         # Distinct formatting makes a parse-and-reserialize detectable.
         raw = json.dumps(_load(path), separators=(",", ":")).encode()
-        _write(tree, publish.SCRATCH / "reports" / path.name, raw)
-        _write(tree, publish.SCRATCH / "reports" / (path.stem + ".oracle"),
+        _write(tree, RUN_DIR / "reports" / path.name, raw)
+        _write(tree, RUN_DIR / "reports" / (path.stem + ".oracle"),
                chk.oracle_sha256(chk.oracle_digests(tree)) + "\n")
+        _write(tree, RUN_DIR / "reports" / (path.stem + ".request.sha256"),
+               chk.sha256(chk.REQUESTS / path.name) + "\n")
+        _write(tree, RUN_DIR / "reports" / (path.stem + ".rc"),
+               "3\n" if path.stem.endswith(".negative") else "0\n")
         for key, file in chk.LOG_FILES.items():
-            _write(tree, publish.SCRATCH / path.stem / file, LOGS[key])
+            _write(tree, RUN_DIR / path.stem / file, LOGS[key])
 
     # Exercise the normal export entry point with a small route and stand-in engine.
     for path in ("verification/fv/export_sdf.py", "verification/fv/check_post_layout.py",
@@ -301,7 +308,19 @@ cat engine.log
     monkeypatch.setenv("PATH", str(openroad.parent) + os.pathsep + os.environ["PATH"])
     monkeypatch.setenv("PDK_ROOT", str(pdk.parent))
     subprocess.run(["bash", "verification/fv/run_post_layout.sh", "sdf"], check=True)
+    _bind_fixture_run(publish)
     return publish
+
+
+def _bind_fixture_run(worker):
+    """Associate the synthetic run fixture with the just-created export."""
+    receipt = _load(worker.EXPORT_RECEIPT)
+    entries = [receipt["inputs"]["netlist"], *receipt["inputs"]["cell_models"]]
+    _write(worker.ROOT, RUN_DIR / "sources.sha256",
+           "".join(f"{entry['sha256']}  {entry['path']}\n" for entry in entries))
+    _write(worker.ROOT, RUN_DIR / "export.sha256", chk.sha256(worker.EXPORT_RECEIPT) + "\n")
+    _write(worker.ROOT, RUN_DIR / "sdf.sha256", receipt["sdf_export"]["sdf"]["sha256"] + "\n")
+    _write(worker.ROOT, worker.SCRATCH / "latest-run", str(RUN_DIR) + "\n")
 
 
 def snapshot(path):
@@ -318,7 +337,7 @@ def test_publish_keeps_klt_report_bytes_and_emits_valid_citations(worker):
     assert snapshot(HISTORY) == history
     for cite in _load(chk.MANIFEST)["evidence"]["7"]:
         path = Path(cite["file"])
-        assert path.read_bytes() == (worker.SCRATCH / "reports" / path.name).read_bytes()
+        assert path.read_bytes() == (RUN_DIR / "reports" / path.name).read_bytes()
     assert chk.main([]) == 0
 
 
@@ -426,8 +445,12 @@ def test_no_nonzero_interconnect_blocks_publication_and_offline_check(worker, ca
     receipt = _load(worker.EXPORT_RECEIPT)
     exported = receipt["sdf_export"]["sdf"]
     assert exported["interconnect"] == {"total": total, "nonzero_typ": 0}
+    attempt = _new_attempt(worker)
+    assert attempt["sdf_export"]["sdf"] == exported
+    assert attempt["outcome"] == "attempt"
+    assert snapshot(Path("manifests")) == previous
 
-    for path in (worker.SCRATCH / "reports").glob("*.json"):
+    for path in (RUN_DIR / "reports").glob("*.json"):
         report = _load(path)
         report["provenance"]["sdf_sha256"] = exported["sha256"]
         report["environment"]["sdf"]["file"]["sha256"] = "sha256:" + exported["sha256"]
@@ -436,8 +459,7 @@ def test_no_nonzero_interconnect_blocks_publication_and_offline_check(worker, ca
     with pytest.raises(SystemExit) as exc:
         worker.main()
     out = capsys.readouterr()
-    diagnostic = "retained delay unit" if unit is None else "at least one nonzero typical delay"
-    assert diagnostic in f"{exc.value}\n{out.err}"
+    assert "at least one nonzero typical delay" in f"{exc.value}\n{out.err}"
     assert snapshot(Path("manifests")) == previous
 
     # Assemble the same digest-bound record offline as if it had been cited.
@@ -448,7 +470,7 @@ def test_no_nonzero_interconnect_blocks_publication_and_offline_check(worker, ca
     for runs in record["runs"].values():
         for run in runs.values():
             dest = Path(run["report"])
-            dest.write_bytes((worker.SCRATCH / "reports" / dest.name).read_bytes())
+            dest.write_bytes((RUN_DIR / "reports" / dest.name).read_bytes())
             run["retained_interconnect"] = total
             run["sdf_time_unit"] = unit
     _refresh(worker.ROOT, record)
@@ -470,7 +492,7 @@ def test_missing_retained_time_unit_is_refused_with_nonzero_export(tree, capsys)
 
 
 def test_retained_interconnect_accounts_for_zero_delay_drops(worker, capsys):
-    path = worker.SCRATCH / "reports" / "top_le1m_tx.json"
+    path = RUN_DIR / "reports" / "top_le1m_tx.json"
     report = _load(path)
     dropped = report["environment"]["sdf"]["dropped"]
     name = "zero_delay_alias_port_interconnect"
@@ -537,7 +559,7 @@ def test_stale_or_inconsistent_report_refused_offline_and_at_publication(worker,
     name = "top_le1m_tx.json"
     report = _load(chk.REPORTS / name)
     change(report)
-    for parent in (chk.REPORTS, worker.SCRATCH / "reports"):
+    for parent in (chk.REPORTS, RUN_DIR / "reports"):
         _resave(parent / name, report)
     _refresh(chk.ROOT, _load(chk.RECORD))
     _fails(capsys, field)
@@ -583,14 +605,14 @@ def test_failed_publication_preserves_history_and_citations(worker, capsys, file
     name = "top_le1m_rx.negative"
     historical_files = snapshot(worker.RECORDS)
     prior_evidence = snapshot(Path("manifests"))
-    path = worker.SCRATCH / name / filename
+    path = RUN_DIR / name / filename
     if data is None:
         path.unlink()
     else:
         path.write_bytes(data)
         if b"VPI error" in data or b"Omitting" in data:
             # A valid log digest still cannot excuse an annotation failure.
-            report_path = worker.SCRATCH / "reports" / (name + ".json")
+            report_path = RUN_DIR / "reports" / (name + ".json")
             report = _load(report_path)
             key = next(k for k, v in chk.LOG_FILES.items() if v == filename)
             report["environment"][key]["sha256"] = "sha256:" + _sha(data)
@@ -629,14 +651,14 @@ def test_report_must_name_its_own_run_log(tree, capsys):
 
 def test_missing_report_and_new_attempt_preserve_historical_export(worker):
     history = snapshot(HISTORY)
-    (worker.SCRATCH / "reports" / "top_le1m_tx.json").unlink()
+    (RUN_DIR / "reports" / "top_le1m_tx.json").unlink()
     with pytest.raises(SystemExit):
         worker.main()
     assert snapshot(HISTORY) == history
     prior_manifest = chk.MANIFEST.read_bytes()
     worker.main(incomplete=True)
     (new_attempt,) = set(worker.RECORDS.glob("*/attempt.json")) - {HISTORY / "attempt.json"}
-    assert _load(new_attempt)["runs"]["top_le1m_tx"]["status"] == "incomplete"
+    assert _load(new_attempt)["runs"]["top_le1m_tx"]["status"] == "finished_without_report"
     assert all((new_attempt.parent / n).is_file() for n in chk.EXPORT_SCRIPTS)
     assert snapshot(HISTORY) == history
     assert chk.MANIFEST.read_bytes() == prior_manifest
@@ -790,9 +812,135 @@ def test_failed_export_cannot_publish_an_old_receipt(worker, finish):
         worker.main()
 
 
-def test_fresh_export_after_rules_change_can_be_published(worker):
+def test_fresh_export_after_rules_change_requires_a_new_run(worker):
     chk.RULES.write_text("new extraction rules\n")
     subprocess.run(["bash", "verification/fv/run_post_layout.sh", "sdf"], check=True)
+    with pytest.raises(SystemExit, match="no run invocation matches"):
+        worker.main()
+    _bind_fixture_run(worker)
     worker.main()
     assert _load(chk.RECORD)["inputs"]["rcx_rules"]["sha256"] == chk.sha256(chk.RULES)
     assert chk.main([]) == 0
+
+
+def _prepare_driver(worker, monkeypatch):
+    """Exercise the real scheduler and output paths with deterministic klt outputs."""
+    iverilog = _write(worker.ROOT, "bin/iverilog", f"#!/bin/sh\necho 'Icarus Verilog version {PINS['icarus']}'\n")
+    iverilog.chmod(0o755)
+    runner = _write(worker.ROOT, "bin/uvx", f"""#!{sys.executable}
+import json, os, sys, time
+from pathlib import Path
+
+req = Path(sys.argv[sys.argv.index("functional-verification") + 1])
+out = Path(sys.argv[sys.argv.index("-o") + 1])
+name = req.stem
+test = name.removesuffix(".negative")
+mode = os.environ["TEST_KLT_MODE"]
+if mode == "refuse":
+    print("SDF time unit 1ps cannot be represented by annotation target 1ns", file=sys.stderr)
+    sys.exit(1)
+out.mkdir(parents=True)
+(out / "test_icarus.log").write_text(mode + " " + name + "\\n")
+(out / "klt_sdf_annotate.v").write_text(mode + " " + name + "\\n")
+if mode == "interrupt":
+    Path("runner-started").write_text(name)
+    time.sleep(60)
+negative = name.endswith(".negative")
+print(json.dumps({{"status": "fail" if negative else "pass",
+                  "tests": [{{"name": test, "status": "failed" if negative else "passed"}}],
+                  "environment": {{"sdf": None}}}}))
+sys.exit(3 if negative else 0)
+""")
+    runner.chmod(0o755)
+    # Generate zero-delay requests for the same small suite the worker fixture
+    # publishes. The stand-in engine exercises scheduling, not the HDL itself.
+    _write(worker.ROOT, "verification/fv/suite.py", f"""import json
+from pathlib import Path
+POST_LAYOUT = [{{"name": name}} for name in {TESTS!r}]
+def post_layout_request(bench, relative_to):
+    return json.loads((Path({str(chk.REQUESTS)!r}) / (bench["name"] + ".json")).read_text())
+""")
+    monkeypatch.setenv("PYTHON", sys.executable)
+    monkeypatch.setenv("POST_LAYOUT_JOBS", "1")
+    monkeypatch.setenv("TEST_KLT_MODE", "complete")
+
+
+def _new_attempt(worker):
+    existing = set(worker.RECORDS.glob("*/attempt.json"))
+    worker.main(incomplete=True)
+    (path,) = set(worker.RECORDS.glob("*/attempt.json")) - existing
+    return _load(path)
+
+
+@pytest.mark.parametrize("kind", ["run", "control"])
+def test_interrupted_retry_archives_only_started_requests(worker, monkeypatch, kind):
+    _prepare_driver(worker, monkeypatch)
+    driver = ["bash", "verification/fv/run_post_layout.sh", kind]
+    subprocess.run(driver, check=True)
+    previous = Path((worker.SCRATCH / f"latest-{kind}").read_text().strip())
+    assert len(list((previous / "reports").glob("*.rc"))) > 1
+
+    monkeypatch.setenv("TEST_KLT_MODE", "interrupt")
+    process = subprocess.Popen(driver, start_new_session=True)
+    try:
+        deadline = time.monotonic() + 10
+        while not Path("runner-started").exists() and process.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert Path("runner-started").is_file()
+        started = Path("runner-started").read_text()
+        current = Path((worker.SCRATCH / f"latest-{kind}").read_text().strip())
+        assert current != previous
+        attempt = _new_attempt(worker)
+        if kind == "run":
+            assert attempt["invocation"] == str(current)
+            rows = attempt["runs"]
+        else:
+            assert attempt["control_invocation"] == str(current)
+            rows = {row["test"]: row for row in attempt["zero_delay_controls"]}
+        assert rows[started]["status"] == "incomplete"
+        assert chk.sha256(Path(rows[started]["request_snapshot"])) == rows[started]["request_sha256"]
+        assert all(row["status"] == "not_started" for name, row in rows.items() if name != started)
+        assert all("raw_report_sha256" not in row for name, row in rows.items() if name != started)
+        log = rows[started]["test_icarus.log"]
+        assert gzip.decompress(Path(log["path"]).read_bytes()) == f"interrupt {started}\n".encode()
+        if kind == "run":
+            wrapper = rows[started]["klt_generated"]["klt_sdf_annotate.v"]
+            assert wrapper["sha256"] == _sha(f"interrupt {started}\n".encode())
+            assert all("klt_generated" not in row for name, row in rows.items() if name != started)
+        assert len(list((previous / "reports").glob("*.rc"))) > 1
+    finally:
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        process.wait(timeout=10)
+
+
+def test_reexport_excludes_reports_from_old_sdf(worker):
+    previous = _new_attempt(worker)
+    assert previous["runs"][TESTS[0]]["status"] == "reported"
+    Path("engine.sdf").write_bytes(_sdf("(INTERCONNECT u2.Z out (3:4:5))"))
+    subprocess.run(["bash", "verification/fv/run_post_layout.sh", "sdf"], check=True)
+    attempt = _new_attempt(worker)
+    assert attempt["sdf_export"]["sdf"]["sha256"] != previous["sdf_export"]["sdf"]["sha256"]
+    assert attempt["invocation"] is None
+    assert all(row["status"] == "not_started" for row in attempt["runs"].values())
+    assert all("raw_report_sha256" not in row for row in attempt["runs"].values())
+
+
+@pytest.mark.parametrize("kind", ["run", "control"])
+def test_tool_refusal_preserves_exit_and_stderr(worker, monkeypatch, kind):
+    _prepare_driver(worker, monkeypatch)
+    monkeypatch.setenv("TEST_KLT_MODE", "refuse")
+    result = subprocess.run(["bash", "verification/fv/run_post_layout.sh", kind])
+    assert result.returncode != 0
+    attempt = _new_attempt(worker)
+    rows = attempt["runs"].values() if kind == "run" else attempt["zero_delay_controls"]
+    for row in rows:
+        assert row["status"] == "tool_failed"
+        assert row["exit_code"] == 1
+        assert chk.sha256(Path(row["request_snapshot"])) == row["request_sha256"]
+        diagnostic = row["diagnostic"]
+        assert b"SDF time unit 1ps cannot be represented" in Path(diagnostic["path"]).read_bytes()
+        assert chk.sha256(Path(diagnostic["path"])) == diagnostic["sha256"]
+        assert "test_icarus.log" not in row

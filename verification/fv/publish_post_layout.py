@@ -4,8 +4,8 @@
 
 Called by `verification/fv/run_post_layout.sh record` after `run`. For every
 post-layout request it reads the raw klt functional-verification report under
-flow/build/post-layout/reports/, validates it with check_post_layout.py's
-rules, and copies its exact bytes to manifests/reports/post-layout/. Klt
+the current invocation under flow/build/post-layout/, validates it with
+check_post_layout.py's rules, and copies its exact bytes to manifests/reports/post-layout/. Klt
 includes the repository path and digest of the SDF in the report. The record
 also binds the SDF export (inputs, digests, the OpenROAD transcript, the STA
 basis of the same session) and the per-run conditions, and the block manifest's item-7
@@ -70,12 +70,33 @@ def export_record(stage, archive):
     return {"archive": archive.as_posix(), "inputs": receipt.get("inputs"), "sdf_export": export}
 
 
-def archive_run_logs(name, bundle, problems):
+def current_invocation(kind, record):
+    """Select only outputs captured with the current export (or zero-delay sources)."""
+    try:
+        value = (SCRATCH / f"latest-{kind}").read_text().strip()
+        directory = chk.invocation_path(value, kind)
+        if directory is None:
+            return None
+        inputs = record["inputs"]
+        entries = [inputs["netlist"], *inputs["cell_models"]]
+        expected = "".join(f"{entry['sha256']}  {entry['path']}\n" for entry in entries)
+        if (directory / "sources.sha256").read_text() != expected:
+            return None
+        if kind == "run" and (
+                (directory / "export.sha256").read_text().strip() != _sha(EXPORT_RECEIPT)
+                or (directory / "sdf.sha256").read_text().strip() != record["sdf_export"]["sdf"]["sha256"]):
+            return None
+        return directory
+    except (OSError, KeyError, TypeError):
+        return None
+
+
+def archive_run_logs(directory, name, bundle, problems):
     """Snapshot the logs for the offline check against the report's digests."""
     bundle.mkdir()
     errors = 0
     for filename in chk.LOG_FILES.values():
-        log = SCRATCH / name / filename
+        log = directory / name / filename
         try:
             with log.open("rb") as src, gzip.open(bundle / (filename + ".gz"), "wb") as dst:
                 for line in src:
@@ -103,6 +124,13 @@ def stage_evidence(stage, archive):
                          "under environment.sdf.dropped.iopath_interconnect_only, and the full-delay "
                          "timing of the same OpenROAD session is sdf_export.sta_basis"},
               "runs": {}}
+    chk.record_problems(record, problems, stage)
+    if problems:
+        _fail("\n".join(problems))
+    directory = current_invocation("run", record)
+    if directory is None:
+        _fail("no run invocation matches the current export and sources; run 'run_post_layout.sh run'")
+    record["invocation"] = directory.as_posix()
     tests = [t["name"] for t in json.loads((ROOT / chk.RTL_TOP).read_text())["tests"]]
     if tests != [b["test"] for b in suite.POST_LAYOUT]:
         _fail("the pre-layout top report and suite.POST_LAYOUT name different tests")
@@ -118,7 +146,7 @@ def stage_evidence(stage, archive):
         for kind, name, positive in (("positive", test, True), ("negative", f"{test}.negative", False)):
             if not positive and test not in chk.NEGATIVE_TESTS:
                 continue
-            raw_path = SCRATCH / "reports" / f"{name}.json"
+            raw_path = directory / "reports" / f"{name}.json"
             try:
                 raw_bytes = raw_path.read_bytes()
                 report = json.loads(raw_bytes)
@@ -128,7 +156,7 @@ def stage_evidence(stage, archive):
             if not isinstance(report, dict):
                 problems.append(f"{raw_path}: expected a functional-verification report object")
                 continue
-            captured = SCRATCH / "reports" / f"{name}.oracle"
+            captured = directory / "reports" / f"{name}.oracle"
             try:
                 run_oracle = captured.read_text().strip()
             except OSError:
@@ -142,6 +170,14 @@ def stage_evidence(stage, archive):
             expected = suite.post_layout_request(bench, {} if positive else {"TOP_NEGATIVE": "1"})
             if chk.load(request, problems, "the generated request") != expected:
                 problems.append(f"{request}: differs from suite.post_layout_request")
+                continue
+            try:
+                captured_request = (directory / "reports" / f"{name}.request.sha256").read_text().strip()
+                exit_code = (directory / "reports" / f"{name}.rc").read_text().strip()
+            except OSError:
+                captured_request = exit_code = None
+            if captured_request != _sha(request) or exit_code != ("0" if positive else "3"):
+                problems.append(f"{raw_path}: missing completed run of the current request")
                 continue
             local = []
             chk.report_problems(raw_path, report, record, test, positive, local)
@@ -162,7 +198,7 @@ def stage_evidence(stage, archive):
                 "raw_report_sha256": digest,
                 "oracle_sha256": run_oracle,
                 **chk.annotation_summary(report["environment"]["sdf"], record["sdf_export"].get("sdf")),
-                "vpi_errors": archive_run_logs(name, stage / archive / name, problems),
+                "vpi_errors": archive_run_logs(directory, name, stage / archive / name, problems),
                 "sim_time_ns": report["tests"][0].get("sim_time_ns"),
                 "real_time_s": report["tests"][0].get("real_time_s"),
             }
@@ -180,47 +216,94 @@ def stage_evidence(stage, archive):
         _fail("\n".join(problems))
 
 
+def snapshot_bytes(path):
+    """An optional artifact may disappear while its producer is still running."""
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def attempt_run(stage, bundle, directory, name, request, *, control=False):
+    """Snapshot one started process, including stderr even if klt emitted no report."""
+    entry = {"request": request.as_posix(), "status": "not_started"}
+    if directory is None:
+        return entry
+    reports = directory / "reports"
+    started = reports / f"{name}.request.sha256"
+    if not started.is_file():
+        return entry
+    started_at = datetime.fromtimestamp(started.stat().st_mtime, timezone.utc)
+    entry.update(status="incomplete", request_sha256=started.read_text().strip(),
+                 started_at=started_at.isoformat(), observed_until=datetime.now(timezone.utc).isoformat())
+    dest = stage / bundle
+    dest.mkdir(parents=True, exist_ok=True)
+    captured = snapshot_bytes(reports / f"{name}.request.json")
+    if captured is not None:
+        (dest / "request.json").write_bytes(captured)
+        entry["request_snapshot"] = (bundle / "request.json").as_posix()
+    exit_file = reports / f"{name}.rc"
+    if exit_file.is_file():
+        entry["exit_code"] = int(exit_file.read_text())
+        entry["status"] = "tool_failed" if entry["exit_code"] else "finished_without_report"
+        entry["finished_at"] = datetime.fromtimestamp(exit_file.stat().st_mtime, timezone.utc).isoformat()
+
+    data = snapshot_bytes(reports / f"{name}.json")
+    if data is not None:
+        (dest / "report.json").write_bytes(data)
+        entry.update(raw_report=(bundle / "report.json").as_posix(),
+                     raw_report_sha256=hashlib.sha256(data).hexdigest())
+        try:
+            raw = json.loads(data)
+        except ValueError:
+            raw = None
+        if (isinstance(raw, dict) and isinstance(raw.get("tests"), list)
+                and all(isinstance(test, dict) for test in raw["tests"])):
+            env = raw.get("environment")
+            entry.update(status="reported", klt_status=raw.get("status"),
+                         passed_count=raw.get("passed_count"), failed_count=raw.get("failed_count"),
+                         skipped_count=raw.get("skipped_count"),
+                         tests=[{k: t.get(k) for k in ("name", "status", "sim_time_ns", "real_time_s")}
+                                for t in raw["tests"]],
+                         environment_sdf=env.get("sdf") if isinstance(env, dict) else None)
+
+    error = reports / (f"{name}.err" if control else f"{name}.error.json")
+    data = snapshot_bytes(error)
+    if data is not None:
+        (dest / "stderr").write_bytes(data)
+        entry["diagnostic"] = {"path": (bundle / "stderr").as_posix(),
+                               "sha256": hashlib.sha256(data).hexdigest()}
+    output = directory / "out" / name if control else directory / name
+    for filename in chk.LOG_FILES.values():
+        log = output / filename
+        data = snapshot_bytes(log)
+        if data is not None:
+            compressed = filename + ".gz"
+            (dest / compressed).write_bytes(gzip.compress(data))
+            entry[filename] = {"path": (bundle / compressed).as_posix(),
+                               "sha256": hashlib.sha256(data).hexdigest()}
+            if filename == "test_icarus.log":
+                entry.update(vpi_errors=data.count(b"VPI error:"),
+                             last_line=data.decode(errors="replace").strip().splitlines()[-1][:160]
+                             if data.strip() else "")
+    if not control:
+        generated = {}
+        for filename in ("klt_sdf_interconnect_only.sdf", "klt_sdf_safe.sdf", "klt_sdf_deferred_bus_ports.sdf",
+                         "klt_sdf_annotate.v", "klt_sdf_dut_wrapper.v"):
+            path = output / filename
+            data = snapshot_bytes(path)
+            if data is not None:
+                generated[filename] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                if path.suffix == ".v":
+                    (dest / filename).write_bytes(data)
+                    generated[filename]["path"] = (bundle / filename).as_posix()
+        if generated:
+            entry["klt_generated"] = generated
+    return entry
+
+
 def stage_attempt(stage, archive):
-    """Preserve an incomplete run with its export, annotation artifacts and zero-delay controls."""
-    import time
-    now = time.time()
-    tests = [t["name"] for t in json.loads((ROOT / chk.RTL_TOP).read_text())["tests"]]
-    rows = suite.POST_LAYOUT + [dict(n, test=n["base"]) for n in suite.POST_LAYOUT_NEGATIVE]
-    runs = {}
-    for row in rows:
-        name = row["name"]
-        raw_path = SCRATCH / "reports" / f"{name}.json"
-        log = SCRATCH / name / "test_icarus.log"
-        entry = {"request": (chk.REQUESTS / f"{name}.json").as_posix(),
-                 "request_sha256": _sha(ROOT / chk.REQUESTS / f"{name}.json"),
-                 "test": row["test"], "negative": name.endswith(".negative")}
-        if raw_path.is_file():
-            try:
-                raw = json.loads(raw_path.read_text())
-                entry.update(status="reported", klt_status=raw.get("status"),
-                             tests=[{k: t.get(k) for k in ("name", "status", "sim_time_ns", "real_time_s")}
-                                    for t in raw.get("tests", [])],
-                             environment_sdf=raw.get("environment", {}).get("sdf"),
-                             raw_report_sha256=_sha(raw_path))
-            except (OSError, ValueError, AttributeError):
-                entry["status"] = "incomplete"
-        else:
-            entry["status"] = "incomplete"
-        if log.is_file():
-            text = log.read_text()
-            entry.update(test_log_sha256=_sha(log),
-                         vpi_errors=text.count("VPI error:"),
-                         transcript_started=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(log.stat().st_ctime)),
-                         observed_until=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),
-                         seconds_since_last_transcript_write=round(now - log.stat().st_ctime),
-                         last_line=text.strip().splitlines()[-1][:160] if text.strip() else "")
-        runs[name] = entry
-    generated = {}
-    for name in ("klt_sdf_interconnect_only.sdf", "klt_sdf_safe.sdf", "klt_sdf_deferred_bus_ports.sdf",
-                 "klt_sdf_annotate.v", "klt_sdf_dut_wrapper.v"):
-        path = SCRATCH / tests[0] / name
-        if path.is_file():
-            generated[name] = {"bytes": path.stat().st_size, "sha256": _sha(path)}
+    """Preserve the current attempt even when the export has no positive wire delays."""
     record = {"schema": chk.SCHEMA, "issue": 44, "outcome": "attempt",
               "route_outputs_receipt": chk.RECEIPT.as_posix(), **export_record(stage, archive),
               "annotation": {
@@ -231,42 +314,40 @@ def stage_attempt(stage, archive):
                          "cells keep the models' own zero delay and the back-annotated timing is the "
                          "detailed-route net delay; the full-delay timing of the same OpenROAD session "
                          "is sdf_export.sta_basis"},
-              "sdf_counts": _sdf_counts(), "klt_generated": generated, "runs": runs,
-              "zero_delay_controls": []}
-    controls = sorted((SCRATCH / "zero_delay" / "reports").glob("*.json")) \
-        if (SCRATCH / "zero_delay" / "reports").is_dir() else []
-    for control in controls:
-        try:
-            raw = json.loads(control.read_text())
-        except (OSError, ValueError):
-            continue
-        if not isinstance(raw, dict) or "tests" not in raw:
-            continue
-        (stage / archive / "zero_delay").mkdir(exist_ok=True)
-        shutil.copy2(control, stage / archive / "zero_delay" / control.name)
-        record["zero_delay_controls"].append({
-            "path": (archive / "zero_delay" / control.name).as_posix(), "sha256": _sha(control),
-            "status": raw.get("status"), "passed_count": raw.get("passed_count"),
-            "failed_count": raw.get("failed_count"), "skipped_count": raw.get("skipped_count"),
-            "environment_sdf": raw.get("environment", {}).get("sdf"),
-            "tests": [{k: t.get(k) for k in ("name", "status", "sim_time_ns", "real_time_s")}
-                      for t in raw.get("tests", [])]})
-    for name in ("klt_sdf_annotate.v", "klt_sdf_dut_wrapper.v"):
-        path = SCRATCH / tests[0] / name
-        if path.is_file():
-            shutil.copy2(path, stage / archive / name)
-    (stage / archive / "attempt.json").write_text(json.dumps(record, indent=2) + "\n")
+              "sdf_counts": _sdf_counts(), "runs": {}, "zero_delay_controls": []}
     problems = []
-    chk.record_problems(record, problems, stage)
+    chk.record_problems(record, problems, stage, allow_zero_delay=True)
     if problems:
         _fail("\n".join(problems))
+    directory = current_invocation("run", record)
+    record["invocation"] = directory.as_posix() if directory else None
+    rows = suite.POST_LAYOUT + [dict(n, test=n["base"]) for n in suite.POST_LAYOUT_NEGATIVE]
+    for row in rows:
+        name = row["name"]
+        entry = attempt_run(stage, archive / name, directory, name, chk.REQUESTS / f"{name}.json")
+        entry.update(test=row["test"], negative=name.endswith(".negative"))
+        record["runs"][name] = entry
+    controls = current_invocation("control", record)
+    record["control_invocation"] = controls.as_posix() if controls else None
+    if controls is not None:
+        for row in suite.POST_LAYOUT:
+            name = row["name"]
+            request = controls / "requests" / f"{name}.json"
+            entry = attempt_run(stage, archive / "zero_delay" / name, controls, name, request, control=True)
+            entry["test"] = name
+            record["zero_delay_controls"].append(entry)
+    (stage / archive / "attempt.json").write_text(json.dumps(record, indent=2) + "\n")
 
 
 def main(incomplete=False):
     SCRATCH.mkdir(parents=True, exist_ok=True)
     prefix = datetime.now(timezone.utc).strftime("%Y-%m-%d-sdf-")
-    with (SCRATCH / "publish.lock").open("a") as lock, tempfile.TemporaryDirectory(
-            prefix=prefix, dir=SCRATCH) as temp:
+    with (
+        (SCRATCH / "inputs.lock").open("a") as inputs_lock,
+        (SCRATCH / "publish.lock").open("a") as lock,
+        tempfile.TemporaryDirectory(prefix=prefix, dir=SCRATCH) as temp,
+    ):
+        fcntl.flock(inputs_lock, fcntl.LOCK_SH)
         fcntl.flock(lock, fcntl.LOCK_EX)
         stage = Path(temp)
         archive = RECORDS / stage.name

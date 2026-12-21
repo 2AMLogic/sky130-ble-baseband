@@ -210,7 +210,7 @@ def archive_path(record):
     return None
 
 
-def record_problems(record, problems, evidence_root):
+def record_problems(record, problems, evidence_root, *, allow_zero_delay=False):
     if not isinstance(record, dict):
         problems.append(f"{RECORD}: expected a record object")
         return
@@ -284,7 +284,9 @@ def record_problems(record, problems, evidence_root):
             _entry_problems(f"sdf_export.{key}", entry, problems, on_disk=key != "sdf")
     sdf = export.get("sdf")
     coverage = interconnect_coverage(sdf)
-    if coverage is None or coverage["nonzero_typ"] == 0:
+    if coverage is None:
+        problems.append(f"{RECORD}: sdf_export.sdf must record valid INTERCONNECT coverage")
+    elif not allow_zero_delay and coverage["nonzero_typ"] == 0:
         problems.append(f"{RECORD}: sdf_export.sdf must record INTERCONNECT coverage with "
                         "at least one nonzero typical delay")
     sdf_path = ROOT / SDF
@@ -412,11 +414,20 @@ def annotation_summary(sdf, export_sdf):
     return summary
 
 
-def log_problems(label, env, run, archive, name, evidence_root, problems):
+def invocation_path(value, kind):
+    """Recognize a driver-created, repository-relative invocation directory."""
+    if isinstance(value, str):
+        path = Path(value)
+        if path.parent == Path(SDF).parent and re.fullmatch(rf"{kind}\.[a-zA-Z0-9]{{8}}", path.name):
+            return path
+    return None
+
+
+def log_problems(label, env, run, invocation, archive, name, evidence_root, problems):
     """Re-scan both archived logs and compare their uncompressed bytes with klt's pins."""
     for key, filename in LOG_FILES.items():
         ref = env.get(key)
-        source = Path("flow/build/post-layout") / name / filename
+        source = invocation / name / filename
         if not isinstance(ref, dict) or ref.get("scope") != "repo" or ref.get("path") != str(source):
             problems.append(f"{label}: expected environment.{key} to name {source}")
             continue
@@ -544,6 +555,9 @@ def check_evidence(evidence_root):
             problems.append(f"{RECORD}: oracle does not match the bench, harness and trace-oracle files "
                             "of this checkout (a bench or oracle edit after the runs; re-run and re-record)")
     archive = archive_path(record) if isinstance(record, dict) else None
+    invocation = invocation_path(record.get("invocation"), "run") if isinstance(record, dict) else None
+    if invocation is None:
+        problems.append(f"{RECORD}: expected a post-layout run invocation directory")
     export = record.get("sdf_export") if isinstance(record, dict) else None
     export_sdf = export.get("sdf") if isinstance(export, dict) else None
     rtl = load(ROOT / RTL_TOP, problems, "the pre-layout top report")
@@ -590,8 +604,8 @@ def check_evidence(evidence_root):
                                 f"{run.get('report_sha256')!r} (re-record the run)")
             env = rep.get("environment") if isinstance(rep, dict) else None
             if isinstance(env, dict):
-                if archive is not None:
-                    log_problems(path, env, run, archive, test + suffix, evidence_root, problems)
+                if archive is not None and invocation is not None:
+                    log_problems(path, env, run, invocation, archive, test + suffix, evidence_root, problems)
                 sdf = env.get("sdf")
                 if isinstance(sdf, dict) and isinstance(sdf.get("dropped"), dict):
                     for key, value in annotation_summary(sdf, export_sdf).items():
