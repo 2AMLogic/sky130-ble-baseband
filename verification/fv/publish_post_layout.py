@@ -230,6 +230,20 @@ def snapshot_bytes(path):
         return None
 
 
+VPI_ERROR = re.compile(r"^VPI error: (.*)\n\tport1 = (\S+?), port1_has_index = \d+, port1_bit_index = \d+"
+                       r"\n\tport2 = (\S+?), port2_has_index = \d+, port2_bit_index = \d+", re.M)
+
+
+def vpi_diagnostics(text):
+    """The unapplied-pin reports of one simulation transcript, by message and pin pair."""
+    counts = {}
+    for message, port1, port2 in VPI_ERROR.findall(text):
+        key = (message.strip(), port1, port2)
+        counts[key] = counts.get(key, 0) + 1
+    return [{"message": message, "port1": port1, "port2": port2, "count": count}
+            for (message, port1, port2), count in sorted(counts.items())]
+
+
 def attempt_run(stage, bundle, directory, name, request, *, control=False):
     """Snapshot one started process, including stderr even if klt emitted no report."""
     entry = {"request": request.as_posix(), "status": "not_started"}
@@ -263,7 +277,7 @@ def attempt_run(stage, bundle, directory, name, request, *, control=False):
     entry.update(oracle_sha256=digest, oracle_verified=digest is not None and digest == verified)
 
     data = snapshot_bytes(reports / f"{name}.json")
-    if data is not None:
+    if data:
         (dest / "report.json").write_bytes(data)
         entry.update(raw_report=(bundle / "report.json").as_posix(),
                      raw_report_sha256=hashlib.sha256(data).hexdigest())
@@ -285,7 +299,7 @@ def attempt_run(stage, bundle, directory, name, request, *, control=False):
 
     error = reports / (f"{name}.err" if control else f"{name}.error.json")
     data = snapshot_bytes(error)
-    if data is not None:
+    if data:
         (dest / "stderr").write_bytes(data)
         entry["diagnostic"] = {"path": (bundle / "stderr").as_posix(),
                                "sha256": hashlib.sha256(data).hexdigest()}
@@ -299,9 +313,10 @@ def attempt_run(stage, bundle, directory, name, request, *, control=False):
             entry[filename] = {"path": (bundle / compressed).as_posix(),
                                "sha256": hashlib.sha256(data).hexdigest()}
             if filename == "test_icarus.log":
+                text = data.decode(errors="replace")
                 entry.update(vpi_errors=data.count(b"VPI error:"),
-                             last_line=data.decode(errors="replace").strip().splitlines()[-1][:160]
-                             if data.strip() else "")
+                             vpi_diagnostics=vpi_diagnostics(text),
+                             last_line=text.strip().splitlines()[-1][:160] if data.strip() else "")
     if not control:
         generated = {}
         for filename in ("klt_sdf_interconnect_only.sdf", "klt_sdf_safe.sdf", "klt_sdf_deferred_bus_ports.sdf",
@@ -310,11 +325,18 @@ def attempt_run(stage, bundle, directory, name, request, *, control=False):
             data = snapshot_bytes(path)
             if data is not None:
                 generated[filename] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                if path.suffix == ".sdf":
+                    generated[filename]["interconnect"] = data.count(b"(INTERCONNECT ")
                 if path.suffix == ".v":
                     (dest / filename).write_bytes(data)
                     generated[filename]["path"] = (bundle / filename).as_posix()
         if generated:
             entry["klt_generated"] = generated
+    data = snapshot_bytes(reports / f"{name}.pilot.json")
+    if data is not None:
+        (dest / "pilot.json").write_bytes(data)
+        entry["pilot"] = {"path": (bundle / "pilot.json").as_posix(),
+                          "sha256": hashlib.sha256(data).hexdigest(), **json.loads(data)}
     return entry
 
 

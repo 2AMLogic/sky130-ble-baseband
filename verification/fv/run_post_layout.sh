@@ -9,7 +9,11 @@
 #   run_post_layout.sh sdf       OpenROAD: extract the detailed-route SPEF, read it, write the SDF
 #   run_post_layout.sh requests  regenerate manifests/requests/post-layout/
 #   run_post_layout.sh run       klt functional-verification on every post-layout request
-#   run_post_layout.sh control   every top test on the routed netlist at zero delay, one process each (the control)
+#   run_post_layout.sh control [NAME...]  the top tests (every one, or the named ones) on the routed netlist at
+#                                zero delay, one process each (the control)
+#   run_post_layout.sh pilot REQUEST [BUDGET]
+#                                one annotated request, one worker in a session of its own, stopped
+#                                BUDGET seconds (default and at most 3600) after the simulator launches
 #   run_post_layout.sh record    validate the runs, publish the reports and the record under
 #                                manifests/reports/post-layout/, cite item 7, regenerate the verdict
 #   run_post_layout.sh check     the committed evidence; no OpenROAD, klt, PDK or simulator
@@ -192,22 +196,145 @@ run() {
     run_requests "$dir" run "$REQUESTS"/*.json
 }
 
-# control: every test of the top bench on the routed netlist at zero delay,
-# one process each, no SDF -- the control the attempt record keeps beside the
-# annotated runs. Scratch request documents under flow/build/.
+# pilot: one request, one worker, a finite budget counted from the launch of
+# the simulator. The worker leads its own session, so the budget stops the
+# tool and the simulator together. reports/<name>.pilot.json keeps the stage
+# marks as first observed in that session, the simulator's CPU time and memory
+# once a minute, the exit status and the input identities.
+pilot() {
+    local req=$1 budget=${2:-3600} dir name worker stage now sim= build= rc
+    local start end outcome=finished pidfile samples next=0 klt_version
+    [ -s "$SCRATCH/sdf_export/export.json" ] || die "no export receipt; run 'run_post_layout.sh sdf' first"
+    [ -s "$SDF" ] || die "no SDF at $SDF; run 'run_post_layout.sh sdf' first"
+    [ -f "$req" ] || die "no request $req"
+    [[ "$budget" =~ ^[1-9][0-9]*$ ]] && [ "$budget" -le 3600 ] || die "the budget is 1..3600 seconds"
+    dir=$(new_invocation run)
+    icarus_preflight
+    klt_version=$(klt --version) || die "cannot run the pinned $KLT_PIN"
+    name=$(basename "$req" .json)
+    pidfile=$dir/reports/$name.pilot.pid
+    samples=$dir/reports/$name.pilot.samples
+    export dir req name KLT_PIN COCOTB NUMPY
+    export -f run_one klt sha die
+    setsid bash -c 'echo $$ > "$dir/reports/$name.pilot.pid"; run_one "$dir" "$req" "$name" 0 run' \
+        > "$dir/reports/$name.pilot.log" 2>&1 &
+    now=$EPOCHSECONDS
+    while [ ! -s "$pidfile" ]; do
+        [ $((EPOCHSECONDS - now)) -lt 60 ] || die "the pilot worker did not start"
+        sleep 1
+    done
+    worker=$(cat "$pidfile")
+    start=$now
+    while kill -0 "$worker" 2>/dev/null; do
+        now=$EPOCHSECONDS
+        stage=$(ps -o comm= -s "$worker" 2>/dev/null | grep -x -m1 -e iverilog -e vvp || true)
+        [ -n "$build" ] || [ "$stage" != iverilog ] || build=$now
+        [ "$stage" = vvp ] || { sleep 5; continue; }
+        sim=${sim:-$now}
+        if [ $((now - sim)) -ge "$budget" ]; then
+            outcome=timeout
+            kill -TERM -- "-$worker" 2>/dev/null || true
+            sleep 15
+            kill -KILL -- "-$worker" 2>/dev/null || true
+            break
+        fi
+        if [ "$now" -ge "$next" ]; then
+            next=$((now + 60))
+            echo "$now $(ps -o comm=,time=,rss= -s "$worker" | awk '$1 == "vvp" {print $2, $3; exit}')" \
+                >> "$samples"
+        fi
+        sleep 5
+    done
+    end=$EPOCHSECONDS
+    wait "$worker" 2>/dev/null || true
+    rc=$(cat "$dir/reports/$name.rc" 2>/dev/null || echo none)
+    python3 - "$dir" "$name" "$budget" "$start" "${build:-0}" "${sim:-0}" "$end" "$outcome" "$rc" "$req" "$SDF" \
+        "$klt_version" "$COCOTB" "$NUMPY" "$SCRATCH/sdf_export/export.json" <<'PY'
+import hashlib
+import json
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, "verification/fv")
+import check_post_layout as chk
+
+d, name = Path(sys.argv[1]), sys.argv[2]
+budget, start, build, sim, end = map(int, sys.argv[3:8])
+outcome, rc, req, sdf, klt_version, cocotb, numpy, export_receipt = sys.argv[8:16]
+
+
+def stamp(epoch):
+    return datetime.fromtimestamp(epoch, timezone.utc).isoformat() if epoch else None
+
+
+def digest_without_date(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for line in handle:
+            digest.update(b"(DATE)\n" if line.startswith(b" (DATE ") else line)
+    return digest.hexdigest()
+
+
+samples = d / "reports" / f"{name}.pilot.samples"
+rows = [line.split() for line in samples.read_text().splitlines()] if samples.is_file() else []
+icarus = subprocess.check_output(["iverilog", "-V"], text=True, stderr=subprocess.STDOUT).splitlines()[0]
+record = {
+    "schema": "sky130-ble-baseband.post_layout_pilot/1",
+    "issue": 44,
+    "request": req,
+    "request_sha256": chk.sha256(req),
+    "budget_s": budget,
+    "outcome": outcome,
+    "exit_code": int(rc) if rc.isdigit() else None,
+    "tools": {"klt": klt_version.strip(), "icarus": icarus.strip(), "cocotb": cocotb, "numpy": numpy},
+    "inputs": {
+        "netlist_sha256": chk.sha256(chk.NETLIST),
+        "cell_models_sha256": [chk.sha256(path) for path in chk.MODELS],
+        "sdf": {**chk.sdf_entry(Path(sdf)), "sha256_without_date": digest_without_date(sdf)},
+        "export_receipt_sha256": chk.sha256(export_receipt),
+    },
+    "stages": {
+        "started": stamp(start),
+        "build_first_seen": stamp(build),
+        "simulator_first_seen": stamp(sim),
+        "ended": stamp(end),
+        "to_build_s": build - start if build else None,
+        "build_s": sim - build if build and sim else None,
+        "simulator_s": end - sim if sim else None,
+    },
+    "simulator_samples": [{"at": stamp(int(t)), "cpu_time": c, "rss_kb": int(r)} for t, c, r in rows],
+}
+out = d / "reports" / f"{name}.pilot.json"
+out.write_text(json.dumps(record, indent=2) + "\n")
+print(f"{name}: {outcome}, exit {record['exit_code']}, stages {json.dumps(record['stages'])}")
+print(f"pilot record: {out}")
+PY
+}
+
+# control [NAME...]: every test of the top bench, or the named tests, on the
+# routed netlist at zero delay, one process each, no SDF -- the control the
+# attempt record keeps beside the annotated runs. Scratch request documents
+# under flow/build/.
 control() {
     local dir
     [ -s "$NETLIST" ] || die "no netlist at $NETLIST; run 'run_post_layout.sh inputs' first"
     dir=$(new_invocation control)
     icarus_preflight
     mkdir -p "$dir/requests"
-    ${PYTHON:-.venv/bin/python} - "$dir" <<'PY'
+    ${PYTHON:-.venv/bin/python} - "$dir" "$@" <<'PY'
 import json, sys
 from pathlib import Path
 sys.path.insert(0, "verification/fv")
 import suite
 d = Path(sys.argv[1]).resolve()
+selected = set(sys.argv[2:])
+unknown = selected - {b["name"] for b in suite.POST_LAYOUT}
+assert not unknown, f"not top tests of suite.POST_LAYOUT: {sorted(unknown)}"
 for b in suite.POST_LAYOUT:
+    if selected and b["name"] not in selected:
+        continue
     req = suite.post_layout_request(b, relative_to=d / "requests")
     del req["options"]["sdf"]
     (d / "requests" / f"{b['name']}.json").write_text(json.dumps(req, indent=2) + "\n")
@@ -229,7 +356,7 @@ check() {
 # Serialize mutations to the shared route, models and SDF. Attempt publication
 # takes the same shared lock, allowing a snapshot of an in-progress invocation.
 case "${1:-}" in
-    inputs|sdf|run|control)
+    inputs|sdf|run|control|pilot)
         mkdir -p "$SCRATCH"
         exec 9>"$SCRATCH/inputs.lock"
         case "$1" in inputs|sdf) flock -x 9 ;; *) flock -s 9 ;; esac
@@ -241,8 +368,9 @@ case "${1:-}" in
     sdf) sdf ;;
     requests) requests ;;
     run) run ;;
-    control) control ;;
+    control) shift; control "$@" ;;
+    pilot) shift; pilot "$@" ;;
     record) shift; record "$@" ;;
     check) check ;;
-    *) die "usage: verification/fv/run_post_layout.sh {inputs|sdf|requests|run|control|record [--attempt]|check}" ;;
+    *) die "usage: verification/fv/run_post_layout.sh {inputs|sdf|requests|run|control|pilot REQUEST [BUDGET]|record [--attempt]|check}" ;;
 esac

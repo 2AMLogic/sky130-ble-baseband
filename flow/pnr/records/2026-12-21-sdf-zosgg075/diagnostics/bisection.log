@@ -1,0 +1,33 @@
+2026-12-21T05:40:28Z
+candidates: 17354
+step 1: testing [0, 8677) of [0, 17354)
+diagnostic after 34s: VPI errors 1; []
+step 2: testing [0, 4338) of [0, 8677)
+diagnostic after 36s: VPI errors 1; []
+step 3: testing [0, 2169) of [0, 4338)
+diagnostic after 42s: VPI errors 1; ['SDF ERROR: /home/ubuntu/GitHub/sky130-ble-baseband/.loom/worktrees/issue-44/flow/build/post-layout/bis000000000/top_le1m_tx/klt_sdf_safe.sdf:304: Could not find intermodpath!']
+step 4: testing [0, 1084) of [0, 2169)
+diagnostic after 42s: VPI errors 1; ['SDF ERROR: /home/ubuntu/GitHub/sky130-ble-baseband/.loom/worktrees/issue-44/flow/build/post-layout/bis000000000/top_le1m_tx/klt_sdf_safe.sdf:304: Could not find intermodpath!']
+step 5: testing [0, 542) of [0, 1084)
+diagnostic after 46s: VPI errors 1; ['SDF ERROR: /home/ubuntu/GitHub/sky130-ble-baseband/.loom/worktrees/issue-44/flow/build/post-layout/bis000000000/top_le1m_tx/klt_sdf_safe.sdf:304: Could not find intermodpath!']
+step 6: testing [0, 271) of [0, 542)
+diagnostic after 44s: VPI errors 1; ['SDF ERROR: /home/ubuntu/GitHub/sky130-ble-baseband/.loom/worktrees/issue-44/flow/build/post-layout/bis000000000/top_le1m_tx/klt_sdf_safe.sdf:304: Could not find intermodpath!']
+step 7: testing [0, 135) of [0, 271)
+clean after 64s: VPI errors 0; []
+step 8: testing [135, 203) of [135, 271)
+clean after 52s: VPI errors 1; ['SDF ERROR: /home/ubuntu/GitHub/sky130-ble-baseband/.loom/worktrees/issue-44/flow/build/post-layout/bis000000000/top_le1m_tx/klt_sdf_safe.sdf:169: Could not find intermodpath!']
+step 9: testing [135, 169) of [135, 203)
+diagnostic after 30s: VPI errors 1; ['SDF ERROR: /home/ubuntu/GitHub/sky130-ble-baseband/.loom/worktrees/issue-44/flow/build/post-layout/bis000000000/top_le1m_tx/klt_sdf_safe.sdf:169: Could not find intermodpath!']
+step 10: testing [135, 152) of [135, 169)
+diagnostic after 32s: VPI errors 1; ['SDF ERROR: /home/ubuntu/GitHub/sky130-ble-baseband/.loom/worktrees/issue-44/flow/build/post-layout/bis000000000/top_le1m_tx/klt_sdf_safe.sdf:169: Could not find intermodpath!']
+step 11: testing [135, 143) of [135, 152)
+clean after 52s: VPI errors 0; []
+step 12: testing [143, 147) of [143, 152)
+clean after 60s: VPI errors 0; []
+step 13: testing [147, 149) of [147, 152)
+diagnostic after 36s: VPI errors 1; ['SDF ERROR: /home/ubuntu/GitHub/sky130-ble-baseband/.loom/worktrees/issue-44/flow/build/post-layout/bis000000000/top_le1m_tx/klt_sdf_safe.sdf:157: Could not find intermodpath!']
+step 14: testing [147, 148) of [147, 149)
+diagnostic after 32s: VPI errors 1; ['SDF ERROR: /home/ubuntu/GitHub/sky130-ble-baseband/.loom/worktrees/issue-44/flow/build/post-layout/bis000000000/top_le1m_tx/klt_sdf_safe.sdf:157: Could not find intermodpath!']
+FAILING ENTRY: (INTERCONNECT u_host\/_6_.Y u_host\/u_irq\/_093_.B1 (0.008:0.008:0.008) (0.008:0.008:0.008))
+rc=0
+2026-12-21T05:50:44Z
