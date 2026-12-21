@@ -1,0 +1,19 @@
+{
+  "started_utc": "2026-12-21T07:08:11Z",
+  "request_sha256": "0414d9e45b879c28d6112d9f7bfbd89fa64b745dd138d741c01b73e634ed2003",
+  "flow": {
+    "head": "79823c0cd83533d4d53e621b52d9bc5f0421c29d",
+    "dirty": false,
+    "host": "loom-crew-2",
+    "files": {
+      "flow/lvs/run.sh": "ece7917f07fe374795df76c4f170d79888a29be13901cdbc8c9a7c6937bb10cd",
+      "flow/lvs/publish.py": "cdc2033cee6a0a5c7d292928aaf3e1c2361e8bce34c5ea4016ccbb6529e29307",
+      "flow/lvs/lvs_check.py": "2dc43e43270f1221d37c87f20e3434831a1f01d7aca878abf39e33bef8103c86"
+    }
+  },
+  "tools": {
+    "klt": "0.10.0",
+    "klayout": "0.30.14",
+    "pdk": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+  }
+}

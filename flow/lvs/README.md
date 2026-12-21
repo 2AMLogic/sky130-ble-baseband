@@ -5,7 +5,9 @@ This directory holds the T1 item-4 compare: the committed stream
 route that wrote it, with every standard cell a pin-only black box and the
 library's four supply pins each declared. **No report is committed yet.**
 A three-cell routed control passes both comparisons with the pinned tools.
-The full layout's extraction is still outstanding ([Measured](#measured)).
+With klt 0.10.0, full-layout extraction took 72 min within a 137 min run
+that stopped without a report. The log gives no wall-clock time for the end
+of extraction, so the time spent afterward is unknown ([Measured](#measured)).
 Item 4 in the verdict of record remains `unmet` / `no_evidence`.
 
 ## What the compare establishes, and what it does not
@@ -168,13 +170,52 @@ same stream running beside it), klt 0.9.2 with KLayout 0.30.14:
 | `flow/lvs/run.sh lvs`, `record` and `check` on a scratch clone, a stand-in `klt` answering `lvs` with a report of the committed request | `lvs` retained the run under `completed/`; `record` published the report, the record, the item-4 citation and the regenerated verdict of record, in which `klt signoff` 0.9.2 grades T1 item 4 `met` with `input_verified: true` (5 of 11 T1 items); `check` passed on the published tree. Two driver defects were found this way and fixed: the execution record took the driver's own lock before klt started, and the publisher indexed its citation strings as objects. |
 
 The heartbeat names the stage but not a stage fraction, so a slow extraction
-and a hung one differ only by the clock. The previous builder attempt on
-#41 ended at the three-hour step timeout without a report.
+and a hung one differ only by the clock. An earlier Builder pass on #41
+[reached its three-hour timeout](https://github.com/2AMLogic/sky130-ble-baseband/issues/41#issuecomment-7903874046)
+without a report.
+
+The signoff run itself (`flow/lvs/run.sh lvs`, the committed request) with
+klt 0.10.0 and KLayout 0.30.14, on a shared 16-vCPU worker at load 11–30,
+started at 07:08:11 UTC and stopped at 09:25:24 UTC after 8,233 s,
+without a report. Its execution record and progress output are in
+`records/2026-12-21-klt-0.10.0-attempt/`:
+
+| Step | Result |
+|---|---|
+| `read_layout` | 7.2 s |
+| `device_extraction`: `l2n_extract_netlist`, which 0.10.0 reports as a stage of its own | 287 s |
+| `device_extraction` including `l2n_extract_netlist` | 4,249 s in total, peak RSS 8.5 GiB, one core at 85–97 % |
+| `extract_layout` including `device_extraction` | 4,315.6 s from extraction start to finish |
+| Time outside `extract_layout` | About 3,917 s (65 min 17 s) shared between work before and after extraction |
+
+So the stage that did not complete in 157 min at 0.9.2 completes at 0.10.0,
+and the runtime beyond extraction is still unknown. The heartbeat is a
+Python thread, so a KLayout call that holds the interpreter can silence it.
+The log announces such a call at `l2n_extract_netlist`. After that call,
+`device_extraction` heartbeats arrived every 30 s through 2,905 s in stage.
+The next and final heartbeat reported 4,247 s in stage (4,315 s on the
+extraction clock). The last line reports `extract_layout finished in 4315.6s`.
+
+The driver times the whole `klt lvs` command. For this request, klt reads
+and converts the gate-level Verilog reference before starting extraction.
+Subtracting 4,315.6 s from 8,233 s therefore gives an approximate **upper
+bound** of 65 min 17 s on time spent after extraction. RSS was observed at
+8.1 GiB late in the run. The log identifies neither the exact duration nor
+the active operation after extraction.
+[klt execution order](https://github.com/2AMLogic/klayout-tools/blob/v0.10.0/src/klayout_tools/lvs.py#L1255-L1328) ·
+[Gate-level reference conversion](https://github.com/2AMLogic/klayout-tools/blob/v0.10.0/src/klayout_tools/lvs_gate_level_preparation.py#L57-L92)
+
+This Builder pass [claimed #41 at 07:05:48 UTC](https://github.com/2AMLogic/sky130-ble-baseband/issues/41#issuecomment-7904484025),
+about 2 h 20 min before the run stopped. Loom recorded the pass as
+[`exited` at 09:28:18 UTC](https://github.com/2AMLogic/sky130-ble-baseband/issues/41#issuecomment-7907637783).
+The reason for the run's stop is unverified.
 
 ## What remains
 
-1. `flow/lvs/run.sh lvs` in a session that can hold the extraction and the
-   compare, then `flow/lvs/run.sh record`. Check `power_connectivity` and
+1. Run `flow/lvs/run.sh lvs` with headroom beyond the observed 137 min
+   once inputs are in place. Extraction took 72 min on one core. The time
+   needed to finish the full run is unknown. After a passing run, use
+   `flow/lvs/run.sh record`. Check `power_connectivity` and
    `unchecked_expected_pins` in the fresh report before publishing; the
    checker refuses anything but `match` on both.
 2. With the report committed: add `lvs-check` to `make lint`, a re-check step

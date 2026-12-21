@@ -1,0 +1,65 @@
+{
+  "schema": "sky130-ble-baseband.lvs.attempt/1",
+  "recorded_utc": "2026-12-21T09:25:37Z",
+  "outcome": "klt lvs stopped at 09:25:24 UTC after 8233 s without a report. The active post-extraction stage and the reason for the stop are unverified.",
+  "command": "flow/lvs/run.sh lvs",
+  "request": {
+    "path": "flow/lvs/request.json",
+    "sha256": "0414d9e45b879c28d6112d9f7bfbd89fa64b745dd138d741c01b73e634ed2003"
+  },
+  "started_utc": "2026-12-21T07:08:11Z",
+  "observed_s": 8233,
+  "tools": {
+    "klt": "0.10.0",
+    "klayout": "0.30.14",
+    "pdk": "sky130A",
+    "open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+  },
+  "flow": {
+    "head": "79823c0cd83533d4d53e621b52d9bc5f0421c29d",
+    "dirty": false
+  },
+  "layout": {
+    "path": "layout/baseband_top.oas",
+    "sha256": "c7b36194fb0b4bc006973468ff45a7d20a6fe61651d3019958672e6972788988",
+    "bytes": 16545768,
+    "top_cell_instances": {
+      "standard_cells": 469446,
+      "via_cells": 1132614
+    }
+  },
+  "reference": {
+    "path": "flow/build/pnr/out/baseband_top.v",
+    "sha256": "11953b6029b9454f81386f546f5be4b225e026460eaee8613b36325431af905e",
+    "bytes": 24019078,
+    "receipt": "flow/pnr/records/2026-12-20/attempt9-route-outputs-artifact.json"
+  },
+  "host": {
+    "vcpu": 16,
+    "load_average_at_start": "12.18, 20.38, 28.49",
+    "note": "one core at 85-97 % throughout; the host ran other sweeps beside it"
+  },
+  "stages": [
+    "klt extract: extract_layout started (0s total)",
+    "klt extract: read_layout started (0s total)",
+    "klt extract: read_layout finished in 7.2s (7s total)",
+    "klt extract: device_extraction started (66s total)",
+    "klt extract: l2n_extract_netlist started (103s total) -- no further output until it returns",
+    "klt extract: l2n_extract_netlist finished in 287.3s (390s total)",
+    "klt extract: device_extraction finished in 4248.7s (4315s total)",
+    "klt extract: diagnostics started (4315s total)",
+    "klt extract: diagnostics finished in 0.0s (4315s total)",
+    "klt extract: unsupported_devices started (4315s total)",
+    "klt extract: unsupported_devices finished in 0.0s (4315s total)",
+    "klt extract: unmodeled_marker_diagnostic started (4315s total)",
+    "klt extract: unmodeled_marker_diagnostic finished in 0.0s (4315s total)",
+    "klt extract: extract_layout finished in 4315.6s (4316s total)"
+  ],
+  "last_heartbeat": "klt extract: device_extraction still running (4247s in stage, 4315s total)",
+  "peak_rss_kib": 8938868,
+  "progress_log": {
+    "path": "baseband_top.stderr.log",
+    "sha256": "985ec847d450ec15646fb1962db07c330040ffbfdcb282ae460fc3d08e11ea97"
+  },
+  "execution": "execution.json"
+}
