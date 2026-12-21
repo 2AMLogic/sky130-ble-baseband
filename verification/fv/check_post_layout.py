@@ -114,6 +114,19 @@ def tool_pins(root=None):
             "klt": grep("verification/fv/run_post_layout.sh", r'^KLT_PIN="klayout-tools==([^"]+)"')}
 
 
+def flow_pins():
+    pins = dict(re.findall(r"^(\w+) *:= *(\S+)", (ROOT / "flow/versions.mk").read_text(), re.M))
+    required = {"OPENROAD_VERSION", "LIB_CORNER", "PDK_FAMILY", "PDK_VARIANT", "PDK_REV", "STD_CELL_LIB"}
+    if missing := required.difference(pins):
+        raise ValueError(f"flow/versions.mk is missing {', '.join(sorted(missing))}")
+    return pins
+
+
+def pdk_pins(pins):
+    return {"family": pins["PDK_FAMILY"], "variant": pins["PDK_VARIANT"],
+            "revision": pins["PDK_REV"], "cell_library": pins["STD_CELL_LIB"]}
+
+
 def sha256(path, opener=open):
     h = hashlib.sha256()
     with opener(path, "rb") as f:
@@ -145,6 +158,8 @@ def _entry_problems(label, entry, problems, on_disk=True):
     if on_disk and path.is_file() and sha256(path) != entry["sha256"]:
         problems.append(f"{RECORD}: {label} {entry['path']} on disk does not hash to the recorded "
                         f"sha256 (a stale input; regenerate and re-record)")
+    elif on_disk and path.is_file() and path.stat().st_size != entry["bytes"]:
+        problems.append(f"{RECORD}: {label} {entry['path']} has a different size from the record")
 
 
 def archive_path(record):
@@ -191,23 +206,29 @@ def record_problems(record, problems, evidence_root):
     else:
         for m in models:
             _entry_problems("inputs.cell_models", m, problems)
+    try:
+        pins = flow_pins()
+    except (OSError, ValueError) as exc:
+        problems.append(f"{RECORD}: cannot verify extraction pins: {exc}")
+        return
     liberties = load(ROOT / LIBERTIES, problems, "the Liberty record")
     lib = inputs.get("liberty")
     if not isinstance(lib, dict) or not isinstance(lib.get("corner"), str) or not _digest(lib.get("sha256")):
         problems.append(f"{RECORD}: inputs.liberty must name the corner and the Liberty sha256")
     elif isinstance(liberties, dict) and liberties.get("liberties", {}).get(lib["corner"]) != "sha256:" + lib["sha256"]:
         problems.append(f"{RECORD}: inputs.liberty is not the {lib['corner']} Liberty {LIBERTIES} records")
+    expected_file = f"{pins['STD_CELL_LIB']}__{pins['LIB_CORNER']}.lib"
+    if not isinstance(lib, dict) or (lib.get("corner"), lib.get("file")) != (pins["LIB_CORNER"], expected_file):
+        problems.append(f"{RECORD}: inputs.liberty differs from the flow/versions.mk pins")
     rules = inputs.get("rcx_rules")
     if not isinstance(rules, dict) or rules.get("path") != RULES.as_posix() or not _digest(rules.get("sha256")):
         problems.append(f"{RECORD}: inputs.rcx_rules must be {RULES.as_posix()} with its sha256")
-    elif (ROOT / RULES).is_file() and sha256(ROOT / RULES) != rules["sha256"]:
+    elif not (ROOT / RULES).is_file() or sha256(ROOT / RULES) != rules["sha256"]:
         problems.append(f"{RECORD}: {RULES} does not hash to the recorded rules sha256")
-    pdk = inputs.get("pdk")
-    if not isinstance(pdk, dict) or not isinstance(pdk.get("revision"), str) \
-            or pdk.get("variant") != "sky130A" or pdk.get("cell_library") != "sky130_fd_sc_hd":
-        problems.append(f"{RECORD}: inputs.pdk must name the sky130A revision and cell library")
-    if not isinstance(export.get("tool"), str) or not isinstance(export.get("version"), str):
-        problems.append(f"{RECORD}: sdf_export must name the exporting tool and version")
+    if inputs.get("pdk") != pdk_pins(pins):
+        problems.append(f"{RECORD}: inputs.pdk differs from the flow/versions.mk pins")
+    if export.get("tool") != "openroad" or export.get("version") != pins["OPENROAD_VERSION"]:
+        problems.append(f"{RECORD}: sdf_export tool or version differs from the OpenROAD pin")
     if not isinstance(lib, dict) or export.get("corner") != lib.get("corner"):
         problems.append(f"{RECORD}: sdf_export.corner is not the Liberty corner")
     if export.get("clock_period_ns") != 31.25 or export.get("propagated_clock") is not True \
@@ -226,6 +247,13 @@ def record_problems(record, problems, evidence_root):
     if archive is None:
         problems.append(f"{RECORD}: expected a run directory under flow/pnr/records")
     else:
+        receipt_path = archive / "export.json"
+        receipt = load(evidence_root / receipt_path, problems, "the export-time OpenROAD receipt")
+        captured = export.copy()
+        if isinstance(captured.get("transcript"), dict):
+            captured["transcript"] = {"sha256": captured["transcript"].get("sha256")}
+        if receipt != {"inputs": inputs, "sdf_export": captured}:
+            problems.append(f"{RECORD}: inputs or SDF export differ from {receipt_path}")
         transcript = export.get("transcript")
         path = archive / "sdf_export.log.gz"
         if not isinstance(transcript, dict) or transcript.get("path") != str(path):
@@ -242,6 +270,10 @@ def record_problems(record, problems, evidence_root):
             if not isinstance(scripts, dict) or not (evidence_root / path).is_file() \
                     or scripts.get(name) != sha256(evidence_root / path):
                 problems.append(f"{path}: missing export script or digest mismatch")
+        source_script = ROOT / "flow/pnr/sdf_export.tcl"
+        if not source_script.is_file() or not isinstance(scripts, dict) or (
+                scripts.get(source_script.name) != sha256(source_script)):
+            problems.append(f"{RECORD}: archived extraction script differs from flow/pnr/sdf_export.tcl")
     basis = export.get("sta_basis")
     if not isinstance(basis, dict):
         problems.append(f"{RECORD}: sdf_export.sta_basis is missing")
@@ -256,12 +288,6 @@ def record_problems(record, problems, evidence_root):
     if not isinstance(counts, dict) or not all(is_count(counts.get(k)) for k in (
             "unannotated_drivers", "partially_unannotated_drivers")):
         problems.append(f"{RECORD}: sdf_export.parasitic_annotation must record the read_spef driver counts")
-    oracle = record.get("oracle")
-    current = oracle_digests()
-    if record.get("outcome") != "attempt" and (not isinstance(oracle, dict) or oracle.get("files") != current \
-            or oracle.get("sha256") != oracle_sha256(current) or "verification/fv/bench_top_one.py" not in current):
-        problems.append(f"{RECORD}: oracle does not match the bench, harness and trace-oracle files of this "
-                        f"checkout (a bench or oracle edit after the runs; re-run and re-record)")
     if annotation.get("corner") != "typ" or annotation.get("entries") != "interconnect" \
             or not isinstance(annotation.get("why"), str) or not annotation["why"].strip():
         problems.append(f"{RECORD}: annotation must record the typ corner, the interconnect population "
@@ -436,6 +462,16 @@ def check_evidence(evidence_root):
     problems = []
     record = load(evidence_root / RECORD, problems, "the post-layout record")
     record_problems(record, problems, evidence_root)
+    if isinstance(record, dict):
+        if record.get("outcome") == "attempt":
+            problems.append(f"{RECORD}: an attempt cannot be cited as item-7 evidence")
+        oracle = record.get("oracle")
+        current = oracle_digests()
+        if (not isinstance(oracle, dict) or oracle.get("files") != current
+                or oracle.get("sha256") != oracle_sha256(current)
+                or "verification/fv/bench_top_one.py" not in current):
+            problems.append(f"{RECORD}: oracle does not match the bench, harness and trace-oracle files "
+                            "of this checkout (a bench or oracle edit after the runs; re-run and re-record)")
     archive = archive_path(record) if isinstance(record, dict) else None
     rtl = load(ROOT / RTL_TOP, problems, "the pre-layout top report")
     tests = [t.get("name") for t in rtl.get("tests", [])] if isinstance(rtl, dict) else []

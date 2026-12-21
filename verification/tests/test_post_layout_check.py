@@ -16,6 +16,8 @@ import gzip
 import hashlib
 import json
 import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -120,6 +122,7 @@ def tree(tmp_path, monkeypatch):
     _write(tmp_path, "flow/pnr/records/2026-12-20-sdf/sdf_export.log.gz", gzip.compress(log))
     scripts = {n: _sha(_write(tmp_path, HISTORY / n, "historical script " + n).read_bytes())
                for n in chk.EXPORT_SCRIPTS}
+    _write(tmp_path, "flow/pnr/sdf_export.tcl", "historical script sdf_export.tcl")
     _write(tmp_path, HISTORY / "attempt.json", {"outcome": "attempt"})
     record = {
         "schema": chk.SCHEMA, "archive": str(HISTORY), "route_outputs_receipt": chk.RECEIPT.as_posix(),
@@ -129,7 +132,7 @@ def tree(tmp_path, monkeypatch):
             "cell_models": models,
             "liberty": {"corner": "tt_025C_1v80", "file": "sky130_fd_sc_hd__tt_025C_1v80.lib", "sha256": _sha(b"lib")},
             "rcx_rules": {"path": chk.RULES.as_posix(), "sha256": rules["sha256"]},
-            "pdk": {"family": "sky130", "variant": "sky130A", "revision": "f6eeac", "cell_library": "sky130_fd_sc_hd"},
+            "pdk": {"family": "sky130", "variant": "sky130A", "revision": chk.flow_pins()["PDK_REV"], "cell_library": "sky130_fd_sc_hd"},
         },
         "sdf_export": {
             "tool": "openroad", "version": "26Q3-1510-g6cb3f2b704", "script": "flow/pnr/sdf_export.tcl",
@@ -147,6 +150,10 @@ def tree(tmp_path, monkeypatch):
         "oracle": {"files": oracle_files, "sha256": chk.oracle_sha256(oracle_files)},
         "runs": {},
     }
+    export = record["sdf_export"]
+    captured = export.copy()
+    captured["transcript"] = {"sha256": _sha(log)}
+    _write(tmp_path, HISTORY / "export.json", {"inputs": record["inputs"], "sdf_export": captured})
     _write(tmp_path, chk.RTL_TOP, {"tests": [{"name": t} for t in TESTS]})
     runs = {}
     for test in TESTS:
@@ -240,21 +247,33 @@ def worker(tree, monkeypatch):
         for key, file in chk.LOG_FILES.items():
             _write(tree, publish.SCRATCH / path.stem / file, LOGS[key])
 
-    lib = _write(tree, "sky130_fd_sc_hd__tt_025C_1v80.lib", b"lib")
+    # Exercise the normal export entry point with a small route and stand-in engine.
+    for path in ("verification/fv/export_sdf.py", "verification/fv/check_post_layout.py",
+                 "verification/fv/envelope_check.py", "flow/pnr/pdk_check.py"):
+        _write(tree, path, (REPO / path).read_bytes())
+    pins = chk.flow_pins()
+    pdk = tree / "pdk" / pins["PDK_VARIANT"]
+    cells = pdk / "libs.ref" / pins["STD_CELL_LIB"]
+    _write(pdk, ".config/nodeinfo.json", {"node": pins["PDK_VARIANT"]})
+    _write(pdk, "SOURCES", f"open_pdks {pins['PDK_REV']}\n")
+    _write(cells, f"lib/{pins['STD_CELL_LIB']}__{pins['LIB_CORNER']}.lib", b"lib")
+    for path in chk.MODELS:
+        _write(cells, "verilog/" + Path(path).name, Path(path).read_bytes())
     _write(tree, chk.NETLIST, b"netlist")
     _write(tree, chk.ODB, b"odb")
-    _write(tree, chk.SDF, b"sdf")
-    _write(tree, publish.SCRATCH / "baseband_top.spef", b"spef")
-    _write(tree, "flow/versions.mk", (REPO / "flow/versions.mk").read_bytes())
-    openroad = _write(tree, "bin/openroad", "#!/bin/sh\necho " + publish._make("OPENROAD_VERSION"))
+    _write(tree, "engine.log", gzip.decompress((REPO / HISTORY / "sdf_export.log.gz").read_bytes()))
+    openroad = _write(tree, "bin/openroad", f"""#!/bin/sh
+set -eu
+if [ "$1" = -version ]; then echo '{pins["OPENROAD_VERSION"]}'; exit 0; fi
+test -s "$3"
+printf sdf > {chk.SDF}
+printf spef > {publish.SPEF}
+cat engine.log
+""")
     openroad.chmod(0o755)
     monkeypatch.setenv("PATH", str(openroad.parent) + os.pathsep + os.environ["PATH"])
-    for name in chk.EXPORT_SCRIPTS:
-        _write(tree, publish.EXPORT / name, "new script " + name)
-    _write(tree, publish.EXPORT / "sdf_export_env.tcl", f"set ::SDF_EXPORT_LIB {lib}\n"
-           "set ::SDF_EXPORT_CORNER tt_025C_1v80\nset ::SDF_EXPORT_PERIOD 31.25\n")
-    _write(tree, publish.EXPORT / publish.LOG, gzip.decompress(
-        (REPO / HISTORY / "sdf_export.log.gz").read_bytes()) + b"\nnew export\n")
+    monkeypatch.setenv("PDK_ROOT", str(pdk.parent))
+    subprocess.run(["bash", "verification/fv/run_post_layout.sh", "sdf"], check=True)
     return publish
 
 
@@ -593,3 +612,73 @@ def test_sdf_cell_count_ignores_celltype_lines(worker):
     (worker.ROOT / chk.SDF).write_text("(DELAYFILE\n (CELL\n  (CELLTYPE \"a\")\n )\n"
                                        " (CELL\n  (CELLTYPE \"b\")\n )\n)\n")
     assert worker._sdf_counts()["cells"] == 2
+
+
+def test_attempt_cannot_be_cited_even_with_current_oracles(tree, capsys):
+    record = _load(chk.RECORD)
+    record["outcome"] = "attempt"
+    _resave(chk.RECORD, record)
+    _fails(capsys, "an attempt cannot be cited")
+    (tree / "verification/top/test_top.py").write_text("assert post_tx_state == 4\n")
+    out = _fails(capsys, "oracle does not match the bench")
+    assert "an attempt cannot be cited" in out.err
+
+
+@pytest.mark.parametrize(("path", "error"), [
+    (chk.RULES, "recorded rules sha256"),
+    (Path(chk.SDF), "sdf_export.sdf"),
+    (Path("flow/build/post-layout/baseband_top.spef"), "sdf_export.spef"),
+    (Path("flow/build/post-layout/sdf_export/sdf_export.log"), "OpenROAD transcript digest mismatch"),
+])
+def test_changed_export_file_blocks_publication(worker, path, error):
+    previous = snapshot(Path("manifests"))
+    with path.open("ab") as f:
+        f.write(b"changed after extraction")
+    with pytest.raises(SystemExit, match=error):
+        worker.main()
+    assert snapshot(Path("manifests")) == previous
+
+
+@pytest.mark.parametrize(("pin", "diagnostic"), [
+    ("PDK_REV", "inputs.pdk differs"), ("OPENROAD_VERSION", "differs from the OpenROAD pin"),
+])
+def test_changed_export_pin_blocks_publication_and_offline_check(worker, capsys, pin, diagnostic):
+    worker.main()
+    versions = Path("flow/versions.mk")
+    versions.write_text(versions.read_text().replace(chk.flow_pins()[pin], "different"))
+    with pytest.raises(SystemExit, match=diagnostic):
+        worker.main()
+    shutil.rmtree(worker.SCRATCH)
+    _fails(capsys, diagnostic)
+
+
+def test_archive_retains_the_export_time_receipt(worker, capsys):
+    # Publication and offline checking do not query the currently installed engine.
+    Path("bin/openroad").unlink()
+    worker.main()
+    record = _load(chk.RECORD)
+    archived = Path(record["archive"]) / "export.json"
+    assert archived.read_bytes() == worker.EXPORT_RECEIPT.read_bytes()
+    # Republishing or editing the citation cannot relabel the original extraction.
+    chk.RULES.write_text("replacement rules\n")
+    record["inputs"]["rcx_rules"]["sha256"] = chk.sha256(chk.RULES)
+    _resave(chk.RECORD, record)
+    _fails(capsys, "inputs or SDF export differ")
+
+
+@pytest.mark.parametrize("finish", ["exit 1", "echo changed >> flow/pnr/rcx_patterns.rules; cat engine.log"])
+def test_failed_export_cannot_publish_an_old_receipt(worker, finish):
+    engine = Path("bin/openroad")
+    engine.write_text(engine.read_text().replace("cat engine.log", finish))
+    assert subprocess.run(["bash", "verification/fv/run_post_layout.sh", "sdf"]).returncode != 0
+    assert not worker.EXPORT_RECEIPT.exists()
+    with pytest.raises(SystemExit, match="missing .*export.json"):
+        worker.main()
+
+
+def test_fresh_export_after_rules_change_can_be_published(worker):
+    chk.RULES.write_text("new extraction rules\n")
+    subprocess.run(["bash", "verification/fv/run_post_layout.sh", "sdf"], check=True)
+    worker.main()
+    assert _load(chk.RECORD)["inputs"]["rcx_rules"]["sha256"] == chk.sha256(chk.RULES)
+    assert chk.main([]) == 0

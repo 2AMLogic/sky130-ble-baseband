@@ -15,7 +15,7 @@
 #   run_post_layout.sh check     the committed evidence; no OpenROAD, klt, PDK or simulator
 #
 # Runs use flow/build/post-layout/ for scratch. Publication archives the export
-# scripts, transcript and run logs under flow/pnr/records/<date>-sdf-<run>/.
+# receipt, scripts, transcript and run logs under flow/pnr/records/<date>-sdf-<run>/.
 # Tools are the flow/versions.mk pins and the
 # klayout-tools signoff pin; PDK_ROOT overrides the PDK root. The pinned
 # OpenROAD runs in a container that sees only the checkout, the PDK root and
@@ -35,9 +35,7 @@ SCRATCH=flow/build/post-layout
 REQUESTS=manifests/requests/post-layout
 REPORTS=manifests/reports/post-layout
 NETLIST=flow/build/pnr/out/baseband_top.v
-ODB=flow/build/pnr/out/baseband_top_route.odb
 SDF=$SCRATCH/baseband_top.sdf
-SPEF=$SCRATCH/baseband_top.spef
 export PDK_ROOT=${PDK_ROOT:-$HOME/.ciel/ciel/sky130/versions/$(sed -n 's/^PDK_REV *:= *//p' flow/versions.mk)}
 
 klt() { uvx --python 3.12 --from "$KLT_PIN" --with "cocotb==$COCOTB" --with "numpy==$NUMPY" klt "$@"; }
@@ -56,8 +54,6 @@ icarus_preflight() {
 }
 VARIANT=$(mk PDK_VARIANT)
 LIBNAME=$(mk STD_CELL_LIB)
-CORNER=$(mk LIB_CORNER)
-LIB=$PDK_ROOT/$VARIANT/libs.ref/$LIBNAME/lib/${LIBNAME}__${CORNER}.lib
 MODELS=$PDK_ROOT/$VARIANT/libs.ref/$LIBNAME/verilog
 
 # artifact <name>: the bytes RECEIPT names under that repository-relative name,
@@ -89,29 +85,14 @@ inputs() {
 }
 
 sdf() {
-    local version records=$SCRATCH/sdf_export
-    OPENROAD_REAL=$(command -v openroad) || die "openroad not on PATH"
-    version=$("$OPENROAD_REAL" -version | head -1 | tr -d '[:space:]')
-    [ "$version" = "$(mk OPENROAD_VERSION | tr -d '[:space:]')" ] || die "openroad is not the flow/versions.mk pin: $version"
+    local openroad
+    openroad=$(command -v openroad) || die "openroad not on PATH"
+    mkdir -p "$SCRATCH"
+    # Publication must see one complete export, including on a concurrent retry.
+    exec 9>"$SCRATCH/publish.lock"
+    flock -x 9
     inputs
-    mkdir -p "$records" "$SCRATCH"
-    ROOT_ABS=$(pwd)
-    cat > "$records/sdf_export_env.tcl" <<EOF
-set ::SDF_EXPORT_ODB $ROOT_ABS/$ODB
-set ::SDF_EXPORT_LIB $LIB
-set ::SDF_EXPORT_RULES $ROOT_ABS/flow/pnr/rcx_patterns.rules
-set ::SDF_EXPORT_OUT $ROOT_ABS/$SCRATCH
-set ::SDF_EXPORT_PERIOD 31.25
-set ::SDF_EXPORT_CORNER $CORNER
-EOF
-    cp flow/pnr/sdf_export.tcl "$records/sdf_export.tcl"
-    printf 'source %s/sdf_export_env.tcl\nsource %s/sdf_export.tcl\n' "$ROOT_ABS/$records" "$ROOT_ABS/$records" > "$records/sdf_export_run.tcl"
-    rm -f "$SDF" "$SPEF"
-    "$OPENROAD_REAL" -exit -no_splash "$records/sdf_export_run.tcl" > "$records/sdf_export.log" 2>&1 \
-        || { tail -20 "$records/sdf_export.log" >&2; die "OpenROAD SDF export failed; transcript in $records/sdf_export.log"; }
-    [ -s "$SDF" ] && [ -s "$SPEF" ] || die "OpenROAD wrote no SDF or SPEF under $SCRATCH"
-    echo "SDF: $SDF ($(stat -c %s "$SDF") bytes, sha256 $(sha "$SDF")) from $SPEF ($(stat -c %s "$SPEF") bytes)"
-    echo "transcripts: $records/"
+    python3 verification/fv/export_sdf.py "$openroad" "$PDK_ROOT"
 }
 
 requests() {

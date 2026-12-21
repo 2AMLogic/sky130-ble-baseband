@@ -19,7 +19,6 @@ import hashlib
 import json
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -29,12 +28,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "verification" / "fv"), str(ROOT / "flow" / "sta")]
 
 import check_post_layout as chk  # noqa: E402
+from export_sdf import EXPORT, LOG, RECEIPT as EXPORT_RECEIPT, SCRATCH, SPEF  # noqa: E402
 import suite  # noqa: E402
 
-SCRATCH = Path("flow/build/post-layout")
-EXPORT = SCRATCH / "sdf_export"
 RECORDS = Path("flow/pnr/records")
-LOG = "sdf_export.log"
 
 
 def _fail(message):
@@ -45,103 +42,32 @@ def _sha(path):
     return chk.sha256(ROOT / path)
 
 
-def _entry(path):
-    return {"path": Path(path).as_posix(), "sha256": _sha(path), "bytes": (ROOT / path).stat().st_size}
-
-
-def _make(key):
-    m = re.search(rf"^{key} *:= *(.*)$", (ROOT / "flow/versions.mk").read_text(), re.M)
-    return m.group(1).strip()
-
-
-def parse_export_log(text):
-    """The STA basis and the read_spef driver counts from the transcript's marker blocks."""
-    def block(name):
-        m = re.search(rf"==={name}_BEGIN===\n(.*?)==={name}_END===", text, re.S)
-        if not m:
-            _fail(f"the OpenROAD transcript has no {name} block")
-        return m.group(1)
-
-    kv = dict(line.split(" ", 1) for line in block("SDF_EXPORT_TIMING").splitlines() if " " in line)
-    basis = {}
-    for key in ("setup_worst_slack_ns", "hold_worst_slack_ns", "setup_tns_ns", "hold_tns_ns"):
-        if key not in kv:
-            _fail(f"the OpenROAD transcript's timing block has no {key}")
-        basis[key] = float(kv[key])
-    for key in ("setup_violators", "hold_violators"):
-        if key not in kv:
-            _fail(f"the OpenROAD transcript's timing block has no {key}")
-        basis[key] = int(kv[key])
-    annotation = block("SDF_EXPORT_ANNOTATION")
-    counts = {}
-    for key, label in (("unannotated_drivers", r"Found (\d+) unannotated drivers"),
-                       ("partially_unannotated_drivers", r"Found (\d+) partially unannotated drivers")):
-        m = re.search(label, annotation)
-        if not m:
-            _fail(f"the OpenROAD transcript's annotation block has no {key}")
-        counts[key] = int(m.group(1))
-    return basis, counts
-
-
 def export_record(stage, archive):
-    log, env = EXPORT / LOG, EXPORT / "sdf_export_env.tcl"
-    for name in (LOG, *chk.EXPORT_SCRIPTS):
-        if not (EXPORT / name).is_file():
-            _fail(f"missing {EXPORT / name}; regenerate the export with 'run_post_layout.sh sdf'")
-    text = log.read_text()
-    if "SDF_EXPORT_TIMING_END" not in text:
-        _fail("the OpenROAD transcript is incomplete (no timing block)")
-    values = dict(re.findall(r"^set ::SDF_EXPORT_(\w+) (.*)$", env.read_text(), re.M))
-    lib = Path(values["LIB"])
-    corner = _make("LIB_CORNER")
-    if lib.name != f"{_make('STD_CELL_LIB')}__{corner}.lib":
-        _fail(f"the export used {lib}, not the {corner} Liberty")
-    liberties = json.loads((ROOT / chk.LIBERTIES).read_text())["liberties"]
-    if liberties[corner] != "sha256:" + _sha(lib):
-        _fail(f"the {corner} Liberty is not the one {chk.LIBERTIES} records")
-    version = subprocess.run(["openroad", "-version"], capture_output=True, text=True,
-                             check=True).stdout.splitlines()[0].split()[-1]
-    if version != _make("OPENROAD_VERSION"):
-        _fail(f"openroad {version} is not the flow/versions.mk pin")
-    basis, counts = parse_export_log(text)
+    # Use the receipt sealed by the OpenROAD invocation. The staged checker
+    # compares it to the archive, route receipt, checkout pins and scratch bytes.
+    for path in (EXPORT_RECEIPT, EXPORT / LOG, *(EXPORT / n for n in chk.EXPORT_SCRIPTS),
+                 chk.NETLIST, chk.ODB, *chk.MODELS, chk.SDF, SPEF):
+        if not Path(path).is_file():
+            _fail(f"missing {path}; regenerate the export with 'run_post_layout.sh sdf'")
+    problems = []
+    receipt = chk.load(EXPORT_RECEIPT, problems, "the OpenROAD export receipt")
+    if problems:
+        _fail(problems[0])
+    if not isinstance(receipt, dict) or not isinstance(receipt.get("sdf_export"), dict):
+        _fail(f"invalid {EXPORT_RECEIPT}; regenerate the export with 'run_post_layout.sh sdf'")
+    export = receipt["sdf_export"]
+    if not isinstance(export.get("transcript"), dict):
+        _fail(f"missing transcript digest in {EXPORT_RECEIPT}")
     bundle = stage / archive
     bundle.mkdir(parents=True)
+    shutil.copyfile(EXPORT_RECEIPT, bundle / EXPORT_RECEIPT.name)
+    log = EXPORT / LOG
     with log.open("rb") as src, gzip.open(bundle / f"{LOG}.gz", "wb") as dest:
         shutil.copyfileobj(src, dest)
-    scripts = {}
     for name in chk.EXPORT_SCRIPTS:
         shutil.copyfile(EXPORT / name, bundle / name)
-        scripts[name] = chk.sha256(bundle / name)
-    return {
-        "archive": archive.as_posix(),
-        "inputs": {
-            "netlist": _entry(chk.NETLIST),
-            "odb": _entry(chk.ODB),
-            "cell_models": [_entry(p) for p in chk.MODELS],
-            "liberty": {"corner": corner, "file": lib.name, "sha256": _sha(lib)},
-            "rcx_rules": {"path": chk.RULES.as_posix(), "sha256": _sha(chk.RULES)},
-            "pdk": {"family": _make("PDK_FAMILY"), "variant": _make("PDK_VARIANT"),
-                    "revision": _make("PDK_REV"), "cell_library": _make("STD_CELL_LIB")},
-        },
-        "sdf_export": {
-            "tool": "openroad",
-            "version": version,
-            "script": "flow/pnr/sdf_export.tcl",
-            "extraction": "OpenRCX extract_parasitics (flow/pnr/rcx_patterns.rules) -> write_spef -> "
-                          "read_spef -> write_sdf -divider . -include_typ",
-            "corner": values["CORNER"],
-            "clock_period_ns": float(values["PERIOD"]),
-            "setup_uncertainty_ns": 0.25,
-            "propagated_clock": True,
-            "spef": _entry("flow/build/post-layout/baseband_top.spef"),
-            "sdf": _entry(chk.SDF),
-            "sta_basis": basis,
-            "parasitic_annotation": counts,
-            "scripts": scripts,
-            "transcript": {"path": (archive / f"{LOG}.gz").as_posix(),
-                           "sha256": _sha(log)},
-        },
-    }
+    export["transcript"]["path"] = (archive / f"{LOG}.gz").as_posix()
+    return {"archive": archive.as_posix(), "inputs": receipt.get("inputs"), "sdf_export": export}
 
 
 def archive_run_logs(name, bundle, problems):
