@@ -132,14 +132,19 @@ cp "$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef" "$trial/
 The converted reference circuit is `BASEBAND_TOP`. The layout top remains
 `baseband_top`. klt reports `klayout_version_mismatch: true` because
 0.10.0 was tested with KLayout 0.30.13. The checker verifies the actual
-klt and KLayout versions, the advisory flag and the PDK stamp.
+klt and KLayout versions, the advisory flag and the PDK stamp. It also
+checks the released deck's content hash and the pin-order SPICE file's
+SHA-256 against the values measured with these pins. The driver checks
+the installed SPICE file before extraction.
 
 The fixture reported three unused device classes under `topology`, one
 power-only tap pruned and five boundary pins anchored. The checker permits
 those disclosures and `topology.reference_port_alias_joined` when present.
-It reads the anchoring result directly and checks the report's effective
-comparison options. The run record lists the observed warning categories
-and their counts.
+It requires a complete pin-set difference on both sides, with matching
+counts and no truncation. The layout may have extra `VDD` and `VSS`
+ports, and the deck may synthesize `vsubs`. Every reference port must
+match. The checker verifies anchoring and the effective comparison options.
+The run record lists the observed warning categories and their counts.
 
 The reference is the same run's as-built netlist rather than the item-1
 netlist itself: OpenROAD adds tie cells, the clock tree, 461 diodes and its

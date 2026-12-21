@@ -61,12 +61,14 @@ inputs() {
 }
 
 pins() {
-    local variant lib
+    local variant lib spice
     variant=$(mk PDK_VARIANT)
     lib=$(mk STD_CELL_LIB)
     python3 flow/pnr/pdk_check.py "$PDK_ROOT/$variant" "$variant" "$(mk PDK_REV)"
-    [ -f "$PDK_ROOT/$variant/libs.ref/$lib/spice/$lib.spice" ] \
+    spice="$PDK_ROOT/$variant/libs.ref/$lib/spice/$lib.spice"
+    [ -f "$spice" ] \
         || die "the library's pin-order source is not under $PDK_ROOT"
+    [ "$(sha "$spice")" = "$(lvs_py PIN_ORDER_SHA256)" ] || die "unexpected pin-order SPICE file: $spice"
     # klt resolves LEFs relative to the request. Keep the report portable
     # and verify the exact pin geometry used by the reduced routed control.
     cp "$PDK_ROOT/$variant/libs.ref/$lib/lef/$lib.lef" "$LEF"

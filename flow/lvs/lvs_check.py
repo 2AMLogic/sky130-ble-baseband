@@ -50,6 +50,10 @@ RECEIPT = Path("flow/pnr/records/2026-12-20/attempt9-route-outputs-artifact.json
 TOP = "baseband_top"
 LIBRARY = "sky130_fd_sc_hd"
 DECK = "sky130"
+# Content hashes from the released klt deck and the open_pdks SPICE library
+# used by the routed control. The offline publication check needs both.
+DECK_CONTENT_HASH = "sha256:325e3e3961a67f0ea98be5aa5157fff686d63cad5943c2c18bcc8ac5d0f2f1fc"
+PIN_ORDER_SHA256 = "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3"
 ABSTRACT_CELLS = ["sky130_fd_sc_hd__*"]
 LEF = Path("flow/build/lvs/sky130_fd_sc_hd.lef")
 LEF_SHA256 = "3a3ea4e9d0973402702764d897659e52fe3d413eb48c306cd811de40a75264fa"
@@ -157,6 +161,26 @@ def warning_categories(report):
     return sorted({entry.get("category") for entry in report.get("mismatches") or []})
 
 
+def check_pin_difference(difference):
+    """Require signal ports to agree after klt accounts for the substrate pin."""
+    if not isinstance(difference, dict):
+        _fail("missing pin_set_difference object")
+    synthesized = difference.get("deck_synthesized_layout_pins")
+    if synthesized not in ([], ["vsubs"]):
+        _fail(f"pin_set_difference.deck_synthesized_layout_pins is {synthesized!r}, expected only the sky130 substrate")
+    for field, allowed in (("layout_only_pins", ("VDD", "VSS")), ("reference_only_pins", ())):
+        pins = difference.get(field)
+        if not isinstance(pins, list) or any(pin not in allowed for pin in pins):
+            _fail(f"pin_set_difference.{field} is {pins!r}, allowed pins are {list(allowed)!r}")
+        if len(pins) != len(set(pins)):
+            _fail(f"pin_set_difference.{field} contains duplicate pins: {pins!r}")
+        count = difference.get(field + "_count")
+        if type(count) is not int or count != len(pins):
+            _fail(f"pin_set_difference.{field}_count is {count!r}, expected {len(pins)}")
+        if difference.get(field + "_truncated") is not False:
+            _fail(f"pin_set_difference.{field}_truncated must be false")
+
+
 def check_settings(report, request):
     """Compare klt's effective options and extraction echoes to the full-top request."""
     expected = {
@@ -187,6 +211,7 @@ def check_settings(report, request):
     count = anchoring.get("anchored_pin_count")
     if anchoring.get("enabled") is not True or type(count) is not int or count <= 0:
         _fail("top_level_pin_anchoring shows no anchored boundary pins")
+    check_pin_difference(report.get("pin_set_difference"))
 
 
 def check(report, request):
@@ -277,15 +302,19 @@ def check(report, request):
     deck = provenance.get("deck") or {}
     if deck.get("name") != DECK or deck.get("released") is not True:
         _fail(f"provenance.deck is {deck!r}, not the released {DECK} deck")
+    if deck.get("content_hash") != DECK_CONTENT_HASH:
+        _fail(f"provenance.deck.content_hash differs from the pinned {DECK} deck")
     if any(key in deck for key in ("options", "options_explicit", "options_hash")):
         _fail("unexpected provenance.deck options for the sky130 request")
     sources = provenance.get("pin_order_sources")
-    if (not isinstance(sources, list) or len(sources) != 1
+    if (not isinstance(sources, list) or len(sources) != 1 or not isinstance(sources[0], dict)
             or {key: sources[0].get(key) for key in ("library", "path")} != {
                 "library": LIBRARY,
                 "path": f"$PDK_ROOT/{PDK_VARIANT}/libs.ref/{LIBRARY}/spice/{LIBRARY}.spice"}
             or type(sources[0].get("cells")) is not int or sources[0]["cells"] <= 0):
         _fail(f"provenance.pin_order_sources is {sources!r}, not the {LIBRARY} library alone")
+    if sources[0].get("sha256") != PIN_ORDER_SHA256:
+        _fail(f"provenance.pin_order_sources[0].sha256 differs from the pinned {LIBRARY} SPICE file")
     if report.get("reference_conversion") != {"form": "gate-level-verilog", "library": LIBRARY,
                                               "pdk": PDK_VARIANT, "pdk_root": None, "pin_order_files": None}:
         _fail(f"reference_conversion is {report.get('reference_conversion')!r}")

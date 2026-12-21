@@ -129,6 +129,59 @@ def test_positive_control_is_the_committed_request():
     assert lvs_check.policy() == json.loads((ROOT / lvs_check.REQUEST).read_text())
 
 
+def test_renamed_reference_clock_fails_even_when_both_verdicts_match():
+    # Pin evidence emitted by klt for the three-cell fixture with clk renamed
+    # to clock_typo on the Verilog side. Four other signal pins still anchor.
+    report = _report()
+    report["top_level_pin_anchoring"]["anchored_pin_count"] = 4
+    report["pin_set_difference"].update(layout_only_pins=["clk", "VDD", "VSS"], layout_only_pins_count=3,
+                                        reference_only_pins=["CLOCK_TYPO"], reference_only_pins_count=1)
+    _fails(report, message="pin_set_difference")
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("layout_only_pins", ["VDD", "clk"]), ("layout_only_pins", ["VDD", "VDD"]),
+    ("layout_only_pins_count", 3), ("reference_only_pins_count", False),
+    ("layout_only_pins_truncated", True), ("reference_only_pins_truncated", True),
+    ("deck_synthesized_layout_pins", ["clk"]),
+])
+def test_pin_difference_must_be_complete_and_only_exempt_known_pins(field, value):
+    report = _report()
+    report["pin_set_difference"][field] = value
+    _fails(report, message="pin_set_difference." + field)
+
+
+def test_reference_only_port_is_rejected_independently():
+    report = _report()
+    report["pin_set_difference"].update(reference_only_pins=["CLOCK_TYPO"], reference_only_pins_count=1)
+    _fails(report, message="pin_set_difference.reference_only_pins")
+
+
+def test_ports_can_match_without_any_exceptions():
+    report = _report()
+    report["pin_set_difference"].update(layout_only_pins=[], layout_only_pins_count=0, deck_synthesized_layout_pins=[])
+    lvs_check.check(report, lvs_check.policy())
+
+
+@pytest.mark.parametrize("field", list(_report()["pin_set_difference"]))
+def test_missing_pin_difference_field_is_rejected(field):
+    _fails(_removed(_report(), "pin_set_difference." + field), message="pin_set_difference." + field)
+
+
+@pytest.mark.parametrize(("section", "digest"), [("deck", "content_hash"), ("pin_order_sources", "sha256")])
+@pytest.mark.parametrize("missing", [False, True], ids=["wrong", "missing"])
+def test_deck_and_pin_order_digests_are_pinned(section, digest, missing):
+    report = _report()
+    source = report["provenance"][section]
+    if section == "pin_order_sources":
+        source = source[0]
+    if missing:
+        del source[digest]
+    else:
+        source[digest] = ("sha256:" if section == "deck" else "") + "0" * 64
+    _fails(report, message=digest)
+
+
 @pytest.mark.parametrize("path", [
     "schema_version", "engine", "status", "top", "reference_top", "error_count", "category_error_counts",
     "power_connectivity", "power_connectivity.status", "power_connectivity.findings", "power_connectivity.finding_count",
