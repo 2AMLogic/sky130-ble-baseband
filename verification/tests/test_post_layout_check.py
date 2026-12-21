@@ -825,10 +825,12 @@ def test_fresh_export_after_rules_change_requires_a_new_run(worker):
 
 def _prepare_driver(worker, monkeypatch):
     """Exercise the real scheduler and output paths with deterministic klt outputs."""
+    helper = "verification/fv/pilot_post_layout.py"
+    _write(worker.ROOT, helper, (REPO / helper).read_bytes())
     iverilog = _write(worker.ROOT, "bin/iverilog", f"#!/bin/sh\necho 'Icarus Verilog version {PINS['icarus']}'\n")
     iverilog.chmod(0o755)
     runner = _write(worker.ROOT, "bin/uvx", f"""#!{sys.executable}
-import json, os, signal, sys, time
+import json, os, signal, subprocess, sys, time
 from pathlib import Path
 
 if "--version" in sys.argv:
@@ -842,7 +844,7 @@ mode = os.environ["TEST_KLT_MODE"]
 if mode == "refuse":
     print("SDF time unit 1ps cannot be represented by annotation target 1ns", file=sys.stderr)
     sys.exit(1)
-if mode == "pilot":
+if mode in ("pilot", "pilot-handoff"):
     out.mkdir(parents=True)
     (out / "test_icarus.log").write_text(
         "running test\\nVPI error: Could not insert intermodpath!\\n"
@@ -851,7 +853,12 @@ if mode == "pilot":
     (out / "klt_sdf_safe.sdf").write_text(
         "    (INTERCONNECT a.Y b.B1 (0.008:0.008:0.008) (0.008:0.008:0.008))\\n"
         "      (INTERCONNECT c.Q d.A (0.000:0.000:0.000) (0.000:0.000:0.000))\\n")
-    os.execv({str(worker.ROOT / "bin" / "vvp")!r}, ["vvp", "60"])
+    vvp = {str(worker.ROOT / "bin" / "vvp")!r}
+    if mode == "pilot":
+        os.execv(vvp, ["vvp", "60"])
+    subprocess.run([vvp, "1"], check=True)
+    (out / "vvp-exited").touch()
+    time.sleep(60)
 out.mkdir(parents=True)
 (out / "test_icarus.log").write_text(mode + " " + name + "\\n")
 (out / "klt_sdf_annotate.v").write_text(mode + " " + name + "\\n")
@@ -1051,7 +1058,7 @@ def test_pilot_stops_the_simulator_at_its_budget_and_records_the_stages(worker, 
     pilot = _load(current / "reports/top_le1m_tx.pilot.json")
     assert pilot["outcome"] == "timeout" and pilot["exit_code"] is None and pilot["budget_s"] == 1
     assert pilot["request_sha256"] == chk.sha256(chk.REQUESTS / "top_le1m_tx.json")
-    assert pilot["stages"]["simulator_first_seen"] is not None and pilot["stages"]["simulator_s"] < 60
+    assert pilot["stages"]["simulator_first_seen"] is not None and pilot["stages"]["simulator_s"] < 3
     assert pilot["tools"]["klt"] == "klt 0.10.0"
     assert not (current / "reports/top_le1m_tx.rc").is_file()
     row = _new_attempt(worker)["runs"]["top_le1m_tx"]
@@ -1061,6 +1068,76 @@ def test_pilot_stops_the_simulator_at_its_budget_and_records_the_stages(worker, 
     assert row["klt_generated"]["klt_sdf_safe.sdf"]["interconnect"] == 2
     assert row["pilot"]["outcome"] == "timeout"
     assert chk.sha256(row["pilot"]["path"]) == row["pilot"]["sha256"]
+
+
+def test_pilot_deadline_applies_after_vvp_exits(worker, monkeypatch):
+    _prepare_driver(worker, monkeypatch)
+    monkeypatch.setenv("TEST_KLT_MODE", "pilot-handoff")
+    req = chk.REQUESTS / "top_le1m_tx.json"
+    subprocess.run(["bash", "verification/fv/run_post_layout.sh", "pilot", req, "2"],
+                   check=True, timeout=10)
+    current = Path((worker.SCRATCH / "latest-run").read_text().strip())
+    assert (current / "top_le1m_tx/vvp-exited").is_file()
+    pilot = _load(current / "reports/top_le1m_tx.pilot.json")
+    assert pilot["outcome"] == "timeout"
+    assert 2 <= pilot["stages"]["simulator_s"] < 4
+
+
+def test_cancelled_pilot_releases_worker_and_archives_captured_request(worker, monkeypatch):
+    _prepare_driver(worker, monkeypatch)
+    monkeypatch.setenv("TEST_KLT_MODE", "pilot")
+    req = chk.REQUESTS / "top_le1m_tx.json"
+    initial_digest = chk.sha256(req)
+    process = subprocess.Popen(["bash", "verification/fv/run_post_layout.sh", "pilot", req, "60"])
+    try:
+        deadline = time.monotonic() + 10
+        pointer = worker.SCRATCH / "latest-run"
+        while time.monotonic() < deadline and process.poll() is None:
+            current = Path(pointer.read_text().strip())
+            samples = current / "reports/top_le1m_tx.pilot.samples"
+            if samples.is_file() and samples.stat().st_size:
+                break
+            time.sleep(0.02)
+        else:
+            pytest.fail("pilot never observed vvp")
+
+        req.write_bytes(req.read_bytes() + b"\n")
+        pilot_path = current / "reports/top_le1m_tx.pilot.json"
+        assert not pilot_path.exists()
+        pilot_path.write_text("")  # An incomplete record left by the old writer.
+        row = _new_attempt(worker)["runs"]["top_le1m_tx"]
+        assert "pilot" not in row and "test_icarus.log" in row
+        process.terminate()
+        assert process.wait(timeout=5) == 128 + signal.SIGTERM
+        subprocess.run(["flock", "-x", "-w", "2", worker.SCRATCH / "inputs.lock", "true"], check=True)
+        group = (current / "reports/top_le1m_tx.pilot.pid").read_text().strip()
+        states = subprocess.run(["ps", "-s", group, "-o", "stat="], capture_output=True, text=True)
+        assert all(state.startswith("Z") for state in states.stdout.split())
+        row = _new_attempt(worker)["runs"]["top_le1m_tx"]
+        assert row["pilot"]["outcome"] == "cancelled"
+        assert row["pilot"]["request_sha256"] == row["request_sha256"] == initial_digest
+        assert chk.sha256(row["request_snapshot"]) == initial_digest != chk.sha256(req)
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            process.wait(timeout=5)
+
+
+@pytest.mark.parametrize(("mode", "name", "command_rc", "tool_rc", "outcome"), [
+    ("refuse", "top_le1m_tx", 1, 1, "tool_failed"),
+    ("complete", "top_le1m_tx.negative", 0, 3, "finished"),
+])
+def test_pilot_applies_request_exit_convention(worker, monkeypatch, mode, name, command_rc, tool_rc, outcome):
+    _prepare_driver(worker, monkeypatch)
+    monkeypatch.setenv("TEST_KLT_MODE", mode)
+    req = chk.REQUESTS / f"{name}.json"
+    result = subprocess.run(["bash", "verification/fv/run_post_layout.sh", "pilot", req],
+                            capture_output=True, text=True, timeout=10)
+    assert result.returncode == command_rc
+    current = Path((worker.SCRATCH / "latest-run").read_text().strip())
+    pilot = _load(current / "reports" / f"{name}.pilot.json")
+    assert pilot["exit_code"] == tool_rc and pilot["outcome"] == outcome
+    assert pilot["stages"]["simulator_first_seen"] is None
 
 
 def test_control_runs_only_the_named_tests(worker, monkeypatch):

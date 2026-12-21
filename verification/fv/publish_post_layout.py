@@ -333,10 +333,14 @@ def attempt_run(stage, bundle, directory, name, request, *, control=False):
         if generated:
             entry["klt_generated"] = generated
     data = snapshot_bytes(reports / f"{name}.pilot.json")
-    if data is not None:
+    try:
+        pilot = json.loads(data) if data else None
+    except ValueError:
+        pilot = None
+    if isinstance(pilot, dict):
         (dest / "pilot.json").write_bytes(data)
-        entry["pilot"] = {"path": (bundle / "pilot.json").as_posix(),
-                          "sha256": hashlib.sha256(data).hexdigest(), **json.loads(data)}
+        entry["pilot"] = {**pilot, "path": (bundle / "pilot.json").as_posix(),
+                          "sha256": hashlib.sha256(data).hexdigest()}
     return entry
 
 

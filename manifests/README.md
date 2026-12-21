@@ -496,23 +496,25 @@ comparison. What the pilot saw:
 - **Stages.** klt's SDF passes 168 s, the Icarus build 60 s, `vvp` launched
   at 05:30:25Z. It then took 81–96 % of one core in every one-minute sample
   after the first two, held 1.64–1.66 GB after elaboration (0.28 GB at
-  launch) and, apart from the two reports below at 06:10:33Z, wrote nothing
-  more to the transcript; at the whole 3,600 s budget it was stopped without a
-  report. The host's one-minute load average was 13.7 / 21.1 / 67.8
+  launch), and was stopped after 3,619 s, including the original driver's
+  deadline polling and shutdown grace. No report was produced. The host's
+  one-minute load average was 13.7 / 21.1 / 67.8
   (min / median / max). The same test's zero-delay control passed in 166 s on
   the first attempt's host, so the annotated run took more than twenty times
-  that and did not finish. Annotation is not where the time went: on the same
-  compiled design, runs annotating the first 65,536, 131,072, 262,144 and all
-  307,530 entries each started the bench 30–40 s after launch, and the
-  simulator was simulating for the rest of the hour.
+  that. On the same compiled design, the prefix runs covered 65,536,
+  131,072, 262,144 and 310,429 entries. The last count includes 307,530
+  safe and 2,899 deferred entries. The first VPI diagnostic was visible
+  30–40 s after launch in each run. The probe measures when the diagnostic
+  appeared in the transcript.
 - **Annotation diagnostics.** Three `VPI error: Could not insert
   intermodpath!` reports in the transcript and no
-  `SDF ERROR` or `SDF WARNING`. The first (`Y` → `B1`) is annotation's; the
-  two `Y` → `D` reports reached the transcript at 06:10:33Z, forty minutes
-  into the run, and a 150 s run with every entry annotated has only the
-  first, so they are the simulation's. A report from klt 0.10.0 would
-  therefore read `annotated: true` with nets at zero delay;
-  klayout-tools#10083, merged after v0.10.9, fails such a run on the first.
+  `SDF ERROR` or `SDF WARNING`. Bisection tied the first (`Y` → `B1`) to
+  annotation. Two `Y` → `D` messages became visible at 06:10:33Z. Both
+  `$sdf_annotate` calls are in the same initial block, and the simulator's
+  output is buffered, so the phase of these two messages is unresolved.
+  klt 0.10.0 would mark a completed report `annotated: true` despite the
+  confirmed insertion failure. klayout-tools#10083, merged after v0.10.9,
+  rejects runs with this diagnostic.
 - **The first entry, by bisection.** Fourteen halvings of the 17,354
   `Y`→`B1` entries name `(INTERCONNECT u_host\/_6_.Y u_host\/u_irq\/_093_.B1
   (0.008:0.008:0.008) (0.008:0.008:0.008))`: a `sky130_fd_sc_hd__nand3_1`
@@ -524,26 +526,23 @@ comparison. What the pilot saw:
   driven bit of the vector annotate cleanly. The routed netlist holds 162
   other one-load, non-zero-delay interconnects whose source drives the only
   driven bit of a multi-bit vector, and they annotate, so that shape is
-  sufficient for the failure and not yet shown to be necessary. The two
-  `Y` → `D` reports are not annotation's and were not pursued.
+  sufficient to reproduce the failure in the reduced case.
 - **No supported correction was found.** klt's drop classes remove only
   all-zero-delay entries of these shapes and leave a non-zero one to fail,
   and the run does not finish whether or not they are annotated.
 
-**The controls.** `verification/fv/run_post_layout.sh control NAME…` now
-takes the names to run, and the four the first attempt lacks —
-`top_oqpsk_tx_underflow` (the rerun after the probe correction),
-`top_rx_phy_switch`, `top_oqpsk_filter_reject_dropped` and
-`top_le1m_addr_filter` — were started two at a time on this host.
-`top_le1m_addr_filter` and `top_oqpsk_filter_reject_dropped` each held one
-core for 84 minutes (5,026 s wall, 96 % CPU) without ending and were stopped
-when the session closed; the other two never started. They are recorded
-`incomplete` in the same archive, `zero_delay/`, with their requests, their
-start-of-run oracle digests and their transcripts. These are the four that had
-not finished in the first attempt either; whether that is runtime or a bench
-waiting for an event the gate-level netlist never raises is not yet known — a
-rerun with the bench's probes logged and a declared budget decides it. All
-four remain open.
+**The controls.** The `top_le1m_addr_filter` and
+`top_oqpsk_filter_reject_dropped` transcripts each end with
+`TESTS=1 PASS=0 FAIL=1 SKIP=0` after about 5,009 s. The cause of the failure
+summaries is unresolved and may include termination. Both rows are
+`incomplete` in the attempt record and have request snapshots,
+start-of-run oracle digests and transcripts under `zero_delay/`.
+`top_oqpsk_tx_underflow` and `top_rx_phy_switch` are `not_started`, with
+no transcript or oracle digest. The underflow rerun after the probe
+correction and the PHY-switch control are deferred to a separate #44
+increment. Run each independently with
+`verification/fv/run_post_layout.sh control NAME`, with probe logging and
+a declared budget. The filter failures also need independent diagnosis.
 
 **What remains for item 7.** A klt pin past the release that carries
 klayout-tools#10083, so an unapplied entry fails the run instead of reading

@@ -159,6 +159,14 @@ run_one() {
     fi
 }
 
+# An annotated positive must exit 0, a negative 3 (status "fail").
+expected_exit() {
+    case "$1:$2" in
+        run:*.negative) echo 3 ;;
+        *) echo 0 ;;
+    esac
+}
+
 # Schedule the selected requests and check every scheduled exit, including a
 # missing result when a worker dies. Each invocation starts with empty reports.
 run_requests() {
@@ -168,10 +176,7 @@ run_requests() {
     shift 2
     for req in "$@"; do
         name=$(basename "$req" .json)
-        case "$kind:$name" in
-            run:*.negative) expected[$name]=3 ;;
-            *) expected[$name]=0 ;;
-        esac
+        expected[$name]=$(expected_exit "$kind" "$name")
         run_one "$dir" "$req" "$name" "${expected[$name]}" "$kind" &
         while [ "$(jobs -rp | wc -l)" -ge "$jobs" ]; do wait -n || true; done
     done
@@ -186,7 +191,6 @@ run_requests() {
     [ "$bad" -eq 0 ] || die "$bad $kind request(s) did not give their wanted exit status"
 }
 
-# run: an annotated positive must exit 0, a negative 3 (status "fail").
 run() {
     local dir
     [ -s "$SCRATCH/sdf_export/export.json" ] || die "no export receipt; run 'run_post_layout.sh sdf' first"
@@ -202,8 +206,7 @@ run() {
 # marks as first observed in that session, the simulator's CPU time and memory
 # once a minute, the exit status and the input identities.
 pilot() {
-    local req=$1 budget=${2:-3600} dir name worker stage now sim= build= rc
-    local start end outcome=finished pidfile samples next=0 klt_version
+    local req=$1 budget=${2:-3600} dir name klt_version
     [ -s "$SCRATCH/sdf_export/export.json" ] || die "no export receipt; run 'run_post_layout.sh sdf' first"
     [ -s "$SDF" ] || die "no SDF at $SDF; run 'run_post_layout.sh sdf' first"
     [ -f "$req" ] || die "no request $req"
@@ -212,105 +215,10 @@ pilot() {
     icarus_preflight
     klt_version=$(klt --version) || die "cannot run the pinned $KLT_PIN"
     name=$(basename "$req" .json)
-    pidfile=$dir/reports/$name.pilot.pid
-    samples=$dir/reports/$name.pilot.samples
-    export dir req name KLT_PIN COCOTB NUMPY
-    export -f run_one klt sha die
-    setsid bash -c 'echo $$ > "$dir/reports/$name.pilot.pid"; run_one "$dir" "$req" "$name" 0 run' \
-        > "$dir/reports/$name.pilot.log" 2>&1 &
-    now=$EPOCHSECONDS
-    while [ ! -s "$pidfile" ]; do
-        [ $((EPOCHSECONDS - now)) -lt 60 ] || die "the pilot worker did not start"
-        sleep 1
-    done
-    worker=$(cat "$pidfile")
-    start=$now
-    while kill -0 "$worker" 2>/dev/null; do
-        now=$EPOCHSECONDS
-        stage=$(ps -o comm= -s "$worker" 2>/dev/null | grep -x -m1 -e iverilog -e vvp || true)
-        [ -n "$build" ] || [ "$stage" != iverilog ] || build=$now
-        [ "$stage" = vvp ] || { sleep 5; continue; }
-        sim=${sim:-$now}
-        if [ $((now - sim)) -ge "$budget" ]; then
-            outcome=timeout
-            kill -TERM -- "-$worker" 2>/dev/null || true
-            sleep 15
-            kill -KILL -- "-$worker" 2>/dev/null || true
-            break
-        fi
-        if [ "$now" -ge "$next" ]; then
-            next=$((now + 60))
-            echo "$now $(ps -o comm=,time=,rss= -s "$worker" | awk '$1 == "vvp" {print $2, $3; exit}')" \
-                >> "$samples"
-        fi
-        sleep 5
-    done
-    end=$EPOCHSECONDS
-    wait "$worker" 2>/dev/null || true
-    rc=$(cat "$dir/reports/$name.rc" 2>/dev/null || echo none)
-    python3 - "$dir" "$name" "$budget" "$start" "${build:-0}" "${sim:-0}" "$end" "$outcome" "$rc" "$req" "$SDF" \
-        "$klt_version" "$COCOTB" "$NUMPY" "$SCRATCH/sdf_export/export.json" <<'PY'
-import hashlib
-import json
-import subprocess
-import sys
-from datetime import datetime, timezone
-from pathlib import Path
-
-sys.path.insert(0, "verification/fv")
-import check_post_layout as chk
-
-d, name = Path(sys.argv[1]), sys.argv[2]
-budget, start, build, sim, end = map(int, sys.argv[3:8])
-outcome, rc, req, sdf, klt_version, cocotb, numpy, export_receipt = sys.argv[8:16]
-
-
-def stamp(epoch):
-    return datetime.fromtimestamp(epoch, timezone.utc).isoformat() if epoch else None
-
-
-def digest_without_date(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for line in handle:
-            digest.update(b"(DATE)\n" if line.startswith(b" (DATE ") else line)
-    return digest.hexdigest()
-
-
-samples = d / "reports" / f"{name}.pilot.samples"
-rows = [line.split() for line in samples.read_text().splitlines()] if samples.is_file() else []
-icarus = subprocess.check_output(["iverilog", "-V"], text=True, stderr=subprocess.STDOUT).splitlines()[0]
-record = {
-    "schema": "sky130-ble-baseband.post_layout_pilot/1",
-    "issue": 44,
-    "request": req,
-    "request_sha256": chk.sha256(req),
-    "budget_s": budget,
-    "outcome": outcome,
-    "exit_code": int(rc) if rc.isdigit() else None,
-    "tools": {"klt": klt_version.strip(), "icarus": icarus.strip(), "cocotb": cocotb, "numpy": numpy},
-    "inputs": {
-        "netlist_sha256": chk.sha256(chk.NETLIST),
-        "cell_models_sha256": [chk.sha256(path) for path in chk.MODELS],
-        "sdf": {**chk.sdf_entry(Path(sdf)), "sha256_without_date": digest_without_date(sdf)},
-        "export_receipt_sha256": chk.sha256(export_receipt),
-    },
-    "stages": {
-        "started": stamp(start),
-        "build_first_seen": stamp(build),
-        "simulator_first_seen": stamp(sim),
-        "ended": stamp(end),
-        "to_build_s": build - start if build else None,
-        "build_s": sim - build if build and sim else None,
-        "simulator_s": end - sim if sim else None,
-    },
-    "simulator_samples": [{"at": stamp(int(t)), "cpu_time": c, "rss_kb": int(r)} for t, c, r in rows],
-}
-out = d / "reports" / f"{name}.pilot.json"
-out.write_text(json.dumps(record, indent=2) + "\n")
-print(f"{name}: {outcome}, exit {record['exit_code']}, stages {json.dumps(record['stages'])}")
-print(f"pilot record: {out}")
-PY
+    export KLT_PIN COCOTB NUMPY
+    export -f run_one klt sha
+    exec python3 verification/fv/pilot_post_layout.py "$dir" "$req" "$(expected_exit run "$name")" \
+        "$budget" "$klt_version" "$SCRATCH/sdf_export/export.json"
 }
 
 # control [NAME...]: every test of the top bench, or the named tests, on the
