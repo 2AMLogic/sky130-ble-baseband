@@ -55,7 +55,7 @@
     "klt extract: unmodeled_marker_diagnostic finished in 0.0s (4315s total)",
     "klt extract: extract_layout finished in 4315.6s (4316s total)"
   ],
-  "last_heartbeat": "klt extract: extract_layout finished in 4315.6s (4316s total)",
+  "last_heartbeat": "klt extract: device_extraction still running (4247s in stage, 4315s total)",
   "peak_rss_kib": 8938868,
   "progress_log": {
     "path": "baseband_top.stderr.log",

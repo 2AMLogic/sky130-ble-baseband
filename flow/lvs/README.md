@@ -5,9 +5,9 @@ This directory holds the T1 item-4 compare: the committed stream
 route that wrote it, with every standard cell a pin-only black box and the
 library's four supply pins each declared. **No report is committed yet.**
 A three-cell routed control passes both comparisons with the pinned tools.
-The full layout's extraction completed with klt 0.10.0. The run stopped
-after a further 65 min of work in an unknown stage, without a report
-([Measured](#measured)).
+With klt 0.10.0, full-layout extraction took 72 min within a 137 min run
+that stopped without a report. The log gives no wall-clock time for the end
+of extraction, so the time spent afterward is unknown ([Measured](#measured)).
 Item 4 in the verdict of record remains `unmet` / `no_evidence`.
 
 ## What the compare establishes, and what it does not
@@ -184,18 +184,26 @@ without a report. Its execution record and progress output are in
 |---|---|
 | `read_layout` | 7.2 s |
 | `device_extraction`: `l2n_extract_netlist`, which 0.10.0 reports as a stage of its own | 287 s |
-| The same, after `extract_netlist()` returned: a 30 s heartbeat up to 2,905 s in stage, then no heartbeat to the stage's end | 4,249 s in total; peak RSS 8.5 GiB, one core at 85–97 % |
-| After `extract_layout finished` (unknown stage) | observed for a further 65 min 17 s until the run stopped. RSS flat at 8.1 GiB |
+| `device_extraction` including `l2n_extract_netlist` | 4,249 s in total, peak RSS 8.5 GiB, one core at 85–97 % |
+| `extract_layout` including `device_extraction` | 4,315.6 s from extraction start to finish |
+| Time outside `extract_layout` | About 3,917 s (65 min 17 s) shared between work before and after extraction |
 
 So the stage that did not complete in 157 min at 0.9.2 completes at 0.10.0,
 and the runtime beyond extraction is still unknown. The heartbeat is a
 Python thread, so a KLayout call that holds the interpreter can silence it.
-The log announces such a call at `l2n_extract_netlist` and contains another
-silent stretch from 2,905 s to the end of `device_extraction`. Nothing is
-reported after `extract_layout finished` at 4,315.6 s. The
-[pinned klt execution order](https://github.com/2AMLogic/klayout-tools/blob/v0.10.0/src/klayout_tools/lvs.py#L1255-L1328)
-includes reading the reference and preparing both netlists before the
-comparison, so the active operation during the remaining 3,917 s is unknown.
+The log announces such a call at `l2n_extract_netlist`. After that call,
+`device_extraction` heartbeats arrived every 30 s through 2,905 s in stage.
+The next and final heartbeat reported 4,247 s in stage (4,315 s on the
+extraction clock). The last line reports `extract_layout finished in 4315.6s`.
+
+The driver times the whole `klt lvs` command. For this request, klt reads
+and converts the gate-level Verilog reference before starting extraction.
+Subtracting 4,315.6 s from 8,233 s therefore gives an approximate **upper
+bound** of 65 min 17 s on time spent after extraction. RSS was observed at
+8.1 GiB late in the run. The log identifies neither the exact duration nor
+the active operation after extraction.
+[klt execution order](https://github.com/2AMLogic/klayout-tools/blob/v0.10.0/src/klayout_tools/lvs.py#L1255-L1328) ·
+[Gate-level reference conversion](https://github.com/2AMLogic/klayout-tools/blob/v0.10.0/src/klayout_tools/lvs_gate_level_preparation.py#L57-L92)
 
 This Builder pass [claimed #41 at 07:05:48 UTC](https://github.com/2AMLogic/sky130-ble-baseband/issues/41#issuecomment-7904484025),
 about 2 h 20 min before the run stopped. Loom recorded the pass as
@@ -204,9 +212,9 @@ The reason for the run's stop is unverified.
 
 ## What remains
 
-1. `flow/lvs/run.sh lvs` in a session that can hold the entire run (72 min
-   of extraction on one core followed by at least 65 min of post-extraction
-   work in this attempt, with the remaining runtime unknown), then
+1. Run `flow/lvs/run.sh lvs` with headroom beyond the observed 137 min
+   once inputs are in place. Extraction took 72 min on one core. The time
+   needed to finish the full run is unknown. After a passing run, use
    `flow/lvs/run.sh record`. Check `power_connectivity` and
    `unchecked_expected_pins` in the fresh report before publishing; the
    checker refuses anything but `match` on both.
