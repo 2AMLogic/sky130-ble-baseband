@@ -1,0 +1,85 @@
+{
+  "inputs": {
+    "netlist": {
+      "path": "flow/build/pnr/out/baseband_top.v",
+      "sha256": "11953b6029b9454f81386f546f5be4b225e026460eaee8613b36325431af905e",
+      "bytes": 24019078
+    },
+    "odb": {
+      "path": "flow/build/pnr/out/baseband_top_route.odb",
+      "sha256": "0aa39025630fe6f82eb57b7e47bb527f45cb47795fb7a56f3cf564e6dddba25f",
+      "bytes": 293613392
+    },
+    "cell_models": [
+      {
+        "path": "flow/build/post-layout/pdk/primitives.v",
+        "sha256": "7d4b1441d06b0f2b9662befa675a0484d77149e04eb42a5f1fa2d4cfded7b2ce",
+        "bytes": 50512
+      },
+      {
+        "path": "flow/build/post-layout/pdk/sky130_fd_sc_hd.v",
+        "sha256": "4a183a476baef9abb68d82808d24d8f2907ed7b6cdebff8d03002f45b12e7833",
+        "bytes": 3995427
+      }
+    ],
+    "liberty": {
+      "corner": "tt_025C_1v80",
+      "file": "sky130_fd_sc_hd__tt_025C_1v80.lib",
+      "sha256": "8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135"
+    },
+    "rcx_rules": {
+      "path": "flow/pnr/rcx_patterns.rules",
+      "sha256": "d5bd9b1077ceac9929416abca272a6d52e51cd9a575453a31d129817bb286476"
+    },
+    "pdk": {
+      "family": "sky130",
+      "variant": "sky130A",
+      "revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "cell_library": "sky130_fd_sc_hd"
+    }
+  },
+  "sdf_export": {
+    "tool": "openroad",
+    "version": "26Q3-1510-g6cb3f2b704",
+    "script": "flow/pnr/sdf_export.tcl",
+    "corner": "tt_025C_1v80",
+    "clock_period_ns": 31.25,
+    "setup_uncertainty_ns": 0.25,
+    "propagated_clock": true,
+    "extraction": "OpenRCX extract_parasitics (flow/pnr/rcx_patterns.rules) -> write_spef -> read_spef -> write_sdf -divider . -include_typ",
+    "sdf": {
+      "path": "flow/build/post-layout/baseband_top.sdf",
+      "sha256": "320667cb64e9cee0a4a9c459456936a479edd8277bf7043b840fce7784037a75",
+      "bytes": 78843939,
+      "interconnect": {
+        "total": 310447,
+        "nonzero_typ": 146855
+      }
+    },
+    "spef": {
+      "path": "flow/build/post-layout/baseband_top.spef",
+      "sha256": "3902b60540d00b7cbf973dcb093281bcb00f732e13914efda68ddc2fa26a63b0",
+      "bytes": 163798326
+    },
+    "scripts": {
+      "sdf_export_env.tcl": "0e334825551b28a8806ba2920c1fe131b15525172cf31a5b594b5d7f97efcf51",
+      "sdf_export_run.tcl": "62428c0e68bb598908d86107411afd822a08a37c3380ff7456c93f01c3e66b70",
+      "sdf_export.tcl": "abd3e96d72815ab7535c74fa41101bbd61ed8e1229df4f6592f364f8457cc430"
+    },
+    "sta_basis": {
+      "setup_worst_slack_ns": -2.8622367508478495,
+      "hold_worst_slack_ns": 0.20032531755987626,
+      "setup_tns_ns": -75.54735006964984,
+      "hold_tns_ns": 0.0,
+      "setup_violators": 48,
+      "hold_violators": 0
+    },
+    "parasitic_annotation": {
+      "unannotated_drivers": 2720,
+      "partially_unannotated_drivers": 0
+    },
+    "transcript": {
+      "sha256": "0cdffdb8a5b5448f641000ec1a5e13d8f014035ce64c11568caabe3d757d01a1"
+    }
+  }
+}

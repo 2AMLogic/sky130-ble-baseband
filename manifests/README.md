@@ -370,10 +370,19 @@ make fv-post-layout-inputs   # netlist + routed ODB from the artifact store agai
                              # the pinned PDK's two Verilog cell models, the OpenRCX rules
 make fv-post-layout-sdf      # OpenROAD: OpenRCX SPEF of the routed database -> read_spef -> write_sdf
 make fv-post-layout-run      # one klt functional-verification process per request, 10 at a time
+make fv-post-layout-pilot    # one annotated request (POST_LAYOUT_PILOT, default top_le1m_tx), one worker in a session
+                             # of its own, stopped POST_LAYOUT_PILOT_BUDGET s (default 3600) after the simulator launches;
+                             # <invocation>/reports/<request>.pilot.json keeps the stage marks and simulator samples
 make fv-post-layout-record   # validate, publish reports + record under reports/post-layout/, cite item 7
 flow/sta/run.sh verdict      # regenerate the verdict of record (git add the new files first)
 make fv-post-layout-check    # the committed evidence; pure Python
 ```
+
+The zero-delay control of the named top tests, or of all of them, is
+`verification/fv/run_post_layout.sh control [NAME…]`, `POST_LAYOUT_JOBS` at a
+time; `record --attempt` archives what started of an incomplete run or
+control, with the pilot record of each request beside its logs, and cites
+nothing.
 
 `run` checks the Icarus pin before it starts and digests the bench wrapper,
 the integrated-top bench and harness, and the model and channel modules that
@@ -412,10 +421,12 @@ klt documents as the supported one for a sky130 design — Icarus, which drops
 every `TIMINGCHECK`, annotates `IOPATH` module paths onto the specify-branch
 cell models as a constant-zero failure at any clock period
 (2AMLogic/klayout-tools#2364) — so a cell's delay in the run is the model's
-own zero and the run is no evidence of timing closure. Icarus also reports one
+own zero and the run is no evidence of timing closure. Icarus also reports
 `VPI error: Could not insert intermodpath!` at annotation on this netlist, a
-diagnostic klt's transcript gate does not scan; each run's count is in the
-record and must be explained before a passing run is recorded as evidence.
+diagnostic klt 0.10.0's transcript gate does not scan (klayout-tools#10083
+fails such a run from the next release on); each run's reports are in the
+record, by message and pin pair, and must be explained before a passing run is
+recorded as evidence.
 
 **The harness.** Synthesis flattened the hierarchy, so the bench reads its
 internal probes through `top_env.sig()`, a map from the RTL hierarchical name
@@ -439,10 +450,12 @@ the standalone `le1m_*` and `oqpsk_*` blocks) and `top_latency`, a
 cycle-count measurement bench rather than a functional trace; their evidence
 stays the pre-layout set under item 5.
 
-**Status (2026-12-21).** The attempt below used klt 0.9.2. The driver now
-uses the repository pin, klt 0.10.0. Item 7 reads `unmet` / `no_evidence`: no annotated
-run completed, so nothing is cited and `make fv-post-layout-check` is not yet
-in `make lint` or the signoff job. What is committed is the reproducible
+**Status (2026-12-21).** Item 7 reads `unmet` / `no_evidence`: no annotated
+run has completed, so nothing is cited and `make fv-post-layout-check` is not
+yet in `make lint` or the signoff job.
+
+**The first attempt (2026-12-20, klt 0.9.2; the driver now uses the
+repository pin, klt 0.10.0).** What is committed is the reproducible
 pipeline and the record of the attempt,
 `flow/pnr/records/2026-12-20-sdf/attempt.json` with the OpenROAD transcript
 and the Tcl it ran: every input digest, the STA basis, the SDF entry counts,
@@ -467,6 +480,77 @@ commands on a host or fleet that can carry the annotated runs to completion
 reports and requires every test passed and every control failed); if the
 annotation cost turns out to be the simulator's, that is a klt/Icarus
 limitation to resolve there first.
+
+**The bounded pilot (2026-12-21).** One request first, as the revised scope
+asks: `make fv-post-layout-pilot` ran `top_le1m_tx` on the receipt-bound
+netlist and a fresh export of the same routed database with the repository
+pins (klt 0.10.0, Icarus 13.0, cocotb 2.0.1), one worker. The record is
+`flow/pnr/records/2026-12-21-sdf-zosgg075` (`attempt.json`; `diagnostics/`
+beside it holds the reproducer, the bisection, annotation-prefix and
+host-load logs). The export repeated the first attempt's byte counts,
+entry counts and STA basis to the last digit; its bytes differ only by the
+`(DATE …)` and `*DATE` headers the tools stamp, so the pilot record also
+carries a date-stripped digest of the SDF (`115a195c…`) for the next
+comparison. What the pilot saw:
+
+- **Stages.** klt's SDF passes 168 s, the Icarus build 60 s, `vvp` launched
+  at 05:30:25Z. It then took 81–96 % of one core in every one-minute sample
+  after the first two, held 1.64–1.66 GB after elaboration (0.28 GB at
+  launch), and was stopped after 3,619 s, including the original driver's
+  deadline polling and shutdown grace. No report was produced. The host's
+  one-minute load average was 13.7 / 21.1 / 67.8
+  (min / median / max). The same test's zero-delay control passed in 166 s on
+  the first attempt's host, so the annotated run took more than twenty times
+  that. On the same compiled design, the prefix runs covered 65,536,
+  131,072, 262,144 and 310,429 entries. The last count includes 307,530
+  safe and 2,899 deferred entries. The first VPI diagnostic was visible
+  30–40 s after launch in each run. The probe measures when the diagnostic
+  appeared in the transcript.
+- **Annotation diagnostics.** Three `VPI error: Could not insert
+  intermodpath!` reports in the transcript and no
+  `SDF ERROR` or `SDF WARNING`. Bisection tied the first (`Y` → `B1`) to
+  annotation. Two `Y` → `D` messages became visible at 06:10:33Z. Both
+  `$sdf_annotate` calls are in the same initial block, and the simulator's
+  output is buffered, so the phase of these two messages is unresolved.
+  klt 0.10.0 would mark a completed report `annotated: true` despite the
+  confirmed insertion failure. klayout-tools#10083, merged after v0.10.9,
+  rejects runs with this diagnostic.
+- **The first entry, by bisection.** Fourteen halvings of the 17,354
+  `Y`→`B1` entries name `(INTERCONNECT u_host\/_6_.Y u_host\/u_irq\/_093_.B1
+  (0.008:0.008:0.008) (0.008:0.008:0.008))`: a `sky130_fd_sc_hd__nand3_1`
+  output that drives, and through `.B1` of a `sky130_fd_sc_hd__a21o_2` is
+  the only load of, bit 3 of `wire [3:0] \u_host/ev`, no other bit
+  connected. `diagnostics/repro/` is a PDK-free three-file reproducer: with
+  `wire [3:0] ev` the same two cells give the VPI error and `SDF ERROR: …
+  Could not find intermodpath!`; a scalar net, a `[0:0]` vector or a second
+  driven bit of the vector annotate cleanly. The routed netlist holds 162
+  other one-load, non-zero-delay interconnects whose source drives the only
+  driven bit of a multi-bit vector, and they annotate, so that shape is
+  sufficient to reproduce the failure in the reduced case.
+- **No supported correction was found.** klt's drop classes remove only
+  all-zero-delay entries of these shapes and leave a non-zero one to fail,
+  and the run does not finish whether or not they are annotated.
+
+**The controls.** The `top_le1m_addr_filter` and
+`top_oqpsk_filter_reject_dropped` transcripts each end with
+`TESTS=1 PASS=0 FAIL=1 SKIP=0` after about 5,009 s. The cause of the failure
+summaries is unresolved and may include termination. Both rows are
+`incomplete` in the attempt record and have request snapshots,
+start-of-run oracle digests and transcripts under `zero_delay/`.
+`top_oqpsk_tx_underflow` and `top_rx_phy_switch` are `not_started`, with
+no transcript or oracle digest. The underflow rerun after the probe
+correction and the PHY-switch control are deferred to a separate #44
+increment. Run each independently with
+`verification/fv/run_post_layout.sh control NAME`, with probe logging and
+a declared budget. The filter failures also need independent diagnosis.
+
+**What remains for item 7.** A klt pin past the release that carries
+klayout-tools#10083, so an unapplied entry fails the run instead of reading
+as annotated; a resolution of the insertion failure above in Icarus or a klt
+class for it, for which `diagnostics/repro/` is ready; an annotated run that
+completes inside a declared budget, which this pilot did not approach; the
+four zero-delay controls above; then the full matrix, the negative pilots and
+the publication steps above.
 
 ### A hygiene artifact changed
 
