@@ -14,9 +14,9 @@
 #                                manifests/reports/post-layout/, cite item 7, regenerate the verdict
 #   run_post_layout.sh check     the committed evidence; no OpenROAD, klt, PDK or simulator
 #
-# Everything generated lands under flow/build/post-layout/ (gitignored), except
-# the SDF export transcripts, which flow/pnr/records/<date>-sdf/ keeps with
-# the committed record. Tools are the flow/versions.mk pins and the
+# Runs use flow/build/post-layout/ for scratch. Publication archives the export
+# scripts, transcript and run logs under flow/pnr/records/<date>-sdf-<run>/.
+# Tools are the flow/versions.mk pins and the
 # klayout-tools signoff pin; PDK_ROOT overrides the PDK root. The pinned
 # OpenROAD runs in a container that sees only the checkout, the PDK root and
 # /tmp, so every path the Tcl receives is absolute and inside the checkout.
@@ -94,7 +94,8 @@ set ::SDF_EXPORT_OUT $ROOT_ABS/$SCRATCH
 set ::SDF_EXPORT_PERIOD 31.25
 set ::SDF_EXPORT_CORNER $CORNER
 EOF
-    printf 'source %s/sdf_export_env.tcl\nsource %s/flow/pnr/sdf_export.tcl\n' "$ROOT_ABS/$records" "$ROOT_ABS" > "$records/sdf_export_run.tcl"
+    cp flow/pnr/sdf_export.tcl "$records/sdf_export.tcl"
+    printf 'source %s/sdf_export_env.tcl\nsource %s/sdf_export.tcl\n' "$ROOT_ABS/$records" "$ROOT_ABS/$records" > "$records/sdf_export_run.tcl"
     rm -f "$SDF" "$SPEF"
     "$OPENROAD_REAL" -exit -no_splash "$records/sdf_export_run.tcl" > "$records/sdf_export.log" 2>&1 \
         || { tail -20 "$records/sdf_export.log" >&2; die "OpenROAD SDF export failed; transcript in $records/sdf_export.log"; }

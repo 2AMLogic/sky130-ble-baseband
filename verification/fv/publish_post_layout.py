@@ -9,10 +9,11 @@ rules, and copies its exact bytes to manifests/reports/post-layout/. Klt
 includes the repository path and digest of the SDF in the report. The record
 also binds the SDF export (inputs, digests, the OpenROAD transcript, the STA
 basis of the same session) and the per-run conditions, and the block manifest's item-7
-citation becomes the ten positive reports. The verdict of record is then
-regenerated with `flow/sta/run.sh verdict`.
+citation becomes the ten positive reports. Each run keeps its own export scripts, transcript, and
+verified build and simulation logs. Regenerate the verdict of record with `flow/sta/run.sh verdict`.
 """
 
+import fcntl
 import gzip
 import hashlib
 import json
@@ -20,6 +21,8 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,7 +33,7 @@ import suite  # noqa: E402
 
 SCRATCH = Path("flow/build/post-layout")
 EXPORT = SCRATCH / "sdf_export"
-RECORDS = Path("flow/pnr/records/2026-12-20-sdf")
+RECORDS = Path("flow/pnr/records")
 LOG = "sdf_export.log"
 
 
@@ -80,10 +83,11 @@ def parse_export_log(text):
     return basis, counts
 
 
-def export_record():
+def export_record(stage, archive):
     log, env = EXPORT / LOG, EXPORT / "sdf_export_env.tcl"
-    if not log.is_file() or not env.is_file():
-        _fail(f"no SDF export under {EXPORT}; run 'run_post_layout.sh sdf' first")
+    for name in (LOG, *chk.EXPORT_SCRIPTS):
+        if not (EXPORT / name).is_file():
+            _fail(f"missing {EXPORT / name}; regenerate the export with 'run_post_layout.sh sdf'")
     text = log.read_text()
     if "SDF_EXPORT_TIMING_END" not in text:
         _fail("the OpenROAD transcript is incomplete (no timing block)")
@@ -100,12 +104,16 @@ def export_record():
     if version != _make("OPENROAD_VERSION"):
         _fail(f"openroad {version} is not the flow/versions.mk pin")
     basis, counts = parse_export_log(text)
-    RECORDS.mkdir(parents=True, exist_ok=True)
-    with open(log, "rb") as f_in, gzip.open(RECORDS / f"{LOG}.gz", "wb", compresslevel=9) as f_out:
-        shutil.copyfileobj(f_in, f_out)
-    shutil.copy2(env, RECORDS / "sdf_export_env.tcl")
-    shutil.copy2(EXPORT / "sdf_export_run.tcl", RECORDS / "sdf_export_run.tcl")
+    bundle = stage / archive
+    bundle.mkdir(parents=True)
+    with log.open("rb") as src, gzip.open(bundle / f"{LOG}.gz", "wb") as dest:
+        shutil.copyfileobj(src, dest)
+    scripts = {}
+    for name in chk.EXPORT_SCRIPTS:
+        shutil.copyfile(EXPORT / name, bundle / name)
+        scripts[name] = chk.sha256(bundle / name)
     return {
+        "archive": archive.as_posix(),
         "inputs": {
             "netlist": _entry(chk.NETLIST),
             "odb": _entry(chk.ODB),
@@ -129,16 +137,33 @@ def export_record():
             "sdf": _entry(chk.SDF),
             "sta_basis": basis,
             "parasitic_annotation": counts,
-            "transcript": {"path": (RECORDS / f"{LOG}.gz").as_posix(),
-                           "sha256": hashlib.sha256(log.read_bytes()).hexdigest()},
+            "scripts": scripts,
+            "transcript": {"path": (archive / f"{LOG}.gz").as_posix(),
+                           "sha256": _sha(log)},
         },
     }
 
 
-def main():
+def archive_run_logs(name, bundle, problems):
+    """Snapshot the logs for the offline check against the report's digests."""
+    bundle.mkdir()
+    errors = 0
+    for filename in chk.LOG_FILES.values():
+        log = SCRATCH / name / filename
+        try:
+            with log.open("rb") as src, gzip.open(bundle / (filename + ".gz"), "wb") as dst:
+                for line in src:
+                    dst.write(line)
+                    errors += line.count(b"VPI error:")
+        except OSError as e:
+            problems.append(f"{log}: unreadable run log ({e})")
+    return errors
+
+
+def stage_evidence(stage, archive):
     problems = []
     record = {"schema": chk.SCHEMA, "issue": 44,
-              "route_outputs_receipt": chk.RECEIPT.as_posix(), **export_record(),
+              "route_outputs_receipt": chk.RECEIPT.as_posix(), **export_record(stage, archive),
               "annotation": {
                   "corner": suite.GL_SDF_CORNER, "entries": suite.GL_SDF_ENTRIES,
                   "why": "klt functional-verification's supported population for a sky130 design: in "
@@ -152,14 +177,14 @@ def main():
     tests = [t["name"] for t in json.loads((ROOT / chk.RTL_TOP).read_text())["tests"]]
     if tests != [b["test"] for b in suite.POST_LAYOUT]:
         _fail("the pre-layout top report and suite.POST_LAYOUT name different tests")
-    chk.REPORTS.mkdir(parents=True, exist_ok=True)
-    for neg in suite.POST_LAYOUT_NEGATIVE:
-        base = next(b for b in suite.POST_LAYOUT if b["name"] == neg["base"])
-        if suite.post_layout_request(base, neg["env"]) != suite.post_layout_request(base, {"TOP_NEGATIVE": "1"}):
-            _fail(f"the negative control of {neg['base']} is not the positive request with TOP_NEGATIVE=1")
+    reports = stage / chk.REPORTS
+    if chk.REPORTS.exists():
+        shutil.copytree(chk.REPORTS, reports)
+    else:
+        reports.mkdir(parents=True)
     citations = []
-    report_files = {}
-    for test in tests:
+    for bench in suite.POST_LAYOUT:
+        test = bench["test"]
         entry = {}
         for kind, name, positive in (("positive", test, True), ("negative", f"{test}.negative", False)):
             if not positive and test not in chk.NEGATIVE_TESTS:
@@ -174,31 +199,30 @@ def main():
             if not isinstance(report, dict):
                 problems.append(f"{raw_path}: expected a functional-verification report object")
                 continue
-            dest = ROOT / chk.REPORTS / f"{name}.json"
+            request = chk.REQUESTS / f"{name}.json"
+            expected = suite.post_layout_request(bench, {} if positive else {"TOP_NEGATIVE": "1"})
+            if chk.load(request, problems, "the generated request") != expected:
+                problems.append(f"{request}: differs from suite.post_layout_request")
+                continue
             local = []
-            chk.report_problems(dest, report, record, test, positive, local)
+            chk.report_problems(raw_path, report, record, test, positive, local)
             if local:
                 problems.extend(local)
                 continue
+            dest = chk.REPORTS / f"{name}.json"
             digest = hashlib.sha256(raw_bytes).hexdigest()
-            report_files[dest] = raw_bytes
+            (stage / dest).write_bytes(raw_bytes)
             if positive:
-                citations.append({"file": dest.relative_to(ROOT).as_posix(),
-                                  "content_hash": chk.input_content_hash(report),
+                citations.append({"file": dest.as_posix(), "content_hash": chk.input_content_hash(report),
                                   "report_hash": "sha256:" + digest})
-            test_log = SCRATCH / name / "test_icarus.log"
-            sdf = report["environment"]["sdf"]
             entry[kind] = {
-                "request": (chk.REQUESTS / f"{name}.json").as_posix(),
-                "request_sha256": _sha(ROOT / chk.REQUESTS / f"{name}.json"),
-                "report": dest.relative_to(ROOT).as_posix(),
+                "request": request.as_posix(),
+                "request_sha256": _sha(request),
+                "report": dest.as_posix(),
                 "report_sha256": digest,
                 "raw_report_sha256": digest,
-                "sdf_corner": sdf.get("corner"),
-                "sdf_entries": sdf.get("entries"),
-                "dropped": {k: v.get("count") for k, v in (sdf.get("dropped") or {}).items()
-                            if isinstance(v, dict)},
-                "vpi_errors": test_log.read_text().count("VPI error:") if test_log.is_file() else 0,
+                **chk.annotation_summary(report["environment"]["sdf"]),
+                "vpi_errors": archive_run_logs(name, stage / archive / name, problems),
                 "sim_time_ns": report["tests"][0].get("sim_time_ns"),
                 "real_time_s": report["tests"][0].get("real_time_s"),
             }
@@ -207,27 +231,17 @@ def main():
         for p in problems:
             print(f"ERROR: {p}", file=sys.stderr)
         sys.exit(1)
-    for dest, raw_bytes in report_files.items():
-        dest.write_bytes(raw_bytes)
-    (ROOT / chk.RECORD).write_text(json.dumps(record, indent=2) + "\n")
-    manifest_path = ROOT / chk.MANIFEST
-    manifest = json.loads(manifest_path.read_text())
+    (stage / chk.RECORD).write_text(json.dumps(record, indent=2) + "\n")
+    manifest = json.loads((ROOT / chk.MANIFEST).read_text())
     manifest["evidence"]["7"] = citations
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
-    first = record["runs"][tests[0]]["positive"]
-    print(f"post-layout evidence published: {len(tests)} reports and negative controls under "
-          f"{chk.REPORTS}/, record {chk.RECORD}, item 7 cited; SDF dropped classes {first['dropped']}, "
-          f"STA basis of the export session {record['sdf_export']['sta_basis']}")
-    print("next: git add the reports, the record and flow/pnr/records, then 'flow/sta/run.sh verdict'")
+    (stage / chk.MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n")
+    problems, _ = chk.check_evidence(stage)
+    if problems:
+        _fail("\n".join(problems))
 
 
-def attempt():
-    """Record an annotated-run attempt that did not produce the whole suite
-    (flow/pnr/records/2026-12-20-sdf/attempt.json): the export record, the
-    annotation mode, what klt generated, per request what finished -- a raw
-    klt report when one was written, else `incomplete` with the test
-    transcript's digest, its Icarus VPI error count and how long it had run
-    -- and the zero-delay controls. Nothing is cited."""
+def stage_attempt(stage, archive):
+    """Preserve an incomplete run with its export, annotation artifacts and zero-delay controls."""
     import time
     now = time.time()
     tests = [t["name"] for t in json.loads((ROOT / chk.RTL_TOP).read_text())["tests"]]
@@ -254,7 +268,7 @@ def attempt():
             entry["status"] = "incomplete"
         if log.is_file():
             text = log.read_text()
-            entry.update(test_log_sha256=hashlib.sha256(log.read_bytes()).hexdigest(),
+            entry.update(test_log_sha256=_sha(log),
                          vpi_errors=text.count("VPI error:"),
                          transcript_started=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(log.stat().st_ctime)),
                          observed_until=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),
@@ -268,7 +282,7 @@ def attempt():
         if path.is_file():
             generated[name] = {"bytes": path.stat().st_size, "sha256": _sha(path)}
     record = {"schema": chk.SCHEMA, "issue": 44, "outcome": "attempt",
-              "route_outputs_receipt": chk.RECEIPT.as_posix(), **export_record(),
+              "route_outputs_receipt": chk.RECEIPT.as_posix(), **export_record(stage, archive),
               "annotation": {
                   "corner": suite.GL_SDF_CORNER, "entries": suite.GL_SDF_ENTRIES,
                   "why": "klt functional-verification's supported population for a sky130 design: in "
@@ -288,11 +302,10 @@ def attempt():
             continue
         if not isinstance(raw, dict) or "tests" not in raw:
             continue
-        RECORDS.mkdir(parents=True, exist_ok=True)
-        (RECORDS / "zero_delay").mkdir(exist_ok=True)
-        shutil.copy2(control, RECORDS / "zero_delay" / control.name)
+        (stage / archive / "zero_delay").mkdir(exist_ok=True)
+        shutil.copy2(control, stage / archive / "zero_delay" / control.name)
         record["zero_delay_controls"].append({
-            "path": (RECORDS / "zero_delay" / control.name).as_posix(), "sha256": _sha(control),
+            "path": (archive / "zero_delay" / control.name).as_posix(), "sha256": _sha(control),
             "status": raw.get("status"), "passed_count": raw.get("passed_count"),
             "failed_count": raw.get("failed_count"), "skipped_count": raw.get("skipped_count"),
             "environment_sdf": raw.get("environment", {}).get("sdf"),
@@ -301,14 +314,50 @@ def attempt():
     for name in ("klt_sdf_annotate.v", "klt_sdf_dut_wrapper.v"):
         path = SCRATCH / tests[0] / name
         if path.is_file():
-            RECORDS.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, RECORDS / name)
-    (ROOT / RECORDS / "attempt.json").write_text(json.dumps(record, indent=2) + "\n")
-    done = sum(1 for r in runs.values() if r["status"] == "reported")
-    passed = sum(1 for c in record["zero_delay_controls"] if c["status"] == "pass")
-    print(f"attempt recorded in {RECORDS / 'attempt.json'}: {done} of {len(runs)} annotated runs "
-          f"reported, {len(runs) - done} incomplete; {passed} of {len(record['zero_delay_controls'])} "
-          f"zero-delay controls passed; nothing cited under item 7")
+            shutil.copy2(path, stage / archive / name)
+    (stage / archive / "attempt.json").write_text(json.dumps(record, indent=2) + "\n")
+    problems = []
+    chk.record_problems(record, problems, stage)
+    if problems:
+        _fail("\n".join(problems))
+
+
+def main(incomplete=False):
+    SCRATCH.mkdir(parents=True, exist_ok=True)
+    prefix = datetime.now(timezone.utc).strftime("%Y-%m-%d-sdf-")
+    with (SCRATCH / "publish.lock").open("a") as lock, tempfile.TemporaryDirectory(
+            prefix=prefix, dir=SCRATCH) as temp:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        stage = Path(temp)
+        archive = RECORDS / stage.name
+        if incomplete:
+            stage_attempt(stage, archive)
+        else:
+            stage_evidence(stage, archive)
+        # Install the immutable archive first and the citation last. Keep the
+        # prior reports available for rollback if replacing the manifest fails.
+        (stage / archive).rename(archive)
+        if incomplete:
+            print(f"Attempt recorded in {archive / 'attempt.json'}")
+            return
+        previous = stage / "previous-reports"
+        installed = False
+        try:
+            chk.REPORTS.parent.mkdir(parents=True, exist_ok=True)
+            if chk.REPORTS.exists():
+                chk.REPORTS.rename(previous)
+            (stage / chk.REPORTS).rename(chk.REPORTS)
+            installed = True
+            (stage / chk.MANIFEST).replace(chk.MANIFEST)
+        except OSError:
+            if installed:
+                chk.REPORTS.rename(stage / chk.REPORTS)
+            if previous.exists():
+                previous.rename(chk.REPORTS)
+            archive.rename(stage / archive)
+            raise
+    print(f"Item 7 evidence published under {chk.REPORTS}, with logs and export scripts in {archive}")
+    print("Regenerate the verdict with 'flow/sta/run.sh verdict'.")
 
 
 def _sdf_counts():
@@ -319,7 +368,7 @@ def _sdf_counts():
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--attempt"]:
-        attempt()
+        main(incomplete=True)
     elif sys.argv[1:]:
         sys.exit("usage: publish_post_layout.py [--attempt]")
     else:

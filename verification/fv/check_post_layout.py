@@ -11,16 +11,18 @@ klt, OpenROAD, the PDK or a simulator. It fails unless:
   Liberty corner (flow/sta/liberties.json), to the committed OpenRCX rules
   and to the pinned PDK revision, names the clock, the corner and the
   extraction, and records the STA basis of the same OpenROAD session (worst
-  setup and hold slack, violator counts) and the read_spef driver counts;
+  setup and hold slack, violator counts) and the read_spef driver counts and the export scripts and transcript;
 - every post-layout request is the one `suite.py` generates, and every
   report is the run of one of them: a well-formed klt functional-
   verification envelope with no absolute host path whose `environment.sdf`
   says `annotated: true`, at the recorded corner, on the `interconnect`
   population, with the IOPATH entries klt set aside counted, and with the
-  gate-level bench environment the request carries;
+  gate-level bench environment the request carries. Its ordered sources
+  and canonical request digest match the inputs. Its archived build and
+  simulation logs match klt's digests and contain no annotation failures;
 - the ten tests of the pre-layout `top` report are each covered by exactly
   one passing report (one test, passed, none failed or skipped), with a
-  failing negative control per PHY and direction for the `expected=` reason;
+  failing negative control per PHY and direction for its deliberately changed word or octet;
 - the block manifest cites the ten positive reports under item 7 with the
   source hash and the sha256 of their committed bytes (a
   re-run or hand edit of a report is refused here, before `klt signoff`
@@ -35,6 +37,7 @@ import hashlib
 import json
 import re
 import sys
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -54,9 +57,9 @@ NETLIST = "flow/build/pnr/out/baseband_top.v"
 ODB = "flow/build/pnr/out/baseband_top_route.odb"
 SDF = "flow/build/post-layout/baseband_top.sdf"
 MODELS = ["flow/build/post-layout/pdk/primitives.v", "flow/build/post-layout/pdk/sky130_fd_sc_hd.v"]
-MODEL_COUNT = 2
+EXPORT_SCRIPTS = ("sdf_export_env.tcl", "sdf_export_run.tcl", "sdf_export.tcl")
+LOG_FILES = {"build_log": "build_icarus.log", "test_log": "test_icarus.log"}
 NEGATIVE_TESTS = ("top_le1m_tx", "top_le1m_rx", "top_oqpsk_tx", "top_oqpsk_rx")
-NEGATIVE_REASON = r"expected="
 GL_ENV = {"TOP_GATE_LEVEL": "1", "TOP_CLK_NS": "31.25"}
 SCHEMA = "sky130-ble-baseband.post_layout/1"
 # The dropped classes klt may report on this run besides the requested one;
@@ -65,9 +68,9 @@ BENIGN_DROPPED = ("timingcheck", "zero_delay_alias_port_interconnect",
                   "zero_delay_physical_only_interconnect", "zero_delay_bus_port_source_interconnect")
 
 
-def sha256(path):
+def sha256(path, opener=open):
     h = hashlib.sha256()
-    with open(path, "rb") as f:
+    with opener(path, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
@@ -80,12 +83,6 @@ def load(path, problems, what):
     except (OSError, ValueError) as e:
         problems.append(f"{path}: unreadable ({e}); expected {what}")
         return None
-
-
-def _rel(path):
-    """A path as the manifest and the record spell it: repo-relative."""
-    path = Path(path)
-    return path.relative_to(ROOT).as_posix() if path.is_absolute() else path.as_posix()
 
 
 def _digest(v):
@@ -104,8 +101,18 @@ def _entry_problems(label, entry, problems, on_disk=True):
                         f"sha256 (a stale input; regenerate and re-record)")
 
 
-def record_problems(record, problems):
-    if record is None:
+def archive_path(record):
+    value = record.get("archive")
+    if isinstance(value, str):
+        path = Path(value)
+        if path.parent == Path("flow/pnr/records") and path.name != "..":
+            return path
+    return None
+
+
+def record_problems(record, problems, evidence_root):
+    if not isinstance(record, dict):
+        problems.append(f"{RECORD}: expected a record object")
         return
     if record.get("schema") != SCHEMA:
         problems.append(f"{RECORD}: schema is {record.get('schema')!r}, expected {SCHEMA!r}")
@@ -117,7 +124,7 @@ def record_problems(record, problems):
     if not (isinstance(inputs, dict) and isinstance(export, dict) and isinstance(annotation, dict)):
         problems.append(f"{RECORD}: needs inputs, sdf_export and annotation blocks")
         return
-    receipt = load(RECEIPT, problems, "the route-outputs receipt")
+    receipt = load(ROOT / RECEIPT, problems, "the route-outputs receipt")
     by_name = {e.get("name"): e for e in receipt.get("entries", [])} if isinstance(receipt, dict) else {}
     for key, name, path in (("netlist", NETLIST, NETLIST), ("odb", ODB, ODB)):
         entry, want = inputs.get(key), by_name.get(name)
@@ -131,14 +138,14 @@ def record_problems(record, problems):
         elif (entry["sha256"], entry["bytes"]) != (want.get("sha256"), want.get("size")):
             problems.append(f"{RECORD}: inputs.{key} is not the bytes {RECEIPT} names for {name}")
     models = inputs.get("cell_models")
-    if not isinstance(models, list) or len(models) != MODEL_COUNT \
+    if not isinstance(models, list) or len(models) != len(MODELS) \
             or not all(isinstance(m, dict) for m in models) \
             or [m.get("path") for m in models] != MODELS:
         problems.append(f"{RECORD}: inputs.cell_models must record {MODELS}")
     else:
         for m in models:
             _entry_problems("inputs.cell_models", m, problems)
-    liberties = load(LIBERTIES, problems, "the Liberty record")
+    liberties = load(ROOT / LIBERTIES, problems, "the Liberty record")
     lib = inputs.get("liberty")
     if not isinstance(lib, dict) or not isinstance(lib.get("corner"), str) or not _digest(lib.get("sha256")):
         problems.append(f"{RECORD}: inputs.liberty must name the corner and the Liberty sha256")
@@ -169,20 +176,26 @@ def record_problems(record, problems):
             problems.append(f"{RECORD}: sdf_export.{key} must be a record for {path}")
         else:
             _entry_problems(f"sdf_export.{key}", entry, problems)
-    transcript = export.get("transcript")
-    if not isinstance(transcript, dict) or not isinstance(transcript.get("path"), str) \
-            or not _digest(transcript.get("sha256")):
-        problems.append(f"{RECORD}: sdf_export.transcript must record the OpenROAD transcript's path and sha256")
+    archive = archive_path(record)
+    if archive is None:
+        problems.append(f"{RECORD}: expected a run directory under flow/pnr/records")
     else:
-        path = ROOT / transcript["path"]
-        if not path.is_file():
-            problems.append(f"{RECORD}: OpenROAD transcript {transcript['path']!r} is missing")
+        transcript = export.get("transcript")
+        path = archive / "sdf_export.log.gz"
+        if not isinstance(transcript, dict) or transcript.get("path") != str(path):
+            problems.append(f"{RECORD}: expected OpenROAD transcript at {path}")
         else:
-            data = path.read_bytes()
-            data = gzip.decompress(data) if path.suffix == ".gz" else data
-            if hashlib.sha256(data).hexdigest() != transcript["sha256"]:
-                problems.append(f"{RECORD}: OpenROAD transcript {transcript['path']} does not hash to "
-                                f"the recorded sha256")
+            try:
+                if sha256(evidence_root / path, gzip.open) != transcript.get("sha256"):
+                    problems.append(f"{path}: OpenROAD transcript digest mismatch")
+            except (OSError, EOFError, zlib.error) as e:
+                problems.append(f"{path}: unreadable OpenROAD transcript ({e})")
+        scripts = export.get("scripts")
+        for name in EXPORT_SCRIPTS:
+            path = archive / name
+            if not isinstance(scripts, dict) or not (evidence_root / path).is_file() \
+                    or scripts.get(name) != sha256(evidence_root / path):
+                problems.append(f"{path}: missing export script or digest mismatch")
     basis = export.get("sta_basis")
     if not isinstance(basis, dict):
         problems.append(f"{RECORD}: sdf_export.sta_basis is missing")
@@ -209,13 +222,93 @@ def input_content_hash(report):
     return source.get("content_hash") if isinstance(source, dict) else None
 
 
+def input_problems(label, report, record, request, problems):
+    """Match klt 0.10's resolve_run_inputs, including combined_content_hash."""
+    provenance = report.get("provenance")
+    if not isinstance(provenance, dict):
+        problems.append(f"{label}: missing provenance")
+        return
+    doc = load(request, problems, "the committed klt request")
+    canonical = json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
+    request_hash = hashlib.sha256(canonical).hexdigest()
+    if not isinstance(doc, dict) or provenance.get("request_sha256") != request_hash:
+        problems.append(f"{label}: provenance.request_sha256 differs from the canonical request")
+    inputs = record.get("inputs")
+    if not isinstance(inputs, dict) or not isinstance(inputs.get("cell_models"), list):
+        return  # reported by record_problems
+    entries = [inputs.get("netlist"), *inputs["cell_models"]]
+    if not all(isinstance(e, dict) and isinstance(e.get("path"), str) and _digest(e.get("sha256"))
+               for e in entries):
+        return
+    sources = [{"path": e["path"], "scope": "repo", "sha256": e["sha256"]} for e in entries]
+    env = report.get("environment")
+    if not isinstance(env, dict) or env.get("sources") != sources:
+        problems.append(f"{label}: environment.sources differs from the ordered netlist and cell models")
+    digests = "".join(e["sha256"] for e in sorted(entries, key=lambda e: e["path"]))
+    combined = "sha256:" + hashlib.sha256(digests.encode()).hexdigest()
+    if provenance.get("input") != {"role": "source", "content_hash": combined}:
+        problems.append(f"{label}: provenance.input differs from the recorded sources")
+
+
+def deliberate_mismatch(test, message):
+    if not isinstance(message, str):
+        return False
+    if test.endswith("_tx"):
+        match = re.fullmatch(r"tx_dev word 100: got=(-?\d+) expected=(-?\d+)", message)
+        return bool(match and int(match[2]) == int(match[1]) + 1)
+    phy = test.split("_")[1]
+    match = re.fullmatch(rf"{phy}: RX_DATA octets: got='((?:[0-9a-f]{{2}})+)' "
+                         r"expected='((?:[0-9a-f]{2})+)'", message)
+    if not match:
+        return False
+    got, expected = bytes.fromhex(match[1]), bytes.fromhex(match[2])
+    return (got[0] ^ 1) == expected[0] and got[1:] == expected[1:]
+
+
+def annotation_summary(sdf):
+    dropped = sdf["dropped"]
+    counts = {k: v.get("count") for k, v in dropped.items() if isinstance(v, dict)}
+    return {"sdf_corner": sdf.get("corner"), "sdf_entries": sdf.get("entries"), "dropped": counts}
+
+
+def log_problems(label, env, run, archive, name, evidence_root, problems):
+    """Re-scan both archived logs and compare their uncompressed bytes with klt's pins."""
+    for key, filename in LOG_FILES.items():
+        ref = env.get(key)
+        source = Path("flow/build/post-layout") / name / filename
+        if not isinstance(ref, dict) or ref.get("scope") != "repo" or ref.get("path") != str(source):
+            problems.append(f"{label}: expected environment.{key} to name {source}")
+            continue
+        path = archive / name / (filename + ".gz")
+        try:
+            with gzip.open(evidence_root / path, "rb") as stream:
+                digest = hashlib.sha256()
+                vpi_errors = 0
+                sdf_errors = 0
+                for line in stream:
+                    digest.update(line)
+                    vpi_errors += line.count(b"VPI error:")
+                    unsupported_check = line.rstrip().endswith(b": TIMINGCHECK not supported.")
+                    if b"Omitting $sdf_annotate" in line or b"SDF ERROR" in line or (
+                            b"SDF WARNING" in line and not unsupported_check):
+                        sdf_errors += 1
+        except (OSError, EOFError, zlib.error) as e:
+            problems.append(f"{path}: unreadable {key} ({e})")
+            continue
+        if ref.get("sha256") != "sha256:" + digest.hexdigest():
+            problems.append(f"{path}: {key} digest differs from the report")
+        if vpi_errors or sdf_errors:
+            problems.append(f"{path}: {vpi_errors} VPI errors, {sdf_errors} SDF diagnostics")
+    if not is_count(run.get("vpi_errors")) or run["vpi_errors"] != 0:
+        problems.append(f"{label}: evidence requires zero recorded VPI errors")
+
+
 def report_problems(label, rep, record, test, positive, problems):
     """One per-test report against the record's inputs and the suite's rules."""
     problems += [f"{label}: {m}" for m in host_path_problems(rep)]
     problems += [f"{label}: {m}" for m in fv_shape_problems(rep)]
-    input_hash = input_content_hash(rep)
-    if not isinstance(input_hash, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", input_hash):
-        problems.append(f"{label}: invalid provenance.input.content_hash")
+    name = test if positive else f"{test}.negative"
+    input_problems(label, rep, record, ROOT / REQUESTS / f"{name}.json", problems)
     env = rep.get("environment") if isinstance(rep.get("environment"), dict) else {}
     sdf = env.get("sdf")
     if not isinstance(sdf, dict):
@@ -230,6 +323,9 @@ def report_problems(label, rep, record, test, positive, problems):
         expected_file = {"path": SDF, "scope": "repo", "sha256": f"sha256:{digest}"}
         if not _digest(digest) or sdf.get("file") != expected_file:
             problems.append(f"{label}: environment.sdf.file does not match the recorded SDF path and digest")
+        provenance = rep.get("provenance")
+        if not isinstance(provenance, dict) or provenance.get("sdf_sha256") != digest:
+            problems.append(f"{label}: provenance.sdf_sha256 differs from the recorded SDF")
         if sdf.get("corner") != "typ":
             problems.append(f"{label}: environment.sdf.corner is {sdf.get('corner')!r}, expected 'typ'")
         if sdf.get("entries") != "interconnect":
@@ -267,30 +363,22 @@ def report_problems(label, rep, record, test, positive, problems):
     names = [t.get("name") for t in tests if isinstance(t, dict)]
     if names != [test]:
         problems.append(f"{label}: ran {names!r}, expected exactly [{test!r}]")
-    if positive:
-        if rep.get("status") != "pass" or rep.get("passed_count") != 1 or rep.get("failed_count") != 0 \
-                or rep.get("skipped_count") != 0:
-            problems.append(f"{label}: status {rep.get('status')!r}, {rep.get('passed_count')} passed, "
-                            f"{rep.get('failed_count')} failed, {rep.get('skipped_count')} skipped; "
-                            f"expected the one test passed, none failed or skipped")
-    else:
-        if rep.get("status") != "fail" or rep.get("passed_count") != 0:
-            problems.append(f"{label}: status {rep.get('status')!r}, {rep.get('passed_count')} passed; "
-                            f"expected 'fail' with nothing passed (the negative control detected nothing)")
-        failed = [t for t in tests if isinstance(t, dict) and t.get("status") == "failed"]
-        if not failed or not all(isinstance(t.get("error_message"), str)
-                                 and re.search(NEGATIVE_REASON, t["error_message"]) for t in failed):
-            problems.append(f"{label}: failed for the wrong reason; no error_message matches {NEGATIVE_REASON!r}")
+    result = "passed" if positive else "failed"
+    statuses = [t.get("status") if isinstance(t, dict) else None for t in tests]
+    if (statuses != [result] or rep.get("status") != ("pass" if positive else "fail")
+            or any(rep.get(key + "_count") != statuses.count(key) for key in ("passed", "failed", "skipped"))):
+        problems.append(f"{label}: expected the one test {result} and matching summary counts")
+    elif not positive and not deliberate_mismatch(test, tests[0].get("error_message")):
+        problems.append(f"{label}: failed for the wrong reason; expected the deliberate {test} mismatch")
 
 
-def main(argv):
-    if argv:
-        print(f"usage: {Path(__file__).name}", file=sys.stderr)
-        return 2
+def check_evidence(evidence_root):
+    """Read candidate outputs from evidence_root and the pinned inputs from the checkout."""
     problems = []
-    record = load(RECORD, problems, "the post-layout record")
-    record_problems(record, problems)
-    rtl = load(RTL_TOP, problems, "the pre-layout top report")
+    record = load(evidence_root / RECORD, problems, "the post-layout record")
+    record_problems(record, problems, evidence_root)
+    archive = archive_path(record) if isinstance(record, dict) else None
+    rtl = load(ROOT / RTL_TOP, problems, "the pre-layout top report")
     tests = [t.get("name") for t in rtl.get("tests", [])] if isinstance(rtl, dict) else []
     if len(tests) < 1 or len(set(tests)) != len(tests):
         problems.append(f"{RTL_TOP}: carries {tests!r}, expected distinct test names")
@@ -302,67 +390,86 @@ def main(argv):
         problems.append(f"{RTL_TOP}: missing top tests for the required PHY negative controls")
     declared = {f"{t}.json" for t in tests} | {f"{t}.negative.json" for t in NEGATIVE_TESTS} | {"record.json"}
     input_hashes = {}
-    if REPORTS.is_dir():
-        for extra in sorted(p.name for p in REPORTS.glob("*.json") if p.name not in declared):
+    if (evidence_root / REPORTS).is_dir():
+        for extra in sorted(p.name for p in (evidence_root / REPORTS).glob("*.json") if p.name not in declared):
             problems.append(f"{REPORTS / extra}: committed file not declared by the post-layout record")
     for test in tests:
         entry = runs.get(test)
         if not isinstance(entry, dict):
+            problems.append(f"{RECORD}: missing run for {test}")
             continue
         for kind, suffix, positive in (("positive", "", True), ("negative", ".negative", False)):
             if not positive and test not in NEGATIVE_TESTS:
                 continue
             path = REPORTS / f"{test}{suffix}.json"
-            rep = load(path, problems, f"the {kind} post-layout report of {test}")
+            report_file = evidence_root / path
+            rep = load(report_file, problems, f"the {kind} post-layout report of {test}")
             run = entry.get(kind)
             if isinstance(rep, dict):
                 report_problems(path, rep, record, test, positive, problems)
                 if positive:
-                    input_hashes[_rel(path)] = input_content_hash(rep)
-            elif rep is not None:
+                    input_hashes[path.as_posix()] = input_content_hash(rep)
+            else:
                 problems.append(f"{path}: expected a functional-verification report object")
             if not isinstance(run, dict):
                 problems.append(f"{RECORD}: runs.{test}.{kind} is missing")
                 continue
-            if run.get("report") != _rel(path):
+            if run.get("report") != path.as_posix():
                 problems.append(f"{RECORD}: runs.{test}.{kind}.report is {run.get('report')!r}, "
-                                f"expected {_rel(path)}")
-            elif path.is_file() and run.get("report_sha256") != sha256(path):
-                problems.append(f"{path}: committed bytes hash to {sha256(path)}, the record says "
+                                f"expected {path.as_posix()}")
+            elif report_file.is_file() and run.get("report_sha256") != sha256(report_file):
+                problems.append(f"{path}: committed bytes hash to {sha256(report_file)}, the record says "
                                 f"{run.get('report_sha256')!r} (re-record the run)")
-            if not _digest(run.get("raw_report_sha256")) or not _digest(run.get("request_sha256")) \
-                    or not is_count(run.get("vpi_errors")) or not isinstance(run.get("dropped"), dict):
-                problems.append(f"{RECORD}: runs.{test}.{kind} must record raw_report_sha256, "
-                                f"request_sha256, vpi_errors and dropped")
+            env = rep.get("environment") if isinstance(rep, dict) else None
+            if isinstance(env, dict):
+                if archive is not None:
+                    log_problems(path, env, run, archive, test + suffix, evidence_root, problems)
+                sdf = env.get("sdf")
+                if isinstance(sdf, dict) and isinstance(sdf.get("dropped"), dict):
+                    for key, value in annotation_summary(sdf).items():
+                        if run.get(key) != value:
+                            problems.append(f"{path}: recorded {key} differs from the report")
+            if run.get("raw_report_sha256") != run.get("report_sha256"):
+                problems.append(f"{path}: raw_report_sha256 differs from the published report digest")
             request = REQUESTS / f"{test}{suffix}.json"
-            if run.get("request") != _rel(request):
+            if run.get("request") != request.as_posix():
                 problems.append(f"{RECORD}: runs.{test}.{kind}.request is {run.get('request')!r}")
-            elif not request.is_file():
+            elif not (ROOT / request).is_file():
                 problems.append(f"{request}: request missing")
-            elif run.get("request_sha256") != sha256(request):
-                problems.append(f"{request}: request bytes hash to {sha256(request)}, the record says "
+            elif run.get("request_sha256") != sha256(ROOT / request):
+                problems.append(f"{request}: request bytes hash to {sha256(ROOT / request)}, the record says "
                                 f"{run.get('request_sha256')!r}")
-    manifest = load(MANIFEST, problems, "the block manifest")
-    if isinstance(manifest, dict):
+    manifest = load(evidence_root / MANIFEST, problems, "the block manifest")
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("evidence"), dict):
+        problems.append(f"{MANIFEST}: expected a block manifest with an evidence map")
+    else:
         cite = manifest.get("evidence", {}).get("7")
-        want = sorted(_rel(REPORTS / f"{t}.json") for t in tests)
+        want = sorted((REPORTS / f"{t}.json").as_posix() for t in tests)
         files = [c.get("file") if isinstance(c, dict) else None for c in cite] if isinstance(cite, list) else []
         if len(files) != len(want) or sorted(f for f in files if isinstance(f, str)) != want:
             problems.append(f"{MANIFEST}: evidence.7 must cite exactly {want}")
         else:
             for c in cite:
-                report = ROOT / c["file"]
+                report = evidence_root / c["file"]
                 if c.get("content_hash") != input_hashes.get(c["file"]):
                     problems.append(f"{MANIFEST}: evidence.7 content_hash for {report} differs from the report input")
                 if report.is_file() and c.get("report_hash") != "sha256:" + sha256(report):
                     problems.append(f"{MANIFEST}: evidence.7 report_hash for {report} differs from its committed bytes")
+    return problems, len(tests)
+
+
+def main(argv):
+    if argv:
+        print(f"usage: {Path(__file__).name}", file=sys.stderr)
+        return 2
+    problems, count = check_evidence(ROOT)
     if problems:
         for p in problems:
             print(f"ERROR: {p}", file=sys.stderr)
         return 1
-    print(f"post-layout OK: {len(tests)} top tests passed on the routed netlist with the SDF "
+    print(f"post-layout OK: {count} top tests passed on the routed netlist with the SDF "
           f"back-annotated (typ, interconnect entries), {len(NEGATIVE_TESTS)} negative controls failed for "
-          f"the right reason, item 7 cites the {len(tests)} reports under {REPORTS}/")
+          f"the right reason, item 7 cites the {count} reports under {REPORTS}/")
     return 0
 
 

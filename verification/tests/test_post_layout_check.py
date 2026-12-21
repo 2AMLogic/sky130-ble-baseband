@@ -15,6 +15,7 @@ exits 1 with no traceback.
 import gzip
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -26,14 +27,23 @@ import check_post_layout as chk  # noqa: E402
 
 NEGATIVES = ["top_le1m_tx", "top_le1m_rx", "top_oqpsk_tx", "top_oqpsk_rx"]
 TESTS = NEGATIVES + ["top_rx_phy_switch"]
-SOURCE_HASH = "sha256:" + "f" * 64
-NETLIST_SHA = "a" * 64
-ODB_SHA = "b" * 64
-SDF_SHA = "c" * 64
+REPO = chk.ROOT
+HISTORY = Path("flow/pnr/records/2026-12-20-sdf")
+LOGS = {"build_log": b"", "test_log": b"cocotb regression finished\n"}
+REASONS = {t["name"]: t["error_message"] for t in
+           json.loads((REPO / "manifests/reports/fv/top.negative.json").read_text())["tests"]}
 
 
 def _sha(data):
     return hashlib.sha256(data).hexdigest()
+
+
+NETLIST_SHA = _sha(b"netlist")
+ODB_SHA = _sha(b"odb")
+SDF_SHA = _sha(b"sdf")
+SOURCES = [{"path": path, "sha256": digest, "scope": "repo"} for path, digest in zip(
+    [chk.NETLIST, *chk.MODELS], [NETLIST_SHA, _sha(b"primitives"), _sha(b"cells")])]
+SOURCE_HASH = "sha256:" + _sha("".join(e["sha256"] for e in SOURCES).encode())
 
 
 def _write(root, rel, data):
@@ -55,15 +65,22 @@ def _entry(root, rel, data=b""):
 
 def _report(test, *, positive=True, annotated=True):
     failed = not positive
+    name = test if positive else test + ".negative"
+    request = json.loads((REPO / chk.REQUESTS / (name + ".json")).read_text())
+    request_hash = _sha(json.dumps(request, sort_keys=True, separators=(",", ":")).encode())
     return {
-        "schema_version": 4, "provenance": {"input": {"content_hash": SOURCE_HASH}},
+        "schema_version": 4, "provenance": {"input": {"role": "source", "content_hash": SOURCE_HASH},
+                                             "request_sha256": request_hash, "sdf_sha256": SDF_SHA},
         "engine": "icarus", "hdl_toplevel": "baseband_top",
         "testbench": "bench_top_one", "status": "fail" if failed else "pass",
         "test_count": 1, "passed_count": 0 if failed else 1, "failed_count": 1 if failed else 0,
         "skipped_count": 0,
         "tests": [{"name": test, "status": "failed" if failed else "passed",
-                   "error_message": "x: got=1 expected=2" if failed else None}],
+                   "error_message": REASONS[test] if failed else None}],
         "environment": {
+            "sources": SOURCES,
+            **{key: {"path": f"flow/build/post-layout/{name}/{file}", "scope": "repo",
+                     "sha256": "sha256:" + _sha(LOGS[key])} for key, file in chk.LOG_FILES.items()},
             "random_seed": 202,
             "env": {"TOP_GATE_LEVEL": "1", "TOP_CLK_NS": "31.25", "TOP_TEST": test,
                     **({} if positive else {"TOP_NEGATIVE": "1"})},
@@ -80,23 +97,26 @@ def tree(tmp_path, monkeypatch):
     """A complete evidence set under tmp_path, with the checker pointed at it."""
     _point_at(monkeypatch, tmp_path)
     receipt = {"entries": [
-        {"name": chk.NETLIST, "sha256": NETLIST_SHA, "size": 10},
-        {"name": chk.ODB, "sha256": ODB_SHA, "size": 20},
+        {"name": chk.NETLIST, "sha256": NETLIST_SHA, "size": 7},
+        {"name": chk.ODB, "sha256": ODB_SHA, "size": 3},
     ]}
     _write(tmp_path, chk.RECEIPT, receipt)
-    liberties = {"liberties": {"tt_025C_1v80": "sha256:" + "d" * 64}}
+    liberties = {"liberties": {"tt_025C_1v80": "sha256:" + _sha(b"lib")}}
     _write(tmp_path, chk.LIBERTIES, liberties)
     rules = _entry(tmp_path, chk.RULES, "# rules\n")
-    models = [_entry(tmp_path, m, "// model\n") for m in chk.MODELS]
+    models = [_entry(tmp_path, m, data) for m, data in zip(chk.MODELS, [b"primitives", b"cells"])]
     log = b"[WARNING STA-0168]\n===SDF_EXPORT_TIMING_BEGIN===\nsetup_worst_slack_ns -2.86\n===SDF_EXPORT_TIMING_END===\n"
     _write(tmp_path, "flow/pnr/records/2026-12-20-sdf/sdf_export.log.gz", gzip.compress(log))
+    scripts = {n: _sha(_write(tmp_path, HISTORY / n, "historical script " + n).read_bytes())
+               for n in chk.EXPORT_SCRIPTS}
+    _write(tmp_path, HISTORY / "attempt.json", {"outcome": "attempt"})
     record = {
-        "schema": chk.SCHEMA, "route_outputs_receipt": chk.RECEIPT.as_posix(),
+        "schema": chk.SCHEMA, "archive": str(HISTORY), "route_outputs_receipt": chk.RECEIPT.as_posix(),
         "inputs": {
-            "netlist": {"path": chk.NETLIST, "sha256": NETLIST_SHA, "bytes": 10},
-            "odb": {"path": chk.ODB, "sha256": ODB_SHA, "bytes": 20},
+            "netlist": {"path": chk.NETLIST, "sha256": NETLIST_SHA, "bytes": 7},
+            "odb": {"path": chk.ODB, "sha256": ODB_SHA, "bytes": 3},
             "cell_models": models,
-            "liberty": {"corner": "tt_025C_1v80", "file": "sky130_fd_sc_hd__tt_025C_1v80.lib", "sha256": "d" * 64},
+            "liberty": {"corner": "tt_025C_1v80", "file": "sky130_fd_sc_hd__tt_025C_1v80.lib", "sha256": _sha(b"lib")},
             "rcx_rules": {"path": chk.RULES.as_posix(), "sha256": rules["sha256"]},
             "pdk": {"family": "sky130", "variant": "sky130A", "revision": "f6eeac", "cell_library": "sky130_fd_sc_hd"},
         },
@@ -105,10 +125,11 @@ def tree(tmp_path, monkeypatch):
             "extraction": "OpenRCX", "corner": "tt_025C_1v80", "clock_period_ns": 31.25,
             "setup_uncertainty_ns": 0.25, "propagated_clock": True,
             "spef": {"path": "flow/build/post-layout/baseband_top.spef", "sha256": "e" * 64, "bytes": 1},
-            "sdf": {"path": chk.SDF, "sha256": SDF_SHA, "bytes": 1},
+            "sdf": {"path": chk.SDF, "sha256": SDF_SHA, "bytes": 3},
             "sta_basis": {"setup_worst_slack_ns": -2.86, "hold_worst_slack_ns": 0.2, "setup_tns_ns": -75.5,
                           "hold_tns_ns": 0.0, "setup_violators": 48, "hold_violators": 0},
             "parasitic_annotation": {"unannotated_drivers": 2720, "partially_unannotated_drivers": 0},
+            "scripts": scripts,
             "transcript": {"path": "flow/pnr/records/2026-12-20-sdf/sdf_export.log.gz", "sha256": _sha(log)},
         },
         "annotation": {"corner": "typ", "entries": "interconnect", "why": "because"},
@@ -121,19 +142,24 @@ def tree(tmp_path, monkeypatch):
         for kind, name, positive in (("positive", test, True), ("negative", f"{test}.negative", False)):
             if not positive and test not in NEGATIVES:
                 continue
-            req = _write(tmp_path, f"{chk.REQUESTS}/{name}.json", {"test": test})
+            request = chk.REQUESTS / f"{name}.json"
+            req = _write(tmp_path, request, (REPO / request).read_bytes())
+            for key, file in chk.LOG_FILES.items():
+                _write(tmp_path, HISTORY / name / (file + ".gz"), gzip.compress(LOGS[key]))
             rep = _write(tmp_path, f"{chk.REPORTS}/{name}.json", _report(test, positive=positive))
             entry[kind] = {
-                "request": chk.REQUESTS.relative_to(tmp_path).as_posix() + f"/{name}.json",
+                "request": chk.REQUESTS.as_posix() + f"/{name}.json",
                 "request_sha256": _sha(req.read_bytes()),
-                "report": chk.REPORTS.relative_to(tmp_path).as_posix() + f"/{name}.json",
+                "report": chk.REPORTS.as_posix() + f"/{name}.json",
                 "report_sha256": _sha(rep.read_bytes()),
-                "raw_report_sha256": "9" * 64, "vpi_errors": 1, "dropped": {"timingcheck": 21035},
+                "raw_report_sha256": _sha(rep.read_bytes()), "vpi_errors": 0,
+                "sdf_corner": "typ", "sdf_entries": "interconnect",
+                "dropped": {"timingcheck": 21035, "iopath_interconnect_only": 303378},
             }
         runs[test] = entry
     record["runs"] = runs
     _write(tmp_path, chk.RECORD, record)
-    manifest = {"evidence": {"7": [{"file": chk.REPORTS.relative_to(tmp_path).as_posix() + f"/{t}.json",
+    manifest = {"evidence": {"7": [{"file": chk.REPORTS.as_posix() + f"/{t}.json",
                                     "content_hash": SOURCE_HASH,
                                     "report_hash": "sha256:" + runs[t]["positive"]["report_sha256"]}
                                    for t in TESTS]}}
@@ -143,9 +169,7 @@ def tree(tmp_path, monkeypatch):
 
 def _point_at(monkeypatch, root):
     monkeypatch.setattr(chk, "ROOT", root)
-    for name in ("RECORD", "REPORTS", "REQUESTS", "RECEIPT", "LIBERTIES", "RULES", "MANIFEST",
-                 "RTL_TOP"):
-        monkeypatch.setattr(chk, name, root / getattr(chk, name))
+    monkeypatch.chdir(root)
 
 
 def _load(path):
@@ -158,10 +182,10 @@ def _resave(path, doc):
 
 def _refresh(tree, record):
     """Re-pin the record's report digests after a report edit, as a re-record would."""
-    for test, entry in record["runs"].items():
-        for kind, run in entry.items():
+    for entry in record["runs"].values():
+        for run in entry.values():
             path = tree / run["report"]
-            run["report_sha256"] = _sha(path.read_bytes())
+            run["report_sha256"] = run["raw_report_sha256"] = _sha(path.read_bytes())
     _resave(tree / chk.RECORD, record)
     manifest = _load(tree / chk.MANIFEST)
     for cite in manifest["evidence"]["7"]:
@@ -184,30 +208,56 @@ def test_complete_set_passes(tree, capsys):
     assert "post-layout OK" in out and "5 top tests passed" in out
 
 
-def test_publish_keeps_klt_report_bytes_and_emits_valid_citations(tree, monkeypatch):
+@pytest.fixture
+def worker(tree, monkeypatch):
+    """Fresh export and klt outputs alongside an already cited, historical run."""
     import publish_post_layout as publish
 
-    monkeypatch.chdir(tree)
     monkeypatch.setattr(publish, "ROOT", tree)
-    monkeypatch.setattr(chk, "REQUESTS", chk.REQUESTS.relative_to(tree))
-    record = _load(chk.RECORD)
-    monkeypatch.setattr(publish, "export_record", lambda: {
-        "inputs": record["inputs"], "sdf_export": record["sdf_export"]})
     rows = [next(row for row in publish.suite.POST_LAYOUT if row["test"] == test) for test in TESTS]
     monkeypatch.setattr(publish.suite, "POST_LAYOUT", rows)
-
     for path in chk.REPORTS.glob("*.json"):
-        if path != chk.RECORD:
-            # Distinct formatting makes a parse-and-reserialize detectable.
-            raw = json.dumps(_load(path), separators=(",", ":")).encode()
-            _write(tree, publish.SCRATCH / "reports" / path.name, raw)
-            path.unlink()
-    _resave(chk.MANIFEST, {"evidence": {}})
-    publish.main()
+        if path == chk.RECORD:
+            continue
+        # Distinct formatting makes a parse-and-reserialize detectable.
+        raw = json.dumps(_load(path), separators=(",", ":")).encode()
+        _write(tree, publish.SCRATCH / "reports" / path.name, raw)
+        for key, file in chk.LOG_FILES.items():
+            _write(tree, publish.SCRATCH / path.stem / file, LOGS[key])
 
+    lib = _write(tree, "sky130_fd_sc_hd__tt_025C_1v80.lib", b"lib")
+    _write(tree, chk.NETLIST, b"netlist")
+    _write(tree, chk.ODB, b"odb")
+    _write(tree, chk.SDF, b"sdf")
+    _write(tree, publish.SCRATCH / "baseband_top.spef", b"spef")
+    _write(tree, "flow/versions.mk", (REPO / "flow/versions.mk").read_bytes())
+    openroad = _write(tree, "bin/openroad", "#!/bin/sh\necho " + publish._make("OPENROAD_VERSION"))
+    openroad.chmod(0o755)
+    monkeypatch.setenv("PATH", str(openroad.parent) + os.pathsep + os.environ["PATH"])
+    for name in chk.EXPORT_SCRIPTS:
+        _write(tree, publish.EXPORT / name, "new script " + name)
+    _write(tree, publish.EXPORT / "sdf_export_env.tcl", f"set ::SDF_EXPORT_LIB {lib}\n"
+           "set ::SDF_EXPORT_CORNER tt_025C_1v80\nset ::SDF_EXPORT_PERIOD 31.25\n")
+    _write(tree, publish.EXPORT / publish.LOG, gzip.decompress(
+        (REPO / HISTORY / "sdf_export.log.gz").read_bytes()) + b"\nnew export\n")
+    return publish
+
+
+def snapshot(path):
+    return {f.relative_to(path): f.read_bytes() for f in path.rglob("*") if f.is_file()}
+
+
+def test_publish_keeps_klt_report_bytes_and_emits_valid_citations(worker):
+    history = snapshot(HISTORY)
+    worker.main()
+    archive = Path(_load(chk.RECORD)["archive"])
+    assert archive != HISTORY
+    for name in chk.EXPORT_SCRIPTS:
+        assert (archive / name).read_bytes() == (worker.EXPORT / name).read_bytes()
+    assert snapshot(HISTORY) == history
     for cite in _load(chk.MANIFEST)["evidence"]["7"]:
-        path = tree / cite["file"]
-        assert path.read_bytes() == (publish.SCRATCH / "reports" / path.name).read_bytes()
+        path = Path(cite["file"])
+        assert path.read_bytes() == (worker.SCRATCH / "reports" / path.name).read_bytes()
     assert chk.main([]) == 0
 
 
@@ -325,3 +375,142 @@ def test_undeclared_report_is_refused(tree, capsys):
 def test_missing_record_is_refused(tmp_path, monkeypatch, capsys):
     _point_at(monkeypatch, tmp_path)
     _fails(capsys, "unreadable")
+
+
+@pytest.mark.parametrize(("change", "field"), [
+    (lambda r: r["environment"]["sources"].reverse(), "environment.sources"),
+    (lambda r: r["environment"]["sources"][0].update(path="old/other.v"), "environment.sources"),
+    (lambda r: r["environment"]["sources"][2].update(sha256="0" * 64), "environment.sources"),
+    (lambda r: r["provenance"].update(request_sha256="0" * 64), "provenance.request_sha256"),
+    (lambda r: r["provenance"]["input"].update(content_hash="sha256:" + "0" * 64), "provenance.input"),
+    (lambda r: r["tests"][0].update(status="skipped"), "expected the one test passed"),
+])
+def test_stale_or_inconsistent_report_refused_offline_and_at_publication(worker, capsys, change, field):
+    name = "top_le1m_tx.json"
+    report = _load(chk.REPORTS / name)
+    change(report)
+    for parent in (chk.REPORTS, worker.SCRATCH / "reports"):
+        _resave(parent / name, report)
+    _refresh(chk.ROOT, _load(chk.RECORD))
+    _fails(capsys, field)
+    with pytest.raises(SystemExit):
+        worker.main()
+    assert field in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("test", "reason"), [
+    ("top_le1m_rx", "le1m: STATE while receiving: got=0 expected=1"),
+    ("top_oqpsk_rx", "le1m: RX_DATA octets: got='00' expected='01'"),
+    ("top_le1m_rx", "le1m: RX_DATA octets: got='0042' expected='0143'"),
+    ("top_le1m_tx", "tx_dev word 99: got=29 expected=30"),
+    ("top_oqpsk_tx", "tx_dev word 100: got=60 expected=65"),
+])
+def test_control_must_reach_its_perturbation(tree, capsys, test, reason):
+    path = chk.REPORTS / f"{test}.negative.json"
+    report = _load(path)
+    report["tests"][0]["error_message"] = reason
+    _resave(path, report)
+    _refresh(tree, _load(chk.RECORD))
+    _fails(capsys, "failed for the wrong reason")
+
+
+def test_negative_summary_must_count_the_failed_test(tree, capsys):
+    path = chk.REPORTS / "top_le1m_rx.negative.json"
+    report = _load(path)
+    report.update(failed_count=0, skipped_count=1)
+    _resave(path, report)
+    _refresh(tree, _load(chk.RECORD))
+    _fails(capsys, "matching summary counts")
+
+
+@pytest.mark.parametrize(("filename", "data", "reason"), [
+    ("build_icarus.log", None, "unreadable run log"),
+    ("test_icarus.log", None, "unreadable run log"),
+    ("build_icarus.log", b"different build log", "digest differs"),
+    ("test_icarus.log", b"different test log", "digest differs"),
+    ("test_icarus.log", b"VPI error: Could not insert intermodpath!\n" * 66, "66 VPI errors"),
+    ("build_icarus.log", b"warning: Omitting $sdf_annotate", "1 SDF diagnostics"),
+])
+def test_failed_publication_preserves_history_and_citations(worker, capsys, filename, data, reason):
+    name = "top_le1m_rx.negative"
+    historical_files = snapshot(worker.RECORDS)
+    prior_evidence = snapshot(Path("manifests"))
+    path = worker.SCRATCH / name / filename
+    if data is None:
+        path.unlink()
+    else:
+        path.write_bytes(data)
+        if b"VPI error" in data or b"Omitting" in data:
+            # A valid log digest still cannot excuse an annotation failure.
+            report_path = worker.SCRATCH / "reports" / (name + ".json")
+            report = _load(report_path)
+            key = next(k for k, v in chk.LOG_FILES.items() if v == filename)
+            report["environment"][key]["sha256"] = "sha256:" + _sha(data)
+            _resave(report_path, report)
+    with pytest.raises(SystemExit) as exc:
+        worker.main()
+    assert reason in str(exc.value) + capsys.readouterr().err
+    assert snapshot(worker.RECORDS) == historical_files
+    assert snapshot(Path("manifests")) == prior_evidence
+
+
+def test_offline_check_requires_reported_log_and_zero_vpi_errors(tree, capsys):
+    name = "top_le1m_tx"
+    record = _load(chk.RECORD)
+    record["runs"][name]["positive"]["vpi_errors"] = 66
+    _resave(chk.RECORD, record)
+    _fails(capsys, "requires zero recorded VPI errors")
+    record["runs"][name]["positive"]["vpi_errors"] = 0
+    _resave(chk.RECORD, record)
+    path = HISTORY / name / "test_icarus.log.gz"
+    path.unlink()
+    _fails(capsys, "unreadable test_log")
+    path.write_bytes(gzip.compress(b"VPI error: Could not insert intermodpath!\n"))
+    out = _fails(capsys, "test_log digest differs from the report")
+    assert "1 VPI errors" in out.err
+
+
+def test_report_must_name_its_own_run_log(tree, capsys):
+    path = chk.REPORTS / "top_le1m_tx.json"
+    report = _load(path)
+    report["environment"]["test_log"]["path"] = "flow/build/post-layout/old/test_icarus.log"
+    _resave(path, report)
+    _refresh(tree, _load(chk.RECORD))
+    _fails(capsys, "expected environment.test_log")
+
+
+def test_missing_report_and_new_attempt_preserve_historical_export(worker):
+    history = snapshot(HISTORY)
+    (worker.SCRATCH / "reports" / "top_le1m_tx.json").unlink()
+    with pytest.raises(SystemExit):
+        worker.main()
+    assert snapshot(HISTORY) == history
+    prior_manifest = chk.MANIFEST.read_bytes()
+    worker.main(incomplete=True)
+    (new_attempt,) = set(worker.RECORDS.glob("*/attempt.json")) - {HISTORY / "attempt.json"}
+    assert _load(new_attempt)["runs"]["top_le1m_tx"]["status"] == "incomplete"
+    assert all((new_attempt.parent / n).is_file() for n in chk.EXPORT_SCRIPTS)
+    assert snapshot(HISTORY) == history
+    assert chk.MANIFEST.read_bytes() == prior_manifest
+
+
+def test_offline_check_verifies_archived_export_scripts(tree, capsys):
+    (HISTORY / "sdf_export_run.tcl").write_text("another export")
+    _fails(capsys, "missing export script or digest mismatch")
+
+
+def test_manifest_write_failure_restores_previous_publication(worker, monkeypatch):
+    prior_manifests = snapshot(Path("manifests"))
+    prior_records = snapshot(worker.RECORDS)
+    replace = Path.replace
+
+    def fail_manifest(path, target):
+        if target == chk.MANIFEST:
+            raise OSError("cannot replace manifest")
+        return replace(path, target)
+
+    monkeypatch.setattr(Path, "replace", fail_manifest)
+    with pytest.raises(OSError, match="cannot replace manifest"):
+        worker.main()
+    assert snapshot(Path("manifests")) == prior_manifests
+    assert snapshot(worker.RECORDS) == prior_records
