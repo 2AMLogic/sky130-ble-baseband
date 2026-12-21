@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -28,9 +29,38 @@ def digest_without_date(path):
     return digest.hexdigest()
 
 
+def simulator_env(directory, launch):
+    vvp = shutil.which("vvp")
+    if vvp is None:
+        sys.exit("ERROR: vvp not on PATH")
+    bin_dir = Path(directory).resolve() / "bin"
+    bin_dir.mkdir()
+    wrapper = bin_dir / "vvp"
+    # The pinned cocotb runner launches vvp through PATH. klt also uses it
+    # for a Python runtime preflight before the request's simulation.
+    wrapper.write_text(f"""#!/usr/bin/env -S python3 -I
+import os
+import sys
+import time
+from pathlib import Path
+
+launch = Path({str(launch.resolve())!r})
+if os.environ.get("COCOTB_TEST_MODULES") != "klt_python_runtime_probe" and not launch.exists():
+    temporary = launch.with_suffix(".launch.tmp")
+    temporary.write_text(str(time.monotonic()))
+    temporary.replace(launch)
+vvp = {os.path.abspath(vvp)!r}
+os.execv(vvp, [vvp, *sys.argv[1:]])
+""")
+    wrapper.chmod(0o755)
+    return {**os.environ, "PATH": str(bin_dir) + os.pathsep + os.environ.get("PATH", os.defpath)}
+
+
 def main(directory, request, expected, budget, klt_version, export_receipt):
     name = Path(request).name.removesuffix(".json")
     reports = Path(directory) / "reports"
+    launch = reports / f"{name}.pilot.launch"
+    env = simulator_env(directory, launch)
     interrupted = None
 
     def cancel(signum, _frame):
@@ -42,7 +72,7 @@ def main(directory, request, expected, budget, klt_version, export_receipt):
 
     started_at = time.time()
     start = time.monotonic()
-    build = sim = deadline = next_sample = None
+    build = sim_started = sim_seen = deadline = next_sample = None
     samples = []
     outcome = "finished"
     with (reports / f"{name}.pilot.log").open("wb") as log, (
@@ -51,18 +81,22 @@ def main(directory, request, expected, budget, klt_version, export_receipt):
         worker = subprocess.Popen(
             ["bash", "-c", 'set -eu; run_one "$@"', "pilot-worker",
              directory, request, name, expected, "run"],
-            stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+            stdout=log, stderr=subprocess.STDOUT, start_new_session=True, env=env,
             pass_fds=(9,),  # Keep the driver's input lock for the worker's lifetime.
         )
         try:
             (reports / f"{name}.pilot.pid").write_text(f"{worker.pid}\n")
             while interrupted is None:
                 # Keep the worker PID reserved until the final group signal.
-                if os.waitid(os.P_PID, worker.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT):
-                    break
+                finished = os.waitid(os.P_PID, worker.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+                if sim_started is None and (marker := read_marker(launch)) is not None:
+                    sim_started = float(marker)
+                    deadline = sim_started + budget
                 now = time.monotonic()
                 if deadline is not None and now >= deadline:
                     outcome = "timeout"
+                    break
+                if finished:
                     break
                 if next_sample is None or now >= next_sample:
                     processes = subprocess.run(
@@ -75,10 +109,9 @@ def main(directory, request, expected, budget, klt_version, export_receipt):
                             continue
                         if command == "iverilog" and build is None:
                             build = now
-                        if command == "vvp":
-                            if sim is None:
-                                sim = now
-                                deadline = sim + budget
+                        if command == "vvp" and sim_started is not None:
+                            if sim_seen is None:
+                                sim_seen = now
                             cpu, rss = usage
                             samples.append((now, cpu, int(rss)))
                             sample_log.write(f"{int(started_at + now - start)} {cpu} {rss}\n")
@@ -96,6 +129,9 @@ def main(directory, request, expected, budget, klt_version, export_receipt):
                 pass
             worker.wait()
     end = time.monotonic()
+    # Cancellation can stop monitoring before it reads a completed launch marker.
+    if sim_started is None and (marker := read_marker(launch)) is not None:
+        sim_started = float(marker)
     rc = read_marker(reports / f"{name}.rc")
     if interrupted is not None:
         outcome = "cancelled"
@@ -109,6 +145,9 @@ def main(directory, request, expected, budget, klt_version, export_receipt):
 
     icarus = subprocess.check_output(["iverilog", "-V"], text=True, stderr=subprocess.STDOUT)
     sdf = Path(chk.SDF)
+    build_s = None
+    if build is not None and sim_started is not None and build <= sim_started:
+        build_s = round(sim_started - build, 3)
     record = {
         "schema": "sky130-ble-baseband.post_layout_pilot/1",
         "issue": 44,
@@ -128,11 +167,12 @@ def main(directory, request, expected, budget, klt_version, export_receipt):
         "stages": {
             "started": stamp(start),
             "build_first_seen": stamp(build),
-            "simulator_first_seen": stamp(sim),
+            "simulator_started": stamp(sim_started),
+            "simulator_first_seen": stamp(sim_seen),
             "ended": stamp(end),
             "to_build_s": round(build - start, 3) if build is not None else None,
-            "build_s": round(sim - build, 3) if build is not None and sim is not None else None,
-            "simulator_s": round(end - sim, 3) if sim is not None else None,
+            "build_s": build_s,
+            "simulator_s": round(end - sim_started, 3) if sim_started is not None else None,
         },
         "simulator_samples": [{"at": stamp(t), "cpu_time": cpu, "rss_kb": rss}
                               for t, cpu, rss in samples],

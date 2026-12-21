@@ -1,6 +1,10 @@
 # Icarus intermodpath insertion on a bit-select-driven output (issue #44 pilot)
 
-`iverilog -g2012 -gspecify -ginterconnect -s top [-DSCALAR | -DW00 | -DSECOND] repro.v cells.v && vvp -n a.vvp`
+```sh
+iverilog -g2012 -gspecify -ginterconnect -s top -o a.vvp repro.v cells.v && vvp -n a.vvp
+```
+
+Add one of the defines below to the compile command to run a variant.
 
 | build | net between the two cells | result |
 |-------|---------------------------|--------|

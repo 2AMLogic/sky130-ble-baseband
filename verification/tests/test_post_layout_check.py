@@ -844,7 +844,7 @@ mode = os.environ["TEST_KLT_MODE"]
 if mode == "refuse":
     print("SDF time unit 1ps cannot be represented by annotation target 1ns", file=sys.stderr)
     sys.exit(1)
-if mode in ("pilot", "pilot-handoff"):
+if mode in ("pilot", "pilot-handoff", "pilot-short"):
     out.mkdir(parents=True)
     (out / "test_icarus.log").write_text(
         "running test\\nVPI error: Could not insert intermodpath!\\n"
@@ -853,11 +853,18 @@ if mode in ("pilot", "pilot-handoff"):
     (out / "klt_sdf_safe.sdf").write_text(
         "    (INTERCONNECT a.Y b.B1 (0.008:0.008:0.008) (0.008:0.008:0.008))\\n"
         "      (INTERCONNECT c.Q d.A (0.000:0.000:0.000) (0.000:0.000:0.000))\\n")
-    vvp = {str(worker.ROOT / "bin" / "vvp")!r}
     if mode == "pilot":
-        os.execv(vvp, ["vvp", "60"])
-    subprocess.run([vvp, "1"], check=True)
+        os.execvp("vvp", ["vvp", "60"])
+    if mode == "pilot-short":
+        probe_env = dict(os.environ, COCOTB_TEST_MODULES="klt_python_runtime_probe")
+        subprocess.run(["vvp", "0"], env=probe_env, check=True)
+        time.sleep(1.2)  # The runtime probe must not start the one-second budget.
+    subprocess.run(["vvp", "0" if mode == "pilot-short" else "1"], check=True)
     (out / "vvp-exited").touch()
+    if mode == "pilot-short":
+        time.sleep(3)
+        print("{{}}")
+        sys.exit(0)
     time.sleep(60)
 out.mkdir(parents=True)
 (out / "test_icarus.log").write_text(mode + " " + name + "\\n")
@@ -1081,6 +1088,26 @@ def test_pilot_deadline_applies_after_vvp_exits(worker, monkeypatch):
     pilot = _load(current / "reports/top_le1m_tx.pilot.json")
     assert pilot["outcome"] == "timeout"
     assert 2 <= pilot["stages"]["simulator_s"] < 4
+
+
+def test_pilot_times_out_when_vvp_exits_without_a_sample(worker, monkeypatch):
+    _prepare_driver(worker, monkeypatch)
+    monkeypatch.setenv("TEST_KLT_MODE", "pilot-short")
+    # Force every process sample to miss the brief vvp invocations.
+    ps = _write(worker.ROOT, "bin/ps", "#!/bin/sh\nexit 0\n")
+    ps.chmod(0o755)
+    req = chk.REQUESTS / "top_le1m_tx.json"
+    subprocess.run(["bash", "verification/fv/run_post_layout.sh", "pilot", req, "1"],
+                   check=True, timeout=10)
+    current = Path((worker.SCRATCH / "latest-run").read_text().strip())
+    assert (current / "top_le1m_tx/vvp-exited").is_file()
+    pilot = _load(current / "reports/top_le1m_tx.pilot.json")
+    assert pilot["outcome"] == "timeout" and pilot["exit_code"] is None
+    assert pilot["stages"]["simulator_started"] is not None
+    assert pilot["stages"]["simulator_first_seen"] is None
+    assert 1 <= pilot["stages"]["simulator_s"] < 2
+    assert not pilot["simulator_samples"]
+    subprocess.run(["flock", "-x", "-w", "2", worker.SCRATCH / "inputs.lock", "true"], check=True)
 
 
 def test_cancelled_pilot_releases_worker_and_archives_captured_request(worker, monkeypatch):
