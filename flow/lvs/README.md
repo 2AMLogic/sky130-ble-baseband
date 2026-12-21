@@ -7,7 +7,9 @@ library's four supply pins each declared. **No report is committed yet.**
 The request, the driver and the evidence checker are complete and tested;
 the run itself has not completed inside one builder session, because the
 inline extraction of this layout takes longer than the session allows
-([Measured](#measured)). The verdict of record therefore still grades item 4
+([Measured](#measured)). Everything but the run was exercised end to end on a
+scratch clone with a stand-in `klt` for the compare and the real `klt signoff`
+for grading: item 4 graded `met`. The verdict of record therefore still grades item 4
 `unmet` / `no_evidence`, and nothing under `manifests/` cites this directory.
 
 ## What the compare establishes, and what it does not
@@ -115,8 +117,10 @@ same stream running beside it), klt 0.9.2 with KLayout 0.30.14:
 | Step | Result |
 |---|---|
 | Read `layout/baseband_top.oas` (16,545,768 bytes, 134 cells, 1,602,060 instances in the top cell: 469,446 standard cells and 1,132,614 via cells) | 4.7 s |
-| `klt extract --abstract-cells 'sky130_fd_sc_hd__*'` on it: `device_extraction` | did not complete within MEASURED_MINUTES min; peak 5.0 GB, one core at 100 %, heartbeat every 30 s |
+| `klt extract --abstract-cells 'sky130_fd_sc_hd__*'` on it: `device_extraction` | did not complete in 157 min and was stopped when the session ended; peak RSS 4.7 GiB, one core at 100 %, heartbeat every 30 s |
+| The same with `--no-netlist` (census only) | still in `device_extraction` after 60 min when stopped |
 | First driver launch | stopped before klt started: the execution record took the driver's own lock (fixed in `publish.py`) |
+| `flow/lvs/run.sh lvs`, `record` and `check` on a scratch clone, a stand-in `klt` answering `lvs` with a report of the committed request | `lvs` retained the run under `completed/`; `record` published the report, the record, the item-4 citation and the regenerated verdict of record, in which `klt signoff` 0.9.2 grades T1 item 4 `met` with `input_verified: true` (5 of 11 T1 items); `check` passed on the published tree. Two driver defects were found this way and fixed: the execution record took the driver's own lock before klt started, and the publisher indexed its citation strings as objects. |
 
 The heartbeat names the stage but not a stage fraction, so a slow extraction
 and a hung one differ only by the clock. The previous builder attempt on
