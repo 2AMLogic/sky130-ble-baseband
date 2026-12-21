@@ -1,7 +1,7 @@
 {
   "schema": "sky130-ble-baseband.lvs.attempt/1",
   "recorded_utc": "2026-12-21T09:25:37Z",
-  "outcome": "klt lvs did not complete: stopped at the builder step deadline, no report written",
+  "outcome": "klt lvs stopped at 09:25:24 UTC after 8233 s without a report. The active post-extraction stage and the reason for the stop are unverified.",
   "command": "flow/lvs/run.sh lvs",
   "request": {
     "path": "flow/lvs/request.json",
