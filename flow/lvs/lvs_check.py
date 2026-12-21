@@ -24,6 +24,8 @@ import hashlib
 import json
 import re
 import sys
+from collections import Counter
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -36,6 +38,7 @@ REQUEST = Path("flow/lvs/request.json")
 REPORTS = Path("manifests/reports/lvs")
 REPORT = REPORTS / "baseband_top.json"
 RECORDS = Path("flow/lvs/records")
+CURRENT = RECORDS / "current.json"
 MANIFEST = Path("manifests/sky130-ble-baseband.json")
 STREAM = Path("layout/baseband_top.oas")
 ITEM2 = Path("manifests/item2-attestation.json")
@@ -48,13 +51,16 @@ TOP = "baseband_top"
 LIBRARY = "sky130_fd_sc_hd"
 DECK = "sky130"
 ABSTRACT_CELLS = ["sky130_fd_sc_hd__*"]
-#: The library's supply pins and the net each must reach in the routed
-#: layout (power_connectivity.expected_nets, upper-cased as klt echoes it).
-EXPECTED_NETS = {"VPWR": "VDD,VPWR", "VGND": "VSS,VGND", "VPB": "VPB", "VNB": "VNB"}
-#: The warning-only `mismatches[]` categories of the committed run, the
-#: disclosures klt makes for a clean gate-level compare of this layout.
-WARNINGS = ["topology.power_only_pruned", "topology.reference_port_alias_joined",
-             "topology.top_level_pins_anchored"]
+LEF = Path("flow/build/lvs/sky130_fd_sc_hd.lef")
+LEF_SHA256 = "3a3ea4e9d0973402702764d897659e52fe3d413eb48c306cd811de40a75264fa"
+# Measured with the library LEF on a routed control (see README). The
+# separate flat substrate check sees both the cell and parent ground labels.
+EXPECTED_NETS = {"VPWR": "VDD", "VGND": "VSS", "VPB": "VDD", "VNB": "VGND,VSS"}
+ALLOWED_WARNINGS = {"topology", "topology.power_only_pruned", "topology.reference_port_alias_joined",
+                    "topology.top_level_pins_anchored"}
+# The engine klt 0.10.0 was tested against, used to interpret its advisory
+# mismatch flag. The actual run must still use the repository's exact pins.
+KLT_TESTED_KLAYOUT = "0.30.13"
 
 
 def _fail(message):
@@ -104,7 +110,8 @@ def policy():
         "engine": "klayout",
         "portable_paths": True,
         "layout": {"file": "../../" + STREAM.as_posix(), "deck": DECK, "top": TOP,
-                   "abstract_cells": list(ABSTRACT_CELLS)},
+                   "abstract_cells": list(ABSTRACT_CELLS),
+                   "abstract_cell_lef": ["../" + LEF.relative_to("flow").as_posix()]},
         "reference": {"netlist": (Path("..") / REFERENCE.relative_to("flow")).as_posix(), "top": TOP,
                       "form": "gate-level-verilog", "library": LIBRARY, "pdk": PDK_VARIANT},
         "options": {"power_connectivity": {"expected_nets": dict(EXPECTED_NETS)}},
@@ -150,6 +157,38 @@ def warning_categories(report):
     return sorted({entry.get("category") for entry in report.get("mismatches") or []})
 
 
+def check_settings(report, request):
+    """Compare klt's effective options and extraction echoes to the full-top request."""
+    expected = {
+        "combine_devices": False, "combine_devices_max_attempts": 5, "combine_devices_per_circuit": None,
+        "flatten_layout": False, "flatten_reference": False, "netgen_setup": None,
+        "parameter_tolerance": None, "compare_parameters": None,
+        "power_connectivity": request["options"]["power_connectivity"], "anchor_top_level_pins": None,
+        "strict_top_level_pin_count": False, "compare_mos_flavour": False, "ignore_mos_bulk": False,
+        "supply_nets": ["GND", "VCC", "VDD", "VGND", "VPWR", "VSS"],
+        "finfet_bulk": None, "normalize_stacks": False,
+    }
+    options = report.get("options")
+    if not isinstance(options, dict):
+        _fail("missing effective options")
+    for key in sorted(options.keys() | expected.keys()):
+        if (key not in expected or key not in options
+                or type(options[key]) is not type(expected[key]) or options[key] != expected[key]):
+            _fail(f"options.{key} differs from the effective request")
+    for key in ("declared_pins", "top_cell_pins", "pin_source_cells", "rename_declared_pins",
+                "join_same_named_nets", "def_pins", "def_net_names", "label_layers", "layout_conversion",
+                "same_nets_applied"):
+        if key in report:
+            _fail(f"unexpected {key} on the full-top compare")
+    for key in ("hints_applied", "constant_nets_applied", "parameter_tolerance"):
+        if key not in report or report[key] is not None:
+            _fail(f"expected null {key} on the full-top compare")
+    anchoring = report.get("top_level_pin_anchoring") or {}
+    count = anchoring.get("anchored_pin_count")
+    if anchoring.get("enabled") is not True or type(count) is not int or count <= 0:
+        _fail("top_level_pin_anchoring shows no anchored boundary pins")
+
+
 def check(report, request):
     """Fail unless the report is this request's `match` run on the pinned tools and PDK; return it."""
     check_request(request)
@@ -158,17 +197,33 @@ def check(report, request):
               f"{report.get('schema_version')!r}, engine {report.get('engine')!r}")
     if report.get("status") != "match":
         _fail(f"status is {report.get('status')!r}, not 'match'")
-    if report.get("top") != TOP or report.get("reference_top") != TOP:
-        _fail(f"compared tops are {report.get('top')!r} and {report.get('reference_top')!r}, not {TOP}")
+    # The Verilog-to-SPICE conversion uppercases the reference circuit.
+    if report.get("top") != TOP or report.get("reference_top") != TOP.upper():
+        _fail(f"compared tops are {report.get('top')!r} and {report.get('reference_top')!r}, "
+              f"expected {TOP!r} and {TOP.upper()!r}")
     entries = report.get("mismatches")
     if not isinstance(entries, list) or report.get("mismatch_count") != len(entries):
         _fail("mismatches is not a list of mismatch_count entries")
     errors = [entry for entry in entries if entry.get("severity") != "warning"]
     if errors or report.get("error_count") != 0:
         _fail(f"{len(errors) or report.get('error_count')} error-severity mismatch(es)")
-    categories = warning_categories(report)
-    if categories != WARNINGS:
-        _fail(f"warning categories are {categories}, not the listed {WARNINGS}")
+    unexpected = set(warning_categories(report)) - ALLOWED_WARNINGS
+    if unexpected:
+        _fail(f"unapproved warning categories: {sorted(unexpected)!r}")
+    for entry in entries:
+        if entry["category"] == "topology":
+            # klt also uses this broad category for ambiguous pairings.
+            name = (entry.get("device") or {}).get("class")
+            if not name or entry.get("description") != (
+                    "device class has no counterpart on the other side, but no devices of this class "
+                    f"were extracted either -- not a real topology mismatch: '{name}'"):
+                _fail("unapproved topology warning")
+    if report.get("mismatches_omitted") is not False:
+        _fail("mismatches_omitted must be false")
+    if report.get("category_counts") != dict(Counter(entry["category"] for entry in entries)):
+        _fail("category_counts disagrees with mismatches")
+    if report.get("warnings") != []:
+        _fail(f"unapproved extraction warnings: {report.get('warnings')!r}")
     if report.get("category_error_counts"):
         _fail(f"category_error_counts is {report['category_error_counts']!r}, not empty")
     power = report.get("power_connectivity")
@@ -184,6 +239,10 @@ def check(report, request):
         _fail(f"power_connectivity set aside {power['excluded_pins']!r}")
     if power.get("power_pins") != sorted(EXPECTED_NETS):
         _fail(f"power_connectivity checked {power.get('power_pins')!r}, not {sorted(EXPECTED_NETS)!r}")
+    for field, method, pin in (("well_pin_method", "abstract-well-conductor", "VPB"),
+                               ("substrate_pin_method", "flat-device-bulk", "VNB")):
+        if power.get(field) != {"method": method, "pins": [pin]}:
+            _fail(f"power_connectivity.{field} does not verify {pin} by {method}")
     if power.get("expected_nets") != dict(sorted(EXPECTED_NETS.items())):
         _fail(f"power_connectivity.expected_nets is {power.get('expected_nets')!r}, not {EXPECTED_NETS!r}")
     if (power.get("power_pins_derivation") or {}).get("corroborated") is not True:
@@ -197,7 +256,7 @@ def check(report, request):
     if provenance.get("klayout_version") != KLAYOUT_PIN or environment.get("engine_version") != KLAYOUT_PIN:
         _fail(f"produced by KLayout {provenance.get('klayout_version')!r} / "
               f"{environment.get('engine_version')!r}, not the pin {KLAYOUT_PIN}")
-    if provenance.get("klayout_version_mismatch") is not False:
+    if provenance.get("klayout_version_mismatch") is not (KLAYOUT_PIN != KLT_TESTED_KLAYOUT):
         _fail(f"klayout_version_mismatch is {provenance.get('klayout_version_mismatch')!r}")
     pdk = provenance.get("pdk")
     if not isinstance(pdk, dict):
@@ -218,6 +277,8 @@ def check(report, request):
     deck = provenance.get("deck") or {}
     if deck.get("name") != DECK or deck.get("released") is not True:
         _fail(f"provenance.deck is {deck!r}, not the released {DECK} deck")
+    if any(key in deck for key in ("options", "options_explicit", "options_hash")):
+        _fail("unexpected provenance.deck options for the sky130 request")
     sources = provenance.get("pin_order_sources")
     if (not isinstance(sources, list) or len(sources) != 1
             or {key: sources[0].get(key) for key in ("library", "path")} != {
@@ -228,27 +289,24 @@ def check(report, request):
     if report.get("reference_conversion") != {"form": "gate-level-verilog", "library": LIBRARY,
                                               "pdk": PDK_VARIANT, "pdk_root": None, "pin_order_files": None}:
         _fail(f"reference_conversion is {report.get('reference_conversion')!r}")
-    if report.get("abstract_cells") != ABSTRACT_CELLS or "def_net_names" in report or "def_pins" in report:
-        _fail(f"abstract_cells is {report.get('abstract_cells')!r}; the request recovers no DEF names")
+    for key in ("abstract_cells", "abstract_cell_lef"):
+        if report.get(key) != request["layout"][key]:
+            _fail(f"{key} is {report.get(key)!r}, not the committed request's")
     abstracted = report.get("abstracted_cells")
     if not abstracted:
         _fail("abstracted no standard cell")
-    unlabelled = sorted(cell.get("cell") for cell in abstracted
-                        if cell.get("resolution_source") != "in_cell_labels")
-    if unlabelled:
-        _fail(f"cells whose pins did not resolve from their own labels: {unlabelled[:3]!r}")
+    lef = {"scope": "repo", "path": LEF.as_posix()}
+    for cell in abstracted:
+        source = cell.get("resolution_source")
+        if source not in ("in_cell_labels", "lef_abstract"):
+            _fail(f"{cell.get('cell')}: pins unresolved by labels or LEF")
+        if cell.get("lef_path") != lef and (source == "lef_abstract" or cell.get("lef_path") is not None):
+            _fail(f"{cell.get('cell')}: unexpected lef_path")
+    if not any(cell.get("lef_path") == lef for cell in abstracted):
+        _fail("no abstracted cell used the library LEF")
     if sum(cell.get("instance_count") or 0 for cell in abstracted) <= 0:
         _fail("abstracted no instance")
-    options = report.get("options") or {}
-    if options.get("power_connectivity") != {"expected_nets": dict(EXPECTED_NETS)}:
-        _fail(f"options.power_connectivity is {options.get('power_connectivity')!r}, not the declared {EXPECTED_NETS!r}")
-    if options.get("anchor_top_level_pins") is False:
-        _fail("options.anchor_top_level_pins is false: boundary pins were not anchored")
-    for key in ("flatten_layout", "flatten_reference", "combine_devices"):
-        if options.get(key):
-            _fail(f"options.{key} is {options[key]!r}; the compare is of the netlists as written")
-    if options.get("supply_nets") == []:
-        _fail("options.supply_nets is []: the supply-fragmentation finding was disabled")
+    check_settings(report, request)
     leaks = host_path_problems(report)
     if leaks:
         _fail(leaks[0])
@@ -282,6 +340,8 @@ def check_record(report_path, report, record):
     if record.get("warnings") != warning_categories(report):
         _fail(f"the record lists warnings {record.get('warnings')!r}, the report carries "
               f"{warning_categories(report)!r}")
+    if record.get("warning_counts") != report["category_counts"]:
+        _fail("the record's warning_counts differ from the report")
     return report
 
 
@@ -298,10 +358,14 @@ def main():
         if args.manifest:
             check_citation(args.report, report, _load(args.manifest))
         if args.record:
-            records = sorted((ROOT / args.record).glob("*/record.json"))
-            if len(records) != 1:
-                _fail(f"{args.record} holds {len(records)} record.json files, expected the one run of record")
-            check_record(args.report, report, _load(records[0]))
+            records = ROOT / args.record
+            day = _load(records / CURRENT.name)["date"]
+            if date.fromisoformat(day).isoformat() != day:
+                _fail(f"invalid current record date {day!r}")
+            record = _load(records / day / "record.json")
+            if record["started_utc"][:10] != day:
+                _fail("current record date differs from started_utc")
+            check_record(args.report, report, record)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
         _fail(str(exc))
     power = report["power_connectivity"]

@@ -28,6 +28,7 @@ REQUEST=flow/lvs/request.json
 SCRATCH=flow/build/lvs
 COMPLETED=$SCRATCH/completed
 NETLIST=flow/build/pnr/out/baseband_top.v
+LEF=$SCRATCH/sky130_fd_sc_hd.lef
 REPORT=manifests/reports/lvs/baseband_top.json
 export PDK_ROOT=${PDK_ROOT:-$HOME/.ciel/ciel/sky130/versions/$(sed -n 's/^PDK_REV *:= *//p' flow/versions.mk)}
 
@@ -60,9 +61,16 @@ inputs() {
 }
 
 pins() {
-    python3 flow/pnr/pdk_check.py "$PDK_ROOT/$(mk PDK_VARIANT)" "$(mk PDK_VARIANT)" "$(mk PDK_REV)"
-    [ -f "$PDK_ROOT/$(mk PDK_VARIANT)/libs.ref/$(mk STD_CELL_LIB)/spice/$(mk STD_CELL_LIB).spice" ] \
+    local variant lib
+    variant=$(mk PDK_VARIANT)
+    lib=$(mk STD_CELL_LIB)
+    python3 flow/pnr/pdk_check.py "$PDK_ROOT/$variant" "$variant" "$(mk PDK_REV)"
+    [ -f "$PDK_ROOT/$variant/libs.ref/$lib/spice/$lib.spice" ] \
         || die "the library's pin-order source is not under $PDK_ROOT"
+    # klt resolves LEFs relative to the request. Keep the report portable
+    # and verify the exact pin geometry used by the reduced routed control.
+    cp "$PDK_ROOT/$variant/libs.ref/$lib/lef/$lib.lef" "$LEF"
+    [ "$(sha "$LEF")" = "$(lvs_py LEF_SHA256)" ] || die "unexpected library LEF: $LEF"
     echo "pins OK: $PDK_ROOT/$(mk PDK_VARIANT), open_pdks $(mk PDK_REV)"
 }
 

@@ -1,6 +1,6 @@
 """Controls for the LVS evidence checker under flow/lvs/.
 
-`lvs_check.py` is driven on a minimal `klt lvs` response of the committed
+`lvs_check.py` is driven on the pinned tools' `klt lvs` response to the committed
 request: the positive control passes, and each negative control changes one
 thing a stale, mis-pinned, mis-bound or relaxed report or request could carry
 and must be named by the failure: the tool pins, the PDK identity, the two
@@ -17,6 +17,8 @@ rule on the report's own bytes.
 import copy
 import hashlib
 import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -26,9 +28,36 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "flow" / "lvs"))
 import lvs_check  # noqa: E402
 
-REFERENCE_SHA = lvs_check.receipt_digest(lvs_check.REFERENCE.as_posix())
-STREAM_SHA = hashlib.sha256((ROOT / lvs_check.STREAM).read_bytes()).hexdigest()
-PIN_ORDER = f"$PDK_ROOT/{lvs_check.PDK_VARIANT}/libs.ref/{lvs_check.LIBRARY}/spice/{lvs_check.LIBRARY}.spice"
+FIXTURE = ROOT / "verification/tests/fixtures/lvs"
+REFERENCE_SHA = hashlib.sha256((FIXTURE / "baseband_top.v").read_bytes()).hexdigest()
+STREAM_SHA = hashlib.sha256((FIXTURE / "baseband_top.oas").read_bytes()).hexdigest()
+
+
+def _write(root, path, document):
+    target = root / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(document))
+
+
+@pytest.fixture(scope="module")
+def fixture_tree(tmp_path_factory):
+    """Bind the unedited reduced report to its own layout, reference and receipts."""
+    root = tmp_path_factory.mktemp("lvs")
+    for name in [lvs_check.REQUEST, ".github/workflows/signoff.yml"]:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / name, root / name)
+    (root / lvs_check.STREAM).parent.mkdir(parents=True)
+    shutil.copy2(FIXTURE / "baseband_top.oas", root / lvs_check.STREAM)
+    _write(root, lvs_check.ITEM2, {"provenance": {"input": {"content_hash": "sha256:" + STREAM_SHA}}})
+    _write(root, lvs_check.PNR_REPORT, {"stream": {"sha256": STREAM_SHA}})
+    _write(root, lvs_check.RECEIPT, {"entries": [{"name": lvs_check.REFERENCE.as_posix(),
+           "sha256": REFERENCE_SHA, "size": (FIXTURE / "baseband_top.v").stat().st_size, "producer": "fixture"}]})
+    return root
+
+
+@pytest.fixture(autouse=True)
+def use_fixture_receipts(fixture_tree, monkeypatch):
+    monkeypatch.setattr(lvs_check, "ROOT", fixture_tree)
 
 
 #: What each negative control must be named by: a fragment of the failure.
@@ -50,7 +79,7 @@ NAMED = {
     "provenance.deck": "provenance.deck", "provenance.deck.released": "provenance.deck",
     "provenance.pin_order_sources": "pin_order_sources", "reference_conversion": "reference_conversion is",
     "reference_conversion.pdk_root": "reference_conversion is", "abstract_cells": "abstract_cells is",
-    "def_net_names": "DEF names", "abstracted_cells": "abstracted no standard cell",
+    "def_net_names": "def_net_names", "abstracted_cells": "abstracted no standard cell",
     "options.power_connectivity": "options.power_connectivity", "options.anchor_top_level_pins": "anchor_top_level_pins",
     "options.flatten_reference": "options.flatten_reference", "options.combine_devices": "options.combine_devices",
     "options.supply_nets": "supply_nets",
@@ -80,60 +109,8 @@ def _removed(obj, key):
 
 
 def _report():
-    """A `klt lvs --format json` response of the committed request."""
-    pins = list(lvs_check.EXPECTED_NETS)
-    entries = [{"category": category, "severity": "warning"} for category in lvs_check.WARNINGS]
-    return {
-        "schema_version": 3,
-        "engine": "klayout",
-        "layout": {"path": lvs_check.STREAM.as_posix(), "scope": "repo"},
-        "reference": {"path": lvs_check.REFERENCE.as_posix(), "scope": "repo"},
-        "reference_conversion": {"form": "gate-level-verilog", "library": lvs_check.LIBRARY,
-                                 "pdk": lvs_check.PDK_VARIANT, "pdk_root": None, "pin_order_files": None},
-        "abstract_cells": list(lvs_check.ABSTRACT_CELLS),
-        "abstracted_cells": [{"cell": "sky130_fd_sc_hd__inv_1", "instance_count": 1411, "pin_count": 6,
-                              "resolution_source": "in_cell_labels", "lef_path": None}],
-        "top": lvs_check.TOP,
-        "reference_top": lvs_check.TOP,
-        "parameter_tolerance": None,
-        "options": {"combine_devices": False, "combine_devices_max_attempts": 5,
-                    "combine_devices_per_circuit": None, "flatten_layout": False, "flatten_reference": False,
-                    "netgen_setup": None, "parameter_tolerance": None, "compare_parameters": None,
-                    "power_connectivity": {"expected_nets": dict(lvs_check.EXPECTED_NETS)},
-                    "anchor_top_level_pins": None},
-        "hints_applied": None,
-        "constant_nets_applied": None,
-        "status": "match",
-        "power_connectivity": {
-            "status": "match", "reason": None, "power_pins": sorted(pins),
-            "power_pins_derivation": {"rule": "declared-by-every-instantiated-master", "masters": ["A", "B"],
-                                      "master_count": 2, "corroborated": True, "reason": None},
-            "instance_count": 469446, "expected_nets": dict(sorted(lvs_check.EXPECTED_NETS.items())),
-            "unchecked_expected_pins": [], "excluded_pins": [], "findings": [], "finding_count": 0,
-        },
-        "body_verification": {"status": "unchecked", "reason": "pre-extracted layout"},
-        "device_parameter_coverage": [],
-        "mismatch_count": len(entries),
-        "error_count": 0,
-        "category_counts": {category: 1 for category in lvs_check.WARNINGS},
-        "category_error_counts": {},
-        "counts": {"nets": {"layout": 7, "reference": 7, "matched": 7},
-                   "devices": {"layout": 0, "reference": 0, "matched": 0},
-                   "pins": {"layout": 148, "reference": 146, "matched": 146}},
-        "device_classes": ["nfet", "pfet"],
-        "environment": {"engine": "klayout", "engine_version": lvs_check.KLAYOUT_PIN,
-                        "netgen_binary": None, "layout_sha256": STREAM_SHA, "reference_sha256": REFERENCE_SHA,
-                        "extracted_netlist": None},
-        "provenance": {"klt_version": lvs_check.klt_pin(), "klt_git_commit": "046ba746",
-                       "klayout_version": lvs_check.KLAYOUT_PIN, "klayout_version_mismatch": False,
-                       "pdk": {"name": lvs_check.PDK_VARIANT, "source": "$PDK_ROOT",
-                               "version": "open_pdks " + lvs_check.PDK_REVISION},
-                       "deck": {"name": lvs_check.DECK, "content_hash": "sha256:" + "0" * 64, "released": True},
-                       "input": {"content_hash": "sha256:" + STREAM_SHA, "role": "layout"},
-                       "pin_order_sources": [{"library": lvs_check.LIBRARY, "path": PIN_ORDER, "cells": 437}]},
-        "mismatches": entries,
-        "net_correspondence": [],
-    }
+    """Fresh copy of the real report for the three-cell routed fixture."""
+    return json.loads((FIXTURE / "report.json").read_text())
 
 
 def _fails(report, request=None, message=None):
@@ -147,7 +124,9 @@ def _fails(report, request=None, message=None):
 def test_positive_control_is_the_committed_request():
     report = lvs_check.check(_report(), lvs_check.policy())
     assert report["status"] == report["power_connectivity"]["status"] == "match"
-    assert lvs_check.warning_categories(report) == lvs_check.WARNINGS
+    assert report["power_connectivity"]["instance_count"] == 3
+    assert lvs_check.warning_categories(report) == sorted(report["category_counts"])
+    assert lvs_check.policy() == json.loads((ROOT / lvs_check.REQUEST).read_text())
 
 
 @pytest.mark.parametrize("path", [
@@ -173,7 +152,7 @@ def test_each_pinned_field_is_read(path):
         "power_connectivity.expected_nets": {"VGND": "VSS", "VPWR": "VDD"},
         "power_connectivity.power_pins_derivation.corroborated": False, "power_connectivity.instance_count": 0,
         "provenance.klt_version": "0.8.0", "provenance.klayout_version": "0.30.12",
-        "provenance.klayout_version_mismatch": True, "provenance.pdk": None,
+        "provenance.klayout_version_mismatch": False, "provenance.pdk": None,
         "provenance.pdk.version": "open_pdks 0000000000000000000000000000000000000000",
         "layout": {"path": None, "scope": "external"}, "reference": {"path": None, "scope": "external"},
         "environment.layout_sha256": "0" * 64, "environment.reference_sha256": "0" * 64,
@@ -191,6 +170,11 @@ def test_each_pinned_field_is_read(path):
     _fails(_changed(_report(), **{path: value}), message=NAMED[path])
 
 
+def test_reduced_report_cannot_attest_the_full_routed_layout(monkeypatch):
+    monkeypatch.setattr(lvs_check, "ROOT", ROOT)
+    _fails(_report(), message="environment.layout_sha256")
+
+
 def test_an_error_severity_mismatch_fails_even_when_status_matches():
     report = _report()
     report["mismatches"].append({"category": "pin.unmatched", "severity": "error"})
@@ -206,7 +190,7 @@ def test_a_warning_outside_the_listed_ones_fails():
 
 
 def test_an_unresolved_or_missing_pin_source_fails():
-    for source in (None, "lef_abstract", "labels"):
+    for source in (None, "unresolved", "labels"):
         report = _report()
         report["abstracted_cells"][0]["resolution_source"] = source
         _fails(report, message="labels")
@@ -217,8 +201,8 @@ def test_an_unresolved_or_missing_pin_source_fails():
 
 def test_an_absolute_host_path_fails():
     report = _report()
-    report["mismatches"][0]["description"] = "removed sky130_fd_sc_hd__fill_1 from /home/me/flow/lvs/out"
-    _fails(report, message="absolute host path at mismatches[0].description")
+    report["mismatches"][-1]["description"] = "removed sky130_fd_sc_hd__fill_1 from /home/me/flow/lvs/out"
+    _fails(report, message="absolute host path at mismatches[")
 
 
 @pytest.mark.parametrize("key", ["VPWR", "VGND", "VPB", "VNB"])
@@ -289,9 +273,85 @@ def test_record_names_the_request_and_report_bytes(tmp_path):
               "report": {"path": lvs_check.REPORT.as_posix(),
                          "sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
                          "bytes": report_path.stat().st_size},
-              "warnings": list(lvs_check.WARNINGS)}
+              "warnings": lvs_check.warning_categories(report), "warning_counts": report["category_counts"]}
     lvs_check.check_record(report_path, report, record)
-    for changed in ("request.sha256", "report.sha256", "report.bytes", "warnings"):
+    for changed in ("request.sha256", "report.sha256", "report.bytes", "warnings", "warning_counts"):
         with pytest.raises(SystemExit) as caught:
             lvs_check.check_record(report_path, report, _changed(record, **{changed: "0" * 64}))
         assert changed.split(".")[0] in str(caught.value)
+
+
+@pytest.mark.parametrize(("path", "value"), [
+    ("declared_pins", ["clock"]), ("top_cell_pins", True), ("pin_source_cells", ["standard_cell"]),
+    ("rename_declared_pins", True), ("join_same_named_nets", True), ("same_nets_applied", [["x", "y"]]),
+    ("label_layers", {"met1": [68, 5]}), ("layout_conversion", {"form": "subckt-call"}),
+    ("parameter_tolerance", 0.5), ("constant_nets_applied", {"1": "vdd"}),
+    ("hints_applied", {"cell": [["a", "b"]]}), ("options.ignore_mos_bulk", True),
+    ("options.supply_nets", ["unused_rail"]), ("options.compare_parameters", {"nfet": []}),
+    ("options.parameter_tolerance", 0.5), ("options.combine_devices_per_circuit", {"*": True}),
+    ("options.normalize_stacks", True), ("options.flatten_layout", True), ("options.unknown", True),
+    ("provenance.deck.options", {"unknown": True}), ("top_level_pin_anchoring.anchored_pin_count", 0),
+    ("top_level_pin_anchoring.enabled", False), ("abstract_cell_lef", []),
+    ("power_connectivity.well_pin_method", None), ("power_connectivity.substrate_pin_method", None),
+    ("mismatches_omitted", True), ("warnings", ["unapproved extraction warning"]),
+])
+def test_rejects_changed_effective_comparison(path, value):
+    _fails(_changed(_report(), **{path: value}), message=path.split(".")[0])
+
+
+def test_unused_approved_warnings_are_optional():
+    report = _changed(_report(), mismatches=[], mismatch_count=0, category_counts={})
+    assert lvs_check.warning_categories(lvs_check.check(report, lvs_check.policy())) == []
+
+
+def test_ambiguous_topology_is_not_an_unused_device_class():
+    report = _report()
+    report["mismatches"][0]["description"] = "nets were paired ambiguously"
+    _fails(report, message="topology warning")
+
+
+def test_only_the_declared_lef_can_supply_missing_pins():
+    report = _report()
+    for cell in report["abstracted_cells"]:
+        cell["lef_path"] = None
+    _fails(report, message="no abstracted cell used the library LEF")
+    report["abstracted_cells"][0]["lef_path"] = {"scope": "repo", "path": "other.lef"}
+    _fails(report, message="lef_path")
+
+
+def test_second_publication_selects_its_own_record(tmp_path, fixture_tree, monkeypatch):
+    import publish
+
+    shutil.copytree(fixture_tree, tmp_path, dirs_exist_ok=True)
+    for name in ("flow/lvs/run.sh", "flow/lvs/lvs_check.py", "flow/pnr/run.sh", "flow/pnr/pdk_check.py",
+                 "flow/versions.mk", "verification/fv/envelope_check.py", ".gitignore"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / name, tmp_path / name)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(lvs_check, "ROOT", tmp_path)
+    monkeypatch.setattr(publish, "ROOT", tmp_path)
+    _write(tmp_path, lvs_check.MANIFEST, _manifest())
+    subprocess.run(["git", "init", "-q"], check=True)
+    subprocess.run(["git", "add", "."], check=True)
+    completed = publish.COMPLETED
+    completed.mkdir(parents=True)
+    shutil.copy2(FIXTURE / "report.json", completed / "baseband_top.json")
+    (completed / "baseband_top.stderr.log").write_text("fixture run\n")
+    (completed / "elapsed_s").write_text("1\n")
+    report = _report()
+    execution = {"request_sha256": hashlib.sha256(lvs_check.REQUEST.read_bytes()).hexdigest(),
+                 "tools": publish._tools(report), "flow": {}}
+    # The staged checker and publisher run normally. Only the external grader is stubbed.
+    grade = {"items": [{"tier": "T1", "id": 4, "status": "met"}]}
+    grader = [sys.executable, "-c", f"print({json.dumps(grade)!r})"]
+    for day in ("2026-12-20", "2026-12-21"):
+        execution["started_utc"] = day + "T01:02:03Z"
+        _write(completed, "execution.json", execution)
+        publish.publish(grader)
+        subprocess.run(["bash", "flow/lvs/run.sh", "check"], check=True)
+        assert json.loads(lvs_check.CURRENT.read_text()) == {"date": day}
+        record = json.loads((lvs_check.RECORDS / day / "record.json").read_text())
+        assert record["warnings"] == sorted(report["category_counts"])
+        assert record["warning_counts"] == report["category_counts"]
+        subprocess.run(["git", "add", "."], check=True)
+    assert len(list(lvs_check.RECORDS.glob("*/record.json"))) == 2

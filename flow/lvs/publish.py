@@ -113,7 +113,6 @@ def publish(klt):
     reference = next(entry for entry in json.loads((ROOT / lvs_check.RECEIPT).read_text())["entries"]
                      if entry["name"] == lvs_check.REFERENCE.as_posix())
     power = report["power_connectivity"]
-    entries = report["mismatches"]
     record = {
         "schema": SCHEMA,
         "published_utc": _now(),
@@ -144,20 +143,22 @@ def publish(klt):
             "body_verification": report.get("body_verification"),
         },
         "warnings": lvs_check.warning_categories(report),
-        "warning_counts": {category: sum(1 for entry in entries if entry["category"] == category)
-                           for category in lvs_check.warning_categories(report)},
+        "warning_counts": report["category_counts"],
         "progress": {"path": "baseband_top.stderr.log", "sha256": _sha256(COMPLETED / "baseband_top.stderr.log")},
     }
     outbox = OUTBOX.resolve()
     shutil.rmtree(outbox, ignore_errors=True)
-    record_dir = outbox / lvs_check.RECORDS / record["started_utc"][:10]
+    day = datetime.strptime(record["started_utc"], "%Y-%m-%dT%H:%M:%SZ").date().isoformat()
+    record_dir = outbox / lvs_check.RECORDS / day
+    _write_json(outbox / lvs_check.CURRENT, {"date": record_dir.name})
     _write_json(record_dir / "record.json", record)
     shutil.copy2(COMPLETED / "baseband_top.stderr.log", record_dir / "baseband_top.stderr.log")
     (outbox / lvs_check.REPORT).parent.mkdir(parents=True, exist_ok=True)
     (outbox / lvs_check.REPORT).write_bytes(report_bytes)
     (outbox / lvs_check.MANIFEST).write_text(_cited(report))
 
-    files = [lvs_check.REPORT, lvs_check.MANIFEST, VERDICT, lvs_check.RECORDS / record_dir.name / "record.json",
+    files = [lvs_check.REPORT, lvs_check.MANIFEST, VERDICT, lvs_check.CURRENT,
+             lvs_check.RECORDS / record_dir.name / "record.json",
              lvs_check.RECORDS / record_dir.name / "baseband_top.stderr.log"]
     grade, code, stage = _stage_and_grade(klt, files, outbox)
     item4 = [item for item in grade["items"] if item["tier"] == "T1" and item["id"] == 4]

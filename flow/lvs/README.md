@@ -4,19 +4,15 @@ This directory holds the T1 item-4 compare: the committed stream
 `layout/baseband_top.oas` against the as-built gate-level netlist of the
 route that wrote it, with every standard cell a pin-only black box and the
 library's four supply pins each declared. **No report is committed yet.**
-The request, the driver and the evidence checker are complete and tested;
-the run itself has not completed inside one builder session, because the
-inline extraction of this layout takes longer than the session allows
-([Measured](#measured)). Everything but the run was exercised end to end on a
-scratch clone with a stand-in `klt` for the compare and the real `klt signoff`
-for grading: item 4 graded `met`. The verdict of record therefore still grades item 4
-`unmet` / `no_evidence`, and nothing under `manifests/` cites this directory.
+A three-cell routed control passes both comparisons with the pinned tools.
+The full layout's extraction is still outstanding ([Measured](#measured)).
+Item 4 in the verdict of record remains `unmet` / `no_evidence`.
 
 ## What the compare establishes, and what it does not
 
 `klt lvs` with `reference.form: "gate-level-verilog"` reports two verdicts.
 `status` is the signal-connectivity compare: the layout, extracted with every
-`sky130_fd_sc_hd` cell abstracted to its labelled pins, against the netlist
+`sky130_fd_sc_hd` cell abstracted to its pins using labels and the library LEF, against the netlist
 the route wrote. `power_connectivity.status` is the per-instance check that
 each supply pin the library declares reaches the net the request names
 (`options.power_connectivity.expected_nets`), which is the only form that
@@ -42,7 +38,10 @@ report of the last run, `baseband_top.stderr.log` its progress output,
 
 Published evidence will be `manifests/reports/lvs/baseband_top.json` (the
 report as klt wrote it), cited under item 4, and `flow/lvs/records/<date>/`
-with `record.json` and the progress output.
+with `record.json` and the progress output. The publisher updates
+`flow/lvs/records/current.json` in the same transaction. Its date selects
+the run bound to the published report, including when earlier dated records
+are still tracked.
 
 ## Running it
 
@@ -71,13 +70,16 @@ the committed stream, never the netlist. `verify` re-hashes both of the
 committed report's inputs through klt and needs the artifact store.
 
 Tools are the `flow/versions.mk` pins and the klayout-tools signoff pin with
-the KLayout pin `flow/pnr/run.sh` names; `PDK_ROOT` overrides the PDK root.
+the KLayout pin `flow/pnr/run.sh` names. `PDK_ROOT` overrides the PDK root.
+The LVS driver copies the standard-cell LEF from that PDK to
+`flow/build/lvs/sky130_fd_sc_hd.lef` and verifies its SHA-256 before running
+klt. The relative LEF path in the request works across checkouts.
 
 ## The request
 
 | Setting | Value |
 |---|---|
-| Layout | `layout/baseband_top.oas`, the committed item-2 stream (deck `sky130`, top `baseband_top`), every `sky130_fd_sc_hd__*` cell abstracted to its labelled pins |
+| Layout | `layout/baseband_top.oas`, the committed item-2 stream (deck `sky130`, top `baseband_top`), every `sky130_fd_sc_hd__*` cell abstracted to its pins using labels and the library LEF |
 | Reference | the as-built `baseband_top.v` of the route, `form: gate-level-verilog`, pin orders from `sky130_fd_sc_hd` in `sky130A` |
 | Supply pins | `VPWR`, `VGND`, `VPB`, `VNB`, each with the net it must reach |
 | Other options | none: no flattening, no device combining, top-level pins anchored (the form's default), `portable_paths: true` |
@@ -91,15 +93,53 @@ texts ([layout/README.md](../../layout/README.md)); it did not preserve the
 `NETNAME` properties OpenROAD writes on routed shapes (the shapes keep their
 property ids, the layout carries no property values), so the request does not
 set `layout.def_net_names`: it would recover nothing from this stream, and net
-names come from labels. That costs no rigor — the compare is topological — but
-it fixes the supply nets' names. Every cell labels its rail pins `VPWR` and
-`VGND` on `met1`, and the top cell labels the two stripes `VDD` and `VSS` on
-`met4`, so KLayout names each rail after both labels, sorted and comma-joined:
-`VDD,VPWR` and `VSS,VGND`. The well ties `VPB` and `VNB` are labelled on the
-well layers, and the tap cells that join the wells to the rails are abstracted
-away, so they are declared to reach their own names. `lvs_check.py` refuses a
-report whose `unchecked_expected_pins` is not empty, so a declared pin the
-layout never exercised cannot pass as coverage.
+names come from labels.
+
+The supply declaration comes from a reduced layout made with the committed
+stream's inverter, flip-flop and tap cell, placed on parent `met1` rails
+labelled `VDD` and `VSS`. The LEF supplies VNB where the cell's 64/59
+label alone is unread by the extractor. With klt 0.10.0 and KLayout 0.30.14
+the fixture reported signal and power `match`, three checked instances,
+and empty `unchecked_expected_pins` and `excluded_pins`.
+
+| Pin | Expected net | How klt checked it on the fixture |
+|---|---|---|
+| VPWR | `VDD` | Abstract cell's metal rail |
+| VGND | `VSS` | Abstract cell's metal rail |
+| VPB | `VDD` | Restored n-well conductor |
+| VNB | `VGND,VSS` | Flat extraction of NMOS bulk nets, including the substrate tap |
+
+These are the expectations for the full run. Its rail names and coverage
+will be known when the comparison finishes. The checker requires all four
+pins, both body-pin methods, and matching verdicts for the full layout.
+
+The unedited control report and its two inputs live in
+`verification/tests/fixtures/lvs/`. To repeat it, use a scratch Git tree and
+the same relative paths as the driver. From the repository root, with
+`PDK_ROOT` pointing to the pinned installation containing `sky130A/`, run
+
+```sh
+trial=$(mktemp -d)
+git init -q "$trial"
+mkdir -p "$trial/flow/lvs" "$trial/layout" "$trial/flow/build/pnr/out" "$trial/flow/build/lvs"
+cp flow/lvs/request.json "$trial/flow/lvs/"
+cp verification/tests/fixtures/lvs/baseband_top.oas "$trial/layout/"
+cp verification/tests/fixtures/lvs/baseband_top.v "$trial/flow/build/pnr/out/"
+cp "$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef" "$trial/flow/build/lvs/"
+(cd "$trial" && uvx --from klayout-tools==0.10.0 --with klayout==0.30.14 klt lvs flow/lvs/request.json --format json > report.json)
+```
+
+The converted reference circuit is `BASEBAND_TOP`. The layout top remains
+`baseband_top`. klt reports `klayout_version_mismatch: true` because
+0.10.0 was tested with KLayout 0.30.13. The checker verifies the actual
+klt and KLayout versions, the advisory flag and the PDK stamp.
+
+The fixture reported three unused device classes under `topology`, one
+power-only tap pruned and five boundary pins anchored. The checker permits
+those disclosures and `topology.reference_port_alias_joined` when present.
+It reads the anchoring result directly and checks the report's effective
+comparison options. The run record lists the observed warning categories
+and their counts.
 
 The reference is the same run's as-built netlist rather than the item-1
 netlist itself: OpenROAD adds tie cells, the clock tree, 461 diodes and its
