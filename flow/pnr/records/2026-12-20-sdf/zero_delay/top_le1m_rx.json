@@ -1,0 +1,51 @@
+{
+  "schema_version": 2,
+  "engine": "icarus",
+  "hdl_toplevel": "baseband_top",
+  "testbench": "bench_top_one",
+  "status": "pass",
+  "test_count": 1,
+  "passed_count": 1,
+  "failed_count": 0,
+  "skipped_count": 0,
+  "tests": [
+    {
+      "name": "top_le1m_rx",
+      "status": "passed",
+      "sim_time_ns": 375703.125,
+      "real_time_s": 1225.497240304947
+    }
+  ],
+  "coverage": null,
+  "trace": null,
+  "environment": {
+    "engine": "icarus",
+    "engine_version": "13.0",
+    "tools": [],
+    "cocotb_version": "2.0.1",
+    "results_xml": {
+      "path": "flow/build/post-layout/zero_delay/out/top_le1m_rx/results_icarus.xml",
+      "scope": "repo",
+      "sha256": "sha256:624f324b2148eac78a44260515636772bc34794b107a034bab7db8c97d6c8f7e"
+    },
+    "test_log": {
+      "path": "flow/build/post-layout/zero_delay/out/top_le1m_rx/test_icarus.log",
+      "scope": "repo",
+      "sha256": "sha256:8da4ab99ba16307f0c95e5cd71edc33dc98f1362f5487b522ca8e17122f97ca7"
+    },
+    "build_log": {
+      "path": "flow/build/post-layout/zero_delay/out/top_le1m_rx/build_icarus.log",
+      "scope": "repo",
+      "sha256": "sha256:832f0d56a495c6d638df33e353eb9fb2dd695d3c773cf7152804706aaefb9d4e"
+    },
+    "random_seed": 202,
+    "source_defines": {},
+    "env": {
+      "TOP_GATE_LEVEL": "1",
+      "TOP_CLK_NS": "31.25",
+      "TOP_TEST": "top_le1m_rx"
+    },
+    "initial_state": null,
+    "sdf": null
+  }
+}

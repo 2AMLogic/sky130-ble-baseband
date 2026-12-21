@@ -1,0 +1,31 @@
+{
+  "schema": "klt.functional_verification.request/1",
+  "engine": "icarus",
+  "sources": [
+    "../../../flow/build/pnr/out/baseband_top.v",
+    "../../../flow/build/post-layout/pdk/primitives.v",
+    "../../../flow/build/post-layout/pdk/sky130_fd_sc_hd.v"
+  ],
+  "hdl_toplevel": "baseband_top",
+  "testbench": {
+    "module": "bench_top_one",
+    "search_path": "../../../verification/fv"
+  },
+  "options": {
+    "timescale": [
+      "1ns",
+      "1ps"
+    ],
+    "random_seed": 202,
+    "sdf": {
+      "file": "../../../flow/build/post-layout/baseband_top.sdf",
+      "corner": "typ",
+      "entries": "interconnect"
+    }
+  },
+  "env": {
+    "TOP_GATE_LEVEL": "1",
+    "TOP_CLK_NS": "31.25",
+    "TOP_TEST": "top_le1m_rx"
+  }
+}

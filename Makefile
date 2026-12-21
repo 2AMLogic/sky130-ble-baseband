@@ -31,7 +31,7 @@ CIEL_HOME?= $(HOME)/.ciel
 PDK_ROOT ?= $(CIEL_HOME)/ciel/$(PDK_FAMILY)/versions/$(PDK_REV)
 LIB_FILE := $(PDK_ROOT)/$(PDK_VARIANT)/libs.ref/$(STD_CELL_LIB)/lib/$(STD_CELL_LIB)__$(LIB_CORNER).lib
 
-.PHONY: all venv check-synth-tool check-verif-tools check-tools check-pdk check-rtl-list check-tool-pins fv-requests fv-requests-check fv-reports fv-check sta sta-estimate sta-record sta-check test test-negative lint synth clean model-test parser-test host-test host-test-negative host-lint test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative synth-check mac-test mac-test-negative mac-lint
+.PHONY: all venv check-synth-tool check-verif-tools check-tools check-pdk check-rtl-list check-tool-pins fv-requests fv-requests-check fv-reports fv-check fv-post-layout-inputs fv-post-layout-sdf fv-post-layout-run fv-post-layout-record fv-post-layout-check sta sta-estimate sta-record sta-check test test-negative lint synth clean model-test parser-test host-test host-test-negative host-lint test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative synth-check mac-test mac-test-negative mac-lint
 
 all: check-tools test test-negative test-le1m-rx test-le1m-rx-negative lint synth model-test parser-test test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative
 
@@ -161,6 +161,29 @@ fv-reports: check-verif-tools fv-requests
 
 fv-check:
 	@$(PYTHON) $(FV)/check_reports.py
+
+# T1 item 7: the integrated top bench re-run on the item-2 routed gate-level
+# netlist with the SDF exported from the routed database back-annotated
+# (issue #44). inputs, sdf and run need the pinned OpenROAD, the PDK and the
+# artifact broker; record publishes the reports, the record and the item-7
+# citation; check is pure Python and refuses an unannotated, failed, skipped,
+# stale or wrongly-bound piece of evidence. It joins lint and the signoff job
+# with the evidence itself (manifests/README.md, "Post-layout functional
+# verification"); until then the record under flow/pnr/records is the status.
+fv-post-layout-inputs:
+	@$(FV)/run_post_layout.sh inputs
+
+fv-post-layout-sdf:
+	@$(FV)/run_post_layout.sh sdf
+
+fv-post-layout-run: fv-requests
+	@$(FV)/run_post_layout.sh run
+
+fv-post-layout-record:
+	@$(FV)/run_post_layout.sh record
+
+fv-post-layout-check:
+	@python3 $(FV)/check_post_layout.py
 
 $(FLISTS)/%.f: $(RTL_LIST) $(RTL_SOURCES)
 	python3 $(RTL_SOURCES) --out $@ $*

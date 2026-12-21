@@ -36,7 +36,7 @@
   "evidence": {
     "1": {
       "file": "manifests/item1-attestation.json",
-      "content_hash": "sha256:327d049138dd649a1c0a471584db03e47b5e2e0425db3d038cf0197888751de6"
+      "content_hash": "sha256:0b427605a04f9a283d927411aaa26480a5613c85a979d3bbabf7b9de7e4c880e"
     },
     "9": {
       "file": "manifests/item9-attestation.json",
@@ -129,11 +129,11 @@
       },
       {
         "file": "manifests/reports/fv/top.json",
-        "content_hash": "sha256:fba32fdcce84b7085a4e89c6a978e99201202600d661cb75b02bcb5582ef1c44"
+        "content_hash": "sha256:d3641e678907609c6a7b637109e02707e75e8a92e8438cb8e399ec9228c13a5b"
       },
       {
         "file": "manifests/reports/fv/top_latency.json",
-        "content_hash": "sha256:b7a68c75acfb3dbcf90043d1b71fb070295f1cea2572c89d1245cd4f68053df8"
+        "content_hash": "sha256:ab21b824012b3dd8d173e605606d018b86b70c5d3c42afcb48cf8a3ce56c5587"
       },
       {
         "file": "manifests/reports/sta/estimate.json",

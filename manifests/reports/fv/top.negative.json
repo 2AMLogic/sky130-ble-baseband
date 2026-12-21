@@ -13,7 +13,7 @@
       "name": "top_le1m_tx",
       "status": "failed",
       "sim_time_ns": 51035.0,
-      "real_time_s": 1.024014949798584,
+      "real_time_s": 0.3845994472503662,
       "error_type": "AssertionError",
       "error_message": "tx_dev word 100: got=29 expected=30"
     },
@@ -21,7 +21,7 @@
       "name": "top_oqpsk_tx",
       "status": "failed",
       "sim_time_ns": 267545.0,
-      "real_time_s": 5.107121229171753,
+      "real_time_s": 1.9033393859863281,
       "error_type": "AssertionError",
       "error_message": "tx_dev word 100: got=64 expected=65"
     },
@@ -29,7 +29,7 @@
       "name": "top_oqpsk_tx_underflow",
       "status": "failed",
       "sim_time_ns": 1247925.0,
-      "real_time_s": 24.956726789474487,
+      "real_time_s": 8.330181121826172,
       "error_type": "AssertionError",
       "error_message": "tx_dev word 100: got=64 expected=65"
     },
@@ -37,7 +37,7 @@
       "name": "top_le1m_rx",
       "status": "failed",
       "sim_time_ns": 120195.0,
-      "real_time_s": 4.1613428592681885,
+      "real_time_s": 1.7433722019195557,
       "error_type": "AssertionError",
       "error_message": "le1m: RX_DATA octets: got='42148b4ae5f1a94106a0956a26afbccdafe562f90a94' expected='43148b4ae5f1a94106a0956a26afbccdafe562f90a94'"
     },
@@ -45,7 +45,7 @@
       "name": "top_oqpsk_rx",
       "status": "failed",
       "sim_time_ns": 281185.0,
-      "real_time_s": 12.399336099624634,
+      "real_time_s": 5.031836748123169,
       "error_type": "AssertionError",
       "error_message": "oqpsk: RX_DATA octets: got='0102030405060708090a0b0c0d0e0f101112' expected='0002030405060708090a0b0c0d0e0f101112'"
     },
@@ -53,7 +53,7 @@
       "name": "top_rx_phy_switch",
       "status": "failed",
       "sim_time_ns": 500655.0,
-      "real_time_s": 21.14214777946472,
+      "real_time_s": 8.124191999435425,
       "error_type": "AssertionError",
       "error_message": "return to LE: RX_DATA octets: got='420c4ecc402210fae920677a0dcc' expected='430c4ecc402210fae920677a0dcc'"
     },
@@ -61,7 +61,7 @@
       "name": "top_oqpsk_auto_ack",
       "status": "failed",
       "sim_time_ns": 402125.0,
-      "real_time_s": 15.52220606803894,
+      "real_time_s": 5.5095131397247314,
       "error_type": "AssertionError",
       "error_message": "ACK tx_dev word 200: got=64 expected=65"
     },
@@ -69,7 +69,7 @@
       "name": "top_oqpsk_filter_reject_dropped",
       "status": "failed",
       "sim_time_ns": 532845.0,
-      "real_time_s": 24.078516960144043,
+      "real_time_s": 9.550275087356567,
       "error_type": "AssertionError",
       "error_message": "accept: RX_DATA octets: got='618822341242000100666f72206d65' expected='608822341242000100666f72206d65'"
     },
@@ -77,7 +77,7 @@
       "name": "top_le1m_addr_filter",
       "status": "failed",
       "sim_time_ns": 99465.0,
-      "real_time_s": 3.3258650302886963,
+      "real_time_s": 1.3824772834777832,
       "error_type": "AssertionError",
       "error_message": "scan_req: RX_DATA octets: got='830c6f5e4d3c2b1a563412eeffc0' expected='820c6f5e4d3c2b1a563412eeffc0'"
     },
@@ -85,7 +85,7 @@
       "name": "top_le1m_response",
       "status": "failed",
       "sim_time_ns": 168705.0,
-      "real_time_s": 4.156073331832886,
+      "real_time_s": 1.8117141723632812,
       "error_type": "AssertionError",
       "error_message": "response tx_dev word 100: got=29 expected=30"
     }
@@ -100,12 +100,12 @@
     "results_xml": {
       "path": "flow/build/fv/top.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:1a84d1c8e5361edd0dbaf5b9d0671f81aa53edfb70349bf802940f2ef4887cf2"
+      "sha256": "sha256:0c1a3200fa3c6f05e97b249e76f94c9323324689be7e8262595623e1b9efa37b"
     },
     "test_log": {
       "path": "flow/build/fv/top.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:22a8356bc4c3b3a071423ffd09aff176b83f0dd0835260babe693162e4b52e3e"
+      "sha256": "sha256:15588b6922e65a9cbd71b0ac56ab2b198159b1ec18e459bb20773e9eacd38b08"
     },
     "build_log": {
       "path": "flow/build/fv/top.negative/build_icarus.log",

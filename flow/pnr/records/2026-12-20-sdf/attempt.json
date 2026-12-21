@@ -1,0 +1,402 @@
+{
+  "schema": "sky130-ble-baseband.post_layout/1",
+  "issue": 44,
+  "outcome": "attempt",
+  "route_outputs_receipt": "flow/pnr/records/2026-12-20/attempt9-route-outputs-artifact.json",
+  "inputs": {
+    "netlist": {
+      "path": "flow/build/pnr/out/baseband_top.v",
+      "sha256": "11953b6029b9454f81386f546f5be4b225e026460eaee8613b36325431af905e",
+      "bytes": 24019078
+    },
+    "odb": {
+      "path": "flow/build/pnr/out/baseband_top_route.odb",
+      "sha256": "0aa39025630fe6f82eb57b7e47bb527f45cb47795fb7a56f3cf564e6dddba25f",
+      "bytes": 293613392
+    },
+    "cell_models": [
+      {
+        "path": "flow/build/post-layout/pdk/primitives.v",
+        "sha256": "7d4b1441d06b0f2b9662befa675a0484d77149e04eb42a5f1fa2d4cfded7b2ce",
+        "bytes": 50512
+      },
+      {
+        "path": "flow/build/post-layout/pdk/sky130_fd_sc_hd.v",
+        "sha256": "4a183a476baef9abb68d82808d24d8f2907ed7b6cdebff8d03002f45b12e7833",
+        "bytes": 3995427
+      }
+    ],
+    "liberty": {
+      "corner": "tt_025C_1v80",
+      "file": "sky130_fd_sc_hd__tt_025C_1v80.lib",
+      "sha256": "8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135"
+    },
+    "rcx_rules": {
+      "path": "flow/pnr/rcx_patterns.rules",
+      "sha256": "d5bd9b1077ceac9929416abca272a6d52e51cd9a575453a31d129817bb286476"
+    },
+    "pdk": {
+      "family": "sky130",
+      "variant": "sky130A",
+      "revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "cell_library": "sky130_fd_sc_hd"
+    }
+  },
+  "sdf_export": {
+    "tool": "openroad",
+    "version": "26Q3-1510-g6cb3f2b704",
+    "script": "flow/pnr/sdf_export.tcl",
+    "extraction": "OpenRCX extract_parasitics (flow/pnr/rcx_patterns.rules) -> write_spef -> read_spef -> write_sdf -divider . -include_typ",
+    "corner": "tt_025C_1v80",
+    "clock_period_ns": 31.25,
+    "setup_uncertainty_ns": 0.25,
+    "propagated_clock": true,
+    "spef": {
+      "path": "flow/build/post-layout/baseband_top.spef",
+      "sha256": "a3d7cc6d5a6ea94269e4c981ceda62c4060309b0c99e446ea01313d694ccedd9",
+      "bytes": 163798326
+    },
+    "sdf": {
+      "path": "flow/build/post-layout/baseband_top.sdf",
+      "sha256": "61763ef700d5482cb5e5aaa647b2203ca9527fe35adc83c910968920ad23e570",
+      "bytes": 78843939
+    },
+    "sta_basis": {
+      "setup_worst_slack_ns": -2.8622367508478495,
+      "hold_worst_slack_ns": 0.20032531755987626,
+      "setup_tns_ns": -75.54735006964984,
+      "hold_tns_ns": 0.0,
+      "setup_violators": 48,
+      "hold_violators": 0
+    },
+    "parasitic_annotation": {
+      "unannotated_drivers": 2720,
+      "partially_unannotated_drivers": 0
+    },
+    "transcript": {
+      "path": "flow/pnr/records/2026-12-20-sdf/sdf_export.log.gz",
+      "sha256": "0cdffdb8a5b5448f641000ec1a5e13d8f014035ce64c11568caabe3d757d01a1"
+    }
+  },
+  "annotation": {
+    "corner": "typ",
+    "entries": "interconnect",
+    "why": "klt functional-verification's supported population for a sky130 design: in Icarus, annotating IOPATH module paths onto the specify-branch cell models fails every test at any clock period (2AMLogic/klayout-tools#2364), so the cells keep the models' own zero delay and the back-annotated timing is the detailed-route net delay; the full-delay timing of the same OpenROAD session is sdf_export.sta_basis"
+  },
+  "sdf_counts": {
+    "iopath": 303378,
+    "interconnect": 310447,
+    "timingcheck": 21035,
+    "cells": 260842
+  },
+  "klt_generated": {
+    "klt_sdf_interconnect_only.sdf": {
+      "bytes": 57774349,
+      "sha256": "e3d8920d7c6a5ae6d91ea63dc14e2447bbbc92542c49aef4d085a5d79b5944c8"
+    },
+    "klt_sdf_safe.sdf": {
+      "bytes": 57509155,
+      "sha256": "4190ee6318ba817bddcf06e22f47db33b1595d0674d98da331e9ca442fd59076"
+    },
+    "klt_sdf_deferred_bus_ports.sdf": {
+      "bytes": 285279,
+      "sha256": "12079f03c84a9b9b01e2671f234c23873ab6c4630d00139fc91368db6deb1597"
+    },
+    "klt_sdf_annotate.v": {
+      "bytes": 660,
+      "sha256": "27c6e78e2ba64c609aed524db2e6250c17fb20a5d70e18fe6889ac52de092a69"
+    },
+    "klt_sdf_dut_wrapper.v": {
+      "bytes": 1609,
+      "sha256": "1cd98d9d2c4d47612ceededff780455aa0535df5719e8ff3c386b3f81335ffef"
+    }
+  },
+  "runs": {
+    "top_le1m_tx": {
+      "request": "manifests/requests/post-layout/top_le1m_tx.json",
+      "request_sha256": "9174584580826408e39397a9b3674c21f610ad4fa59ae502c0e3c00947b149c0",
+      "test": "top_le1m_tx",
+      "negative": false,
+      "status": "incomplete",
+      "test_log_sha256": "9b828654e6414384ffd01e835daaeb958c0c5cf0555799732afe1367e690b598",
+      "vpi_errors": 66,
+      "transcript_started": "2026-12-21T01:07:18Z",
+      "observed_until": "2026-12-21T01:18:19Z",
+      "seconds_since_last_transcript_write": 661,
+      "last_line": "\tport2 = D, port2_has_index = 0, port2_bit_index = 0"
+    },
+    "top_oqpsk_tx": {
+      "request": "manifests/requests/post-layout/top_oqpsk_tx.json",
+      "request_sha256": "e3874731fc13c42bba908ad5e330930709a1463e67afaafebafaa641994a8983",
+      "test": "top_oqpsk_tx",
+      "negative": false,
+      "status": "incomplete",
+      "test_log_sha256": "8895d3f603e4476997db9dbd9e7d529b9da095a1ab7f899ac610cf8cb89ae596",
+      "vpi_errors": 1,
+      "transcript_started": "2026-12-20T23:55:53Z",
+      "observed_until": "2026-12-21T01:18:19Z",
+      "seconds_since_last_transcript_write": 4945,
+      "last_line": "\tport2 = B1, port2_has_index = 0, port2_bit_index = 0"
+    },
+    "top_oqpsk_tx_underflow": {
+      "request": "manifests/requests/post-layout/top_oqpsk_tx_underflow.json",
+      "request_sha256": "1d1dec8f8488ef59c1c38e8dc1e512a9411cf14f7127d8e0bf4bb3c51defe697",
+      "test": "top_oqpsk_tx_underflow",
+      "negative": false,
+      "status": "incomplete",
+      "test_log_sha256": "507ca06cbf394c7c60cf32829bc2220afeb54e1eabb5610598a2ea61e22827b4",
+      "vpi_errors": 66,
+      "transcript_started": "2026-12-21T01:05:44Z",
+      "observed_until": "2026-12-21T01:18:19Z",
+      "seconds_since_last_transcript_write": 754,
+      "last_line": "\tport2 = D, port2_has_index = 0, port2_bit_index = 0"
+    },
+    "top_le1m_rx": {
+      "request": "manifests/requests/post-layout/top_le1m_rx.json",
+      "request_sha256": "d2d1b43e7101bfb1c21fc6f9635836d5718befb2610b4ff84dd64cd5d3d89541",
+      "test": "top_le1m_rx",
+      "negative": false,
+      "status": "incomplete",
+      "test_log_sha256": "a43b7cc787f18856c2e89312d6e958135ced692371288ea02219756e22a6f2d1",
+      "vpi_errors": 66,
+      "transcript_started": "2026-12-21T01:07:30Z",
+      "observed_until": "2026-12-21T01:18:19Z",
+      "seconds_since_last_transcript_write": 648,
+      "last_line": "\tport2 = D, port2_has_index = 0, port2_bit_index = 0"
+    },
+    "top_oqpsk_rx": {
+      "request": "manifests/requests/post-layout/top_oqpsk_rx.json",
+      "request_sha256": "e19ed70a34c21ef72ef5e63d46268fc693b6ff1dc6636b5834d5149cfd47524b",
+      "test": "top_oqpsk_rx",
+      "negative": false,
+      "status": "incomplete",
+      "test_log_sha256": "a658d349f8056c5d3802fdbc753dca0a217cf8aa864ac41116089394c5dcd4a6",
+      "vpi_errors": 66,
+      "transcript_started": "2026-12-21T01:06:32Z",
+      "observed_until": "2026-12-21T01:18:19Z",
+      "seconds_since_last_transcript_write": 707,
+      "last_line": "\tport2 = D, port2_has_index = 0, port2_bit_index = 0"
+    },
+    "top_rx_phy_switch": {
+      "request": "manifests/requests/post-layout/top_rx_phy_switch.json",
+      "request_sha256": "27af7dd23626cd12b7767386db9256d0b2740f53162c70e0361941613639e562",
+      "test": "top_rx_phy_switch",
+      "negative": false,
+      "status": "incomplete",
+      "test_log_sha256": "4c44891d2465c414a5b62a7e10bc1508e103bb984fc3c23e552a0fd7666fd71f",
+      "vpi_errors": 1,
+      "transcript_started": "2026-12-20T23:55:37Z",
+      "observed_until": "2026-12-21T01:18:19Z",
+      "seconds_since_last_transcript_write": 4962,
+      "last_line": "\tport2 = B1, port2_has_index = 0, port2_bit_index = 0"
+    },
+    "top_oqpsk_auto_ack": {
+      "request": "manifests/requests/post-layout/top_oqpsk_auto_ack.json",
+      "request_sha256": "353b17e1fe8cb1e983257922d5c3b5526efc67a79fa4bdc483138f550a495c82",
+      "test": "top_oqpsk_auto_ack",
+      "negative": false,
+      "status": "incomplete",
+      "test_log_sha256": "0871389ccaaf662d4d8c4562d65a205ee13ffa6cc5187ff77021d61e9b783aa4",
+      "vpi_errors": 1,
+      "transcript_started": "2026-12-20T23:55:32Z",
+      "observed_until": "2026-12-21T01:18:19Z",
+      "seconds_since_last_transcript_write": 4966,
+      "last_line": "\tport2 = B1, port2_has_index = 0, port2_bit_index = 0"
+    },
+    "top_oqpsk_filter_reject_dropped": {
+      "request": "manifests/requests/post-layout/top_oqpsk_filter_reject_dropped.json",
+      "request_sha256": "9dd1bf54a9489692cd1afde5d392551fe6f5ae37eecd8617687b041b9ebb6244",
+      "test": "top_oqpsk_filter_reject_dropped",
+      "negative": false,
+      "status": "incomplete",
+      "test_log_sha256": "db4d8a5db3170e981b64dad9f7aef9f69671c4b9d542895c7e2c981ccf84d7c3",
+      "vpi_errors": 1,
+      "transcript_started": "2026-12-20T23:56:12Z",
+      "observed_until": "2026-12-21T01:18:19Z",
+      "seconds_since_last_transcript_write": 4926,
+      "last_line": "\tport2 = B1, port2_has_index = 0, port2_bit_index = 0"
+    },
+    "top_le1m_addr_filter": {
+      "request": "manifests/requests/post-layout/top_le1m_addr_filter.json",
+      "request_sha256": "4119e570727145606bc36ed70ce31bf9ab5d6f24c63925c7dd158e11c6872e2e",
+      "test": "top_le1m_addr_filter",
+      "negative": false,
+      "status": "incomplete",
+      "test_log_sha256": "4de7f8c45d11f1c9318ac167a7951cdee937c3820b7892553a113c0fc0afa3e9",
+      "vpi_errors": 1,
+      "transcript_started": "2026-12-20T23:55:48Z",
+      "observed_until": "2026-12-21T01:18:19Z",
+      "seconds_since_last_transcript_write": 4951,
+      "last_line": "\tport2 = B1, port2_has_index = 0, port2_bit_index = 0"
+    },
+    "top_le1m_response": {
+      "request": "manifests/requests/post-layout/top_le1m_response.json",
+      "request_sha256": "769e7059ca3846c884b05baf5c6ba36f47b7f82c85a7f1e73b7019f0c0aa2960",
+      "test": "top_le1m_response",
+      "negative": false,
+      "status": "incomplete",
+      "test_log_sha256": "d0fedd04f5fd673b3efaef2d5ea96f7ab5f47ce2ff6cf5af876812cc0f058a8b",
+      "vpi_errors": 66,
+      "transcript_started": "2026-12-21T01:07:33Z",
+      "observed_until": "2026-12-21T01:18:19Z",
+      "seconds_since_last_transcript_write": 646,
+      "last_line": "\tport2 = D, port2_has_index = 0, port2_bit_index = 0"
+    },
+    "top_le1m_tx.negative": {
+      "request": "manifests/requests/post-layout/top_le1m_tx.negative.json",
+      "request_sha256": "a218903433f48ae3594ee30a171c7e0a9f14c8f4e6464e4ca34126d0792399d0",
+      "test": "top_le1m_tx",
+      "negative": true,
+      "status": "incomplete",
+      "test_log_sha256": "4d68374176554697984eaa44a8e24ebefa30c3793521853ca5d7a002dd6825e9",
+      "vpi_errors": 1,
+      "transcript_started": "2026-12-20T23:55:53Z",
+      "observed_until": "2026-12-21T01:18:19Z",
+      "seconds_since_last_transcript_write": 4946,
+      "last_line": "\tport2 = B1, port2_has_index = 0, port2_bit_index = 0"
+    },
+    "top_le1m_rx.negative": {
+      "request": "manifests/requests/post-layout/top_le1m_rx.negative.json",
+      "request_sha256": "dfe14a9fcf17b2d69c6918f2e0634b1b12722023112592c93aa058ca0ff97221",
+      "test": "top_le1m_rx",
+      "negative": true,
+      "status": "incomplete",
+      "test_log_sha256": "6cc259d7cbaca40e93af4bc63c76db4d99d1a2be6deb09d12ea7bcaf957b6894",
+      "vpi_errors": 1,
+      "transcript_started": "2026-12-20T23:55:49Z",
+      "observed_until": "2026-12-21T01:18:19Z",
+      "seconds_since_last_transcript_write": 4950,
+      "last_line": "\tport2 = B1, port2_has_index = 0, port2_bit_index = 0"
+    },
+    "top_oqpsk_tx.negative": {
+      "request": "manifests/requests/post-layout/top_oqpsk_tx.negative.json",
+      "request_sha256": "35358a1e4deb1ddc09617cece9871095618bbe4e045b07dc43661b8ca4c584af",
+      "test": "top_oqpsk_tx",
+      "negative": true,
+      "status": "incomplete",
+      "test_log_sha256": "8895d3f603e4476997db9dbd9e7d529b9da095a1ab7f899ac610cf8cb89ae596",
+      "vpi_errors": 1,
+      "transcript_started": "2026-12-20T23:55:49Z",
+      "observed_until": "2026-12-21T01:18:19Z",
+      "seconds_since_last_transcript_write": 4949,
+      "last_line": "\tport2 = B1, port2_has_index = 0, port2_bit_index = 0"
+    },
+    "top_oqpsk_rx.negative": {
+      "request": "manifests/requests/post-layout/top_oqpsk_rx.negative.json",
+      "request_sha256": "cbf484d5e582fb369dd76477fe937caad132408783673e308f8d7fef3e98c3ff",
+      "test": "top_oqpsk_rx",
+      "negative": true,
+      "status": "incomplete",
+      "test_log_sha256": "fe409c1ff9f38523e9ba3199cb2b77eb825537495d5052b097d84520ecc587a2",
+      "vpi_errors": 1,
+      "transcript_started": "2026-12-20T23:55:47Z",
+      "observed_until": "2026-12-21T01:18:19Z",
+      "seconds_since_last_transcript_write": 4951,
+      "last_line": "\tport2 = B1, port2_has_index = 0, port2_bit_index = 0"
+    }
+  },
+  "zero_delay_controls": [
+    {
+      "path": "flow/pnr/records/2026-12-20-sdf/zero_delay/top_le1m_response.json",
+      "sha256": "0e5dea8110001b8089757fb854564f4d1a6b8b4732f8634ab2b9fd85469cc391",
+      "status": "pass",
+      "passed_count": 1,
+      "failed_count": 0,
+      "skipped_count": 0,
+      "environment_sdf": null,
+      "tests": [
+        {
+          "name": "top_le1m_response",
+          "status": "passed",
+          "sim_time_ns": 528078.125,
+          "real_time_s": 1118.1779594421387
+        }
+      ]
+    },
+    {
+      "path": "flow/pnr/records/2026-12-20-sdf/zero_delay/top_le1m_rx.json",
+      "sha256": "c2dca911f7a0feaf8f8bace149abce63244da2ca901a28c63b14083db177daa3",
+      "status": "pass",
+      "passed_count": 1,
+      "failed_count": 0,
+      "skipped_count": 0,
+      "environment_sdf": null,
+      "tests": [
+        {
+          "name": "top_le1m_rx",
+          "status": "passed",
+          "sim_time_ns": 375703.125,
+          "real_time_s": 1225.497240304947
+        }
+      ]
+    },
+    {
+      "path": "flow/pnr/records/2026-12-20-sdf/zero_delay/top_le1m_tx.json",
+      "sha256": "7a15ffbd84234716e6d40c0f4e32032de479a33beadb2af1cea016e538781f1e",
+      "status": "pass",
+      "passed_count": 1,
+      "failed_count": 0,
+      "skipped_count": 0,
+      "environment_sdf": null,
+      "tests": [
+        {
+          "name": "top_le1m_tx",
+          "status": "passed",
+          "sim_time_ns": 159765.625,
+          "real_time_s": 166.05587029457092
+        }
+      ]
+    },
+    {
+      "path": "flow/pnr/records/2026-12-20-sdf/zero_delay/top_oqpsk_auto_ack.json",
+      "sha256": "557abbc6636fc3c99738882b30c4363cca2b95b524ffc5e9a3d9aadf7d2c1b3e",
+      "status": "pass",
+      "passed_count": 1,
+      "failed_count": 0,
+      "skipped_count": 0,
+      "environment_sdf": null,
+      "tests": [
+        {
+          "name": "top_oqpsk_auto_ack",
+          "status": "passed",
+          "sim_time_ns": 1256828.125,
+          "real_time_s": 2882.2189195156097
+        }
+      ]
+    },
+    {
+      "path": "flow/pnr/records/2026-12-20-sdf/zero_delay/top_oqpsk_rx.json",
+      "sha256": "00410aa55eab98bd6de5dc8b03890038a492c7ed4b243482bf16e464e5fa2cbd",
+      "status": "pass",
+      "passed_count": 1,
+      "failed_count": 0,
+      "skipped_count": 0,
+      "environment_sdf": null,
+      "tests": [
+        {
+          "name": "top_oqpsk_rx",
+          "status": "passed",
+          "sim_time_ns": 878796.875,
+          "real_time_s": 3214.1393814086914
+        }
+      ]
+    },
+    {
+      "path": "flow/pnr/records/2026-12-20-sdf/zero_delay/top_oqpsk_tx.json",
+      "sha256": "049cce424093928ae41bd20b3324b03e1e9e73112625ed4a997a3d4dcf811624",
+      "status": "pass",
+      "passed_count": 1,
+      "failed_count": 0,
+      "skipped_count": 0,
+      "environment_sdf": null,
+      "tests": [
+        {
+          "name": "top_oqpsk_tx",
+          "status": "passed",
+          "sim_time_ns": 2395515.625,
+          "real_time_s": 2675.657710313797
+        }
+      ]
+    }
+  ]
+}

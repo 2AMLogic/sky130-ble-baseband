@@ -1,0 +1,51 @@
+{
+  "schema_version": 2,
+  "engine": "icarus",
+  "hdl_toplevel": "baseband_top",
+  "testbench": "bench_top_one",
+  "status": "pass",
+  "test_count": 1,
+  "passed_count": 1,
+  "failed_count": 0,
+  "skipped_count": 0,
+  "tests": [
+    {
+      "name": "top_oqpsk_auto_ack",
+      "status": "passed",
+      "sim_time_ns": 1256828.125,
+      "real_time_s": 2882.2189195156097
+    }
+  ],
+  "coverage": null,
+  "trace": null,
+  "environment": {
+    "engine": "icarus",
+    "engine_version": "13.0",
+    "tools": [],
+    "cocotb_version": "2.0.1",
+    "results_xml": {
+      "path": "flow/build/post-layout/zero_delay/out/top_oqpsk_auto_ack/results_icarus.xml",
+      "scope": "repo",
+      "sha256": "sha256:859b994f623619caf3878f9bd87cd1f48572a4f6a23c1e557334285f67ec708e"
+    },
+    "test_log": {
+      "path": "flow/build/post-layout/zero_delay/out/top_oqpsk_auto_ack/test_icarus.log",
+      "scope": "repo",
+      "sha256": "sha256:471c8046827e0ab30afc073deb2ea3622faface216b5079ce3d49e5def57ec1f"
+    },
+    "build_log": {
+      "path": "flow/build/post-layout/zero_delay/out/top_oqpsk_auto_ack/build_icarus.log",
+      "scope": "repo",
+      "sha256": "sha256:832f0d56a495c6d638df33e353eb9fb2dd695d3c773cf7152804706aaefb9d4e"
+    },
+    "random_seed": 202,
+    "source_defines": {},
+    "env": {
+      "TOP_GATE_LEVEL": "1",
+      "TOP_CLK_NS": "31.25",
+      "TOP_TEST": "top_oqpsk_auto_ack"
+    },
+    "initial_state": null,
+    "sdf": null
+  }
+}
