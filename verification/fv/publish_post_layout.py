@@ -5,14 +5,10 @@
 Called by `verification/fv/run_post_layout.sh record` after `run`. For every
 post-layout request it reads the raw klt functional-verification report under
 flow/build/post-layout/reports/, validates it with check_post_layout.py's
-rules, and writes it to manifests/reports/post-layout/ with one change: klt
-records `environment.sdf.file` as an absolute host path, and committed
-evidence in this repo names no machine, so the field is rewritten to the
-repo-relative path the request carries. Nothing else in the report is
-touched; the record keeps the sha256 of the raw bytes klt wrote beside the
-committed bytes, so the rewrite is auditable. The record also binds the SDF
-export (inputs, digests, the OpenROAD transcript, the STA basis of the same
-session) and the per-run conditions, and the block manifest's item-7
+rules, and copies its exact bytes to manifests/reports/post-layout/. Klt
+includes the repository path and digest of the SDF in the report. The record
+also binds the SDF export (inputs, digests, the OpenROAD transcript, the STA
+basis of the same session) and the per-run conditions, and the block manifest's item-7
 citation becomes the ten positive reports. The verdict of record is then
 regenerated with `flow/sta/run.sh verdict`.
 """
@@ -139,21 +135,6 @@ def export_record():
     }
 
 
-def normalized(raw, problems, label):
-    """The report with environment.sdf.file made repo-relative, or None if it is not klt's raw shape."""
-    env = raw.get("environment") if isinstance(raw, dict) else None
-    sdf = env.get("sdf") if isinstance(env, dict) else None
-    if not isinstance(sdf, dict) or not isinstance(sdf.get("file"), str):
-        problems.append(f"{label}: environment.sdf.file is missing; not an SDF-annotated report")
-        return None
-    if Path(sdf["file"]).resolve() != (ROOT / chk.SDF).resolve():
-        problems.append(f"{label}: environment.sdf.file is {sdf['file']!r}, not the exported {chk.SDF}")
-        return None
-    report = json.loads(json.dumps(raw))
-    report["environment"]["sdf"]["file"] = chk.SDF
-    return report
-
-
 def main():
     problems = []
     record = {"schema": chk.SCHEMA, "issue": 44,
@@ -176,31 +157,43 @@ def main():
         base = next(b for b in suite.POST_LAYOUT if b["name"] == neg["base"])
         if suite.post_layout_request(base, neg["env"]) != suite.post_layout_request(base, {"TOP_NEGATIVE": "1"}):
             _fail(f"the negative control of {neg['base']} is not the positive request with TOP_NEGATIVE=1")
+    citations = []
+    report_files = {}
     for test in tests:
         entry = {}
         for kind, name, positive in (("positive", test, True), ("negative", f"{test}.negative", False)):
+            if not positive and test not in chk.NEGATIVE_TESTS:
+                continue
             raw_path = SCRATCH / "reports" / f"{name}.json"
             try:
-                raw = json.loads(raw_path.read_text())
+                raw_bytes = raw_path.read_bytes()
+                report = json.loads(raw_bytes)
             except (OSError, ValueError) as e:
                 problems.append(f"{raw_path}: unreadable ({e}); run 'run_post_layout.sh run' first")
                 continue
-            report = normalized(raw, problems, name)
-            if report is None:
+            if not isinstance(report, dict):
+                problems.append(f"{raw_path}: expected a functional-verification report object")
                 continue
-            local = []
-            chk.report_problems(Path(chk.REPORTS / f"{name}.json"), report, record, test, positive, local)
-            problems += [f"{name}: {m}" for m in local]
             dest = ROOT / chk.REPORTS / f"{name}.json"
-            dest.write_text(json.dumps(report, indent=2) + "\n")
+            local = []
+            chk.report_problems(dest, report, record, test, positive, local)
+            if local:
+                problems.extend(local)
+                continue
+            digest = hashlib.sha256(raw_bytes).hexdigest()
+            report_files[dest] = raw_bytes
+            if positive:
+                citations.append({"file": dest.relative_to(ROOT).as_posix(),
+                                  "content_hash": chk.input_content_hash(report),
+                                  "report_hash": "sha256:" + digest})
             test_log = SCRATCH / name / "test_icarus.log"
             sdf = report["environment"]["sdf"]
             entry[kind] = {
                 "request": (chk.REQUESTS / f"{name}.json").as_posix(),
                 "request_sha256": _sha(ROOT / chk.REQUESTS / f"{name}.json"),
                 "report": dest.relative_to(ROOT).as_posix(),
-                "report_sha256": hashlib.sha256(dest.read_bytes()).hexdigest(),
-                "raw_report_sha256": hashlib.sha256(raw_path.read_bytes()).hexdigest(),
+                "report_sha256": digest,
+                "raw_report_sha256": digest,
                 "sdf_corner": sdf.get("corner"),
                 "sdf_entries": sdf.get("entries"),
                 "dropped": {k: v.get("count") for k, v in (sdf.get("dropped") or {}).items()
@@ -214,12 +207,12 @@ def main():
         for p in problems:
             print(f"ERROR: {p}", file=sys.stderr)
         sys.exit(1)
+    for dest, raw_bytes in report_files.items():
+        dest.write_bytes(raw_bytes)
     (ROOT / chk.RECORD).write_text(json.dumps(record, indent=2) + "\n")
     manifest_path = ROOT / chk.MANIFEST
     manifest = json.loads(manifest_path.read_text())
-    manifest["evidence"]["7"] = [{"file": (chk.REPORTS / f"{t}.json").as_posix(),
-                                  "content_hash": "sha256:" + record["runs"][t]["positive"]["report_sha256"]}
-                                 for t in tests]
+    manifest["evidence"]["7"] = citations
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
     first = record["runs"][tests[0]]["positive"]
     print(f"post-layout evidence published: {len(tests)} reports and negative controls under "

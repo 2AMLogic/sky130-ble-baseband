@@ -1,13 +1,14 @@
-read_liberty /home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_n40C_1v60.lib
-read_lef /home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef
-read_lef /home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef
-read_verilog /home/ubuntu/GitHub/sky130-ble-baseband/.loom/worktrees/issue-42/flow/build/pnr/out/baseband_top.v
+read_liberty /home/loom/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_n40C_1v60.lib
+read_lef /home/loom/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef
+read_lef /home/loom/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef
+read_verilog /workspace/work/2amlogic-sky130-ble-baseband-b8a96832/.loom/worktrees/2amlogic-sky130-ble-baseband-b8a96832/issue-372/flow/build/pnr/out/baseband_top.v
 link_design baseband_top
 set_cmd_units -time ns -capacitance pF
 create_clock -name clk -period 31.25 [get_ports clk]
 set_clock_uncertainty -setup 0.25 [get_clocks clk]
 set_wire_load_mode top
 set_wire_load_model -name {Small}
+if {![catch {ord::openroad_version} klt_wire_build]} {puts "KLT_WIRE_LOAD_SESSION $klt_wire_build"}
 report_worst_slack_metric -setup
 report_worst_slack_metric -hold
 report_tns_metric -setup

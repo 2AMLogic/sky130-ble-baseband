@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 4,
   "engine": "icarus",
   "hdl_toplevel": "baseband_top",
   "testbench": "test_top",
@@ -13,61 +13,61 @@
       "name": "top_le1m_tx",
       "status": "passed",
       "sim_time_ns": 51125.0,
-      "real_time_s": 0.39110541343688965
+      "real_time_s": 0.6977066993713379
     },
     {
       "name": "top_oqpsk_tx",
       "status": "passed",
       "sim_time_ns": 766565.0,
-      "real_time_s": 6.703538179397583
+      "real_time_s": 13.458211183547974
     },
     {
       "name": "top_oqpsk_tx_underflow",
       "status": "passed",
       "sim_time_ns": 1247985.0,
-      "real_time_s": 8.012913465499878
+      "real_time_s": 15.518508911132812
     },
     {
       "name": "top_le1m_rx",
       "status": "passed",
       "sim_time_ns": 120225.0,
-      "real_time_s": 1.777768611907959
+      "real_time_s": 3.2157998085021973
     },
     {
       "name": "top_oqpsk_rx",
       "status": "passed",
       "sim_time_ns": 281215.0,
-      "real_time_s": 4.972726345062256
+      "real_time_s": 9.083363056182861
     },
     {
       "name": "top_rx_phy_switch",
       "status": "passed",
       "sim_time_ns": 500685.0,
-      "real_time_s": 8.15047836303711
+      "real_time_s": 14.489620923995972
     },
     {
       "name": "top_oqpsk_auto_ack",
       "status": "passed",
       "sim_time_ns": 402185.0,
-      "real_time_s": 5.421501636505127
+      "real_time_s": 9.85464596748352
     },
     {
       "name": "top_oqpsk_filter_reject_dropped",
       "status": "passed",
       "sim_time_ns": 532845.0,
-      "real_time_s": 9.573009014129639
+      "real_time_s": 18.33687734603882
     },
     {
       "name": "top_le1m_addr_filter",
       "status": "passed",
       "sim_time_ns": 607595.0000000005,
-      "real_time_s": 8.82800579071045
+      "real_time_s": 18.238824129104614
     },
     {
       "name": "top_le1m_response",
       "status": "passed",
       "sim_time_ns": 168985.0,
-      "real_time_s": 1.8156840801239014
+      "real_time_s": 3.451479434967041
     }
   ],
   "coverage": null,
@@ -80,12 +80,12 @@
     "results_xml": {
       "path": "flow/build/fv/top/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:eb47e34b7710b3fe23ca3e87825954fc7d88a29d6326d668121eacb5c85d649b"
+      "sha256": "sha256:fc26829c70939d0aaf756ed99b2f179ff45c6d97ce0e3b1a280b1461afe2e85b"
     },
     "test_log": {
       "path": "flow/build/fv/top/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:9e8ae3f3ec62624ba0086c252fe0f6cccfde86ce0d67eb2c02789e5616c1c892"
+      "sha256": "sha256:add62fe158f5343ae44c579c1ea5d5d27d692698e913cb2e1861eea9258d84f2"
     },
     "build_log": {
       "path": "flow/build/fv/top/build_icarus.log",
@@ -93,9 +93,216 @@
       "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "random_seed": 202,
-    "source_defines": {},
+    "source_defines": [],
     "env": {},
+    "parameters": {},
+    "plusargs": [],
     "initial_state": null,
-    "sdf": null
+    "sdf": null,
+    "sources": [
+      {
+        "path": "rtl/host/host_fifo.v",
+        "scope": "repo",
+        "sha256": "c0ece463b18c1291d3bd3ebd62788f4c07c56b3a710757a3f09cbd8fb780950e"
+      },
+      {
+        "path": "rtl/host/host_desc_fifo.v",
+        "scope": "repo",
+        "sha256": "18eb9dc9f62f6e26a7259df062bbf531c2ff7ae7d585a6ffbf75bc988cd14d73"
+      },
+      {
+        "path": "rtl/host/host_irq.v",
+        "scope": "repo",
+        "sha256": "c3a8342b418b7b20373399929df39e8fbc24e41e169421d847f8c0c21cbc7142"
+      },
+      {
+        "path": "rtl/host/host_timestamp.v",
+        "scope": "repo",
+        "sha256": "27b700ea89b142d216ee694a61f35f8a6b545659b2a8e43fd8caa42f1e815a78"
+      },
+      {
+        "path": "rtl/host/host_regs.v",
+        "scope": "repo",
+        "sha256": "fc03802e4e3c79d8d5a6764d6086bec4c7baf4431b98130347acea7e655a31a8"
+      },
+      {
+        "path": "rtl/host/host_top.v",
+        "scope": "repo",
+        "sha256": "e4ee49237b45462c16dab45352c52f42e3313c5d5b7e93fe2afab50d4707466d"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_whiten.v",
+        "scope": "repo",
+        "sha256": "3da7c91ebb3ff7080984855384090967f1206d254baeacf799f6560a94846c0d"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_crc24.v",
+        "scope": "repo",
+        "sha256": "23fe7e8c5fe07a32ae3fb6d3b6e74e69c422e47c2a41d9eb40b7ad041bd36bd0"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_frame.v",
+        "scope": "repo",
+        "sha256": "b7fe374fe96f4f25b2e7ec297e92a381beecc2b1f157adc4d1571bd947ec8b31"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_gauss.v",
+        "scope": "repo",
+        "sha256": "a27939ac78ff973b10a8c9453fc9c33b31b2a44b71ada9bf5fb9a44a48947e7a"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_tx.v",
+        "scope": "repo",
+        "sha256": "7f137b1080796ff7c4a5195f43379fc516087228e1bcc42f508ffa0b97954880"
+      },
+      {
+        "path": "rtl/le1m_rx/rx_fir.v",
+        "scope": "repo",
+        "sha256": "81c682ed18cb4f738e4102cdc9d7fc73b40fcc208576b185e89b833f32a20df7"
+      },
+      {
+        "path": "rtl/le1m_rx/le1m_rx_disc.v",
+        "scope": "repo",
+        "sha256": "0be93220468e2afef002edff4f64d2c6fea5630ffa5a281885aba47e529c6883"
+      },
+      {
+        "path": "rtl/le1m_rx/le1m_rx_cordic.v",
+        "scope": "repo",
+        "sha256": "d9bfddaf1c9393d2b0eea9e7f19cb8fe79a2167bc4261bda566fc1c763093cb8"
+      },
+      {
+        "path": "rtl/le1m_rx/rx_moving_sum.v",
+        "scope": "repo",
+        "sha256": "86a630045fe6684c7a80ffb8c9c11410d94e29abced9847888395dee3873f5fa"
+      },
+      {
+        "path": "rtl/le1m_rx/rx_sample_hist.v",
+        "scope": "repo",
+        "sha256": "7ab38bd625a0486f696eff273c27969525404faf5a79b397c6800b377cfd3163"
+      },
+      {
+        "path": "rtl/le1m_rx/le1m_rx_sync.v",
+        "scope": "repo",
+        "sha256": "7d048c6e6772f31b93901232c6a63c58a50c45a87aadfb4afb8cb833376f0d18"
+      },
+      {
+        "path": "rtl/le1m_rx/le1m_rx_pkt.v",
+        "scope": "repo",
+        "sha256": "c294cef8cb0961ec38498a27401c388f64c83633b73533702a27d9311d86cbe6"
+      },
+      {
+        "path": "rtl/le1m_rx/le1m_rx_be.v",
+        "scope": "repo",
+        "sha256": "039016fc792f052007f8f0027482396e772fc671e3a398153989efb3c2d4b049"
+      },
+      {
+        "path": "rtl/le1m_rx/le1m_rx.v",
+        "scope": "repo",
+        "sha256": "0e86f67dce25e058f0ae0a45319b1f37e64198759de8c9c1e0b2745ef02d62f2"
+      },
+      {
+        "path": "rtl/oqpsk/oqpsk_tx.v",
+        "scope": "repo",
+        "sha256": "79e3cc9a4194e39c169cad349e1a27385087c90d128a01a082990c630cb7839d"
+      },
+      {
+        "path": "rtl/oqpsk/oqpsk_rx_corr.v",
+        "scope": "repo",
+        "sha256": "a14ce03a8cc8ec5e03d09dc3f2450094b091d00b9c456c3141058847c0a7f930"
+      },
+      {
+        "path": "rtl/oqpsk/oqpsk_rx_sync.v",
+        "scope": "repo",
+        "sha256": "447734a3f327b6b9bc98f7570f2e9ba3513886c491e36bc3ae0612274c712d78"
+      },
+      {
+        "path": "rtl/oqpsk/oqpsk_rx_pkt.v",
+        "scope": "repo",
+        "sha256": "250403e6a0a41b64b8581967bd011383646cf0e523c27a1e30b48ecab67c234a"
+      },
+      {
+        "path": "rtl/oqpsk/oqpsk_rx_be.v",
+        "scope": "repo",
+        "sha256": "10c3663b3be4da65f0626304974f0f60037b90fa2f375c6573ed7459dc5ed6bd"
+      },
+      {
+        "path": "rtl/oqpsk/oqpsk_rx.v",
+        "scope": "repo",
+        "sha256": "614c35367730dfccdfaab15fb79f9d73fa6ba9d2a24a2182976108f6b6c2d939"
+      },
+      {
+        "path": "rtl/mac/mac_timer.v",
+        "scope": "repo",
+        "sha256": "f5672c5a6632d79b042a7e57f83112a6a9af68c87c0204a5a1032646b71551d4"
+      },
+      {
+        "path": "rtl/mac/mac_trigger.v",
+        "scope": "repo",
+        "sha256": "32b76219721bafdea720bf68e98bdc1fa4d6fc31ac5e74969749305d5a44a555"
+      },
+      {
+        "path": "rtl/mac/mac_ack_ctrl.v",
+        "scope": "repo",
+        "sha256": "84765d8fab3d3befbaf91ba0842b94550367a2889398d62a27925c2d360a0467"
+      },
+      {
+        "path": "rtl/mac/mac_ackwait.v",
+        "scope": "repo",
+        "sha256": "ca79c9e082ca6941f4c00bbb6495ec9f55d4bb51a37b1d0ef841ab15ef53c119"
+      },
+      {
+        "path": "rtl/mac/mac_le_resp.v",
+        "scope": "repo",
+        "sha256": "564ce6634de5f2077efacc4f3d84cd36e7d08a9cb14dc7bdf4c2041fac727674"
+      },
+      {
+        "path": "rtl/mac/mac_addr_filter_154.v",
+        "scope": "repo",
+        "sha256": "bdf86008477181874f886d3d390a129f1ad8618daad486cf4251c36f54a975ad"
+      },
+      {
+        "path": "rtl/mac/mac_le_filter.v",
+        "scope": "repo",
+        "sha256": "6d0b5b492b82eb3649148fadab2a247b22600bf1e9cd0927ed9ac86f9d70428b"
+      },
+      {
+        "path": "rtl/top/bb_timing_regs.v",
+        "scope": "repo",
+        "sha256": "228db5f650385e09d7554ce21c36c85ce4da927227cfbfe409048039eaf57912"
+      },
+      {
+        "path": "rtl/top/bb_rx_adapt.v",
+        "scope": "repo",
+        "sha256": "4ae68b2a313dbefa167463badf594eef282db6c78e479efaa8835d5d50ad8c6e"
+      },
+      {
+        "path": "rtl/top/bb_tx_path.v",
+        "scope": "repo",
+        "sha256": "314d5b36c3813391d81797e1b39b1d289342b6c437e50332b3982343e9ed8425"
+      },
+      {
+        "path": "rtl/top/bb_ctrl.v",
+        "scope": "repo",
+        "sha256": "60fdbf5bc4aac3ded510a1fee83cb19ee68d876639d1ce20646ad06f2ac1c8cf"
+      },
+      {
+        "path": "rtl/top/baseband_top.v",
+        "scope": "repo",
+        "sha256": "31c7fa7adf4ef70562a7ffe9e8af8dee9980fa4e9645beef71051ad05cf0622e"
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "role": "source",
+      "content_hash": "sha256:eb382f8e949bb1afa3dc8ef53796f17114acb42a605f496ecb12769501f2b19c"
+    },
+    "request_sha256": "d8d649bf303e333c5271dc0e914c73af8366bbee1168a677387ecff1e1687a8d"
   }
 }

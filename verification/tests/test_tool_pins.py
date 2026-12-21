@@ -13,6 +13,10 @@ every failure path:
 - (f) unpinned mentions (`pip install klayout-tools`, `klayout-tools[yield]`,
   `klayout-tools@<sha>`) pass, including a tree with zero pinned sites
 - (g) a drifted literal under each excluded path does not fail the check
+- (h) recorded provenance (#372) -- a P&R run record and the committed P&R
+  report's `klt_reinstall_spec` -- is not compared with the pin, while a
+  drifted literal anywhere else in the same report, in the same line, still
+  fails, and recorded sites never hide a stale active site
 - edge cases: paths resolve from the repo root, not the cwd; git unavailable
   and a repo with no tracked files both fail loudly instead of scanning
   nothing and passing vacuously
@@ -187,6 +191,87 @@ def test_library_check_returns_problem_strings(tmp_path):
     assert problems == [
         "manifests/README.md:1: klayout-tools==0.9.0 but "
         ".github/workflows/signoff.yml installs 0.8.0"]
+
+
+# ------------------------------------------- recorded provenance (#372)
+# The real historical sites: a P&R run record and the committed report's
+# reinstall spec, both naming the 0.9.2 build that made the evidence.
+RUN_META = ("date_utc: 2026-12-20\n"
+            "klt: 0.9.2 (uvx --from klayout-tools==0.9.2)\n")
+PNR_JSON = ('    "klt_reinstall_spec": "klayout-tools==0.9.2",\n'
+            '    "klt_version": "0.9.2",\n')
+
+
+def test_recorded_run_metadata_is_not_compared_with_the_pin(tmp_path, capsys):
+    root = make_tree(tmp_path, SIGNOFF_OK, {
+        "manifests/README.md": README_OK,
+        "flow/pnr/records/2026-12-20/run-meta.txt": RUN_META,
+    })
+    r = run(capsys, root, "--check")
+    assert r.returncode == 0
+    assert ("tool-pins OK: klayout-tools==0.8.0: 2 sites in 3 tracked files, "
+            "all match; 1 recorded historical site(s) not compared") in r.stdout
+    assert r.stderr == ""
+
+
+def test_recorded_reinstall_spec_is_not_compared_with_the_pin(tmp_path, capsys):
+    root = make_tree(tmp_path, SIGNOFF_OK, {
+        "manifests/README.md": README_OK,
+        "manifests/reports/pnr.json": PNR_JSON,
+    })
+    r = run(capsys, root, "--check")
+    assert r.returncode == 0
+    assert "1 recorded historical site(s) not compared" in r.stdout
+    assert r.stderr == ""
+
+
+def test_drift_in_the_same_report_outside_the_reinstall_field_fails(tmp_path, capsys):
+    # One line, one file: the reinstall spec is recorded provenance, the note
+    # beside it is a command someone may follow, and it is held to the pin.
+    report = ('{"klt_reinstall_spec": "klayout-tools==0.9.2", '
+              '"note": "uvx --from klayout-tools==0.9.2"}\n')
+    root = make_tree(tmp_path, SIGNOFF_OK, {
+        "manifests/README.md": README_OK,
+        "manifests/reports/pnr.json": report,
+    })
+    r = run(capsys, root, "--check")
+    assert r.returncode == 1
+    assert ("manifests/reports/pnr.json:1: klayout-tools==0.9.2 but "
+            ".github/workflows/signoff.yml installs 0.8.0") in r.stderr
+    assert "Traceback" not in r.stderr
+
+
+def test_reinstall_field_name_exempts_only_the_committed_report(tmp_path, capsys):
+    # The exemption is the report's path and field together: the same field
+    # in any other file is an ordinary site.
+    root = make_tree(tmp_path, SIGNOFF_OK, {
+        "manifests/README.md": README_OK,
+        "flow/pnr/records/pnr.json": PNR_JSON,       # under the records prefix: recorded
+        "manifests/reports/other.json": PNR_JSON,    # same field, another report: not recorded
+    })
+    r = run(capsys, root, "--check")
+    assert r.returncode == 1
+    assert ("manifests/reports/other.json:1: klayout-tools==0.9.2 but "
+            ".github/workflows/signoff.yml installs 0.8.0") in r.stderr
+    assert "flow/pnr/records/pnr.json" not in r.stderr
+
+
+def test_recorded_sites_do_not_hide_a_drifted_active_site(tmp_path, capsys):
+    # The control the bump itself depends on: with the historical evidence in
+    # the tree, a stale runbook or driver literal is still named.
+    files = {
+        "flow/pnr/records/2026-12-20/run-meta.txt": RUN_META,
+        "manifests/reports/pnr.json": PNR_JSON,
+        "manifests/README.md": 'uvx --from "klayout-tools==0.9.2" klt signoff\n',
+        "flow/pnr/run.sh": 'KLT_PIN="klayout-tools==0.9.2"\n',
+    }
+    root = make_tree(tmp_path, SIGNOFF_OK, files)
+    r = run(capsys, root, "--check")
+    assert r.returncode == 1
+    assert "manifests/README.md:1: klayout-tools==0.9.2" in r.stderr
+    assert "flow/pnr/run.sh:1: klayout-tools==0.9.2" in r.stderr
+    assert "run-meta.txt" not in r.stderr
+    assert "Traceback" not in r.stderr
 
 
 def test_repo_pins_match_ci():

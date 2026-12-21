@@ -24,8 +24,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fv"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_post_layout as chk  # noqa: E402
 
-TESTS = ["top_le1m_tx", "top_oqpsk_rx"]
-NEGATIVES = ["top_le1m_tx", "top_oqpsk_rx"]
+NEGATIVES = ["top_le1m_tx", "top_le1m_rx", "top_oqpsk_tx", "top_oqpsk_rx"]
+TESTS = NEGATIVES + ["top_rx_phy_switch"]
+SOURCE_HASH = "sha256:" + "f" * 64
 NETLIST_SHA = "a" * 64
 ODB_SHA = "b" * 64
 SDF_SHA = "c" * 64
@@ -55,7 +56,8 @@ def _entry(root, rel, data=b""):
 def _report(test, *, positive=True, annotated=True):
     failed = not positive
     return {
-        "schema_version": 2, "engine": "icarus", "hdl_toplevel": "baseband_top",
+        "schema_version": 4, "provenance": {"input": {"content_hash": SOURCE_HASH}},
+        "engine": "icarus", "hdl_toplevel": "baseband_top",
         "testbench": "bench_top_one", "status": "fail" if failed else "pass",
         "test_count": 1, "passed_count": 0 if failed else 1, "failed_count": 1 if failed else 0,
         "skipped_count": 0,
@@ -65,7 +67,7 @@ def _report(test, *, positive=True, annotated=True):
             "random_seed": 202,
             "env": {"TOP_GATE_LEVEL": "1", "TOP_CLK_NS": "31.25", "TOP_TEST": test,
                     **({} if positive else {"TOP_NEGATIVE": "1"})},
-            "sdf": {"file": chk.SDF, "corner": "typ", "entries": "interconnect",
+            "sdf": {"file": {"path": chk.SDF, "scope": "repo", "sha256": "sha256:" + SDF_SHA}, "corner": "typ", "entries": "interconnect",
                     "annotated": annotated, "partial": True,
                     "dropped": {"timingcheck": {"count": 21035, "reason": "r"},
                                 "iopath_interconnect_only": {"count": 303378, "reason": "r"}}},
@@ -132,7 +134,8 @@ def tree(tmp_path, monkeypatch):
     record["runs"] = runs
     _write(tmp_path, chk.RECORD, record)
     manifest = {"evidence": {"7": [{"file": chk.REPORTS.relative_to(tmp_path).as_posix() + f"/{t}.json",
-                                    "content_hash": "sha256:" + runs[t]["positive"]["report_sha256"]}
+                                    "content_hash": SOURCE_HASH,
+                                    "report_hash": "sha256:" + runs[t]["positive"]["report_sha256"]}
                                    for t in TESTS]}}
     _write(tmp_path, chk.MANIFEST, manifest)
     return tmp_path
@@ -162,7 +165,7 @@ def _refresh(tree, record):
     _resave(tree / chk.RECORD, record)
     manifest = _load(tree / chk.MANIFEST)
     for cite in manifest["evidence"]["7"]:
-        cite["content_hash"] = "sha256:" + _sha((tree / cite["file"]).read_bytes())
+        cite["report_hash"] = "sha256:" + _sha((tree / cite["file"]).read_bytes())
     _resave(tree / chk.MANIFEST, manifest)
 
 
@@ -178,7 +181,34 @@ def _fails(capsys, fragment):
 def test_complete_set_passes(tree, capsys):
     assert chk.main([]) == 0
     out = capsys.readouterr().out
-    assert "post-layout OK" in out and "2 top tests passed" in out
+    assert "post-layout OK" in out and "5 top tests passed" in out
+
+
+def test_publish_keeps_klt_report_bytes_and_emits_valid_citations(tree, monkeypatch):
+    import publish_post_layout as publish
+
+    monkeypatch.chdir(tree)
+    monkeypatch.setattr(publish, "ROOT", tree)
+    monkeypatch.setattr(chk, "REQUESTS", chk.REQUESTS.relative_to(tree))
+    record = _load(chk.RECORD)
+    monkeypatch.setattr(publish, "export_record", lambda: {
+        "inputs": record["inputs"], "sdf_export": record["sdf_export"]})
+    rows = [next(row for row in publish.suite.POST_LAYOUT if row["test"] == test) for test in TESTS]
+    monkeypatch.setattr(publish.suite, "POST_LAYOUT", rows)
+
+    for path in chk.REPORTS.glob("*.json"):
+        if path != chk.RECORD:
+            # Distinct formatting makes a parse-and-reserialize detectable.
+            raw = json.dumps(_load(path), separators=(",", ":")).encode()
+            _write(tree, publish.SCRATCH / "reports" / path.name, raw)
+            path.unlink()
+    _resave(chk.MANIFEST, {"evidence": {}})
+    publish.main()
+
+    for cite in _load(chk.MANIFEST)["evidence"]["7"]:
+        path = tree / cite["file"]
+        assert path.read_bytes() == (publish.SCRATCH / "reports" / path.name).read_bytes()
+    assert chk.main([]) == 0
 
 
 def test_zero_delay_report_is_not_evidence(tree, capsys):
@@ -225,6 +255,15 @@ def test_skipped_test_is_refused(tree, capsys):
     _fails(capsys, "expected exactly")
 
 
+def test_wrong_sdf_file_digest_is_refused(tree, capsys):
+    path = tree / chk.REPORTS / f"{TESTS[0]}.json"
+    rep = _load(path)
+    rep["environment"]["sdf"]["file"]["sha256"] = "sha256:" + "0" * 64
+    _resave(path, rep)
+    _refresh(tree, _load(tree / chk.RECORD))
+    _fails(capsys, "environment.sdf.file")
+
+
 def test_stale_report_bytes_are_refused(tree, capsys):
     rep_path = tree / chk.REPORTS / f"{TESTS[0]}.json"
     rep = _load(rep_path)
@@ -269,6 +308,10 @@ def test_manifest_citation_or_hash_drift_is_refused(tree, capsys):
     manifest["evidence"]["7"][0]["content_hash"] = "sha256:" + "0" * 64
     _resave(tree / chk.MANIFEST, manifest)
     _fails(capsys, "content_hash")
+    manifest["evidence"]["7"][0]["content_hash"] = SOURCE_HASH
+    del manifest["evidence"]["7"][0]["report_hash"]
+    _resave(tree / chk.MANIFEST, manifest)
+    _fails(capsys, "report_hash")
     manifest["evidence"]["7"] = manifest["evidence"]["7"][:1]
     _resave(tree / chk.MANIFEST, manifest)
     _fails(capsys, "evidence.7 must cite exactly")

@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 4,
   "engine": "icarus",
   "hdl_toplevel": "oqpsk_rx",
   "testbench": "bench_oqpsk_rx",
@@ -13,7 +13,7 @@
       "name": "replay_matches_model",
       "status": "failed",
       "sim_time_ns": 112240.0,
-      "real_time_s": 1.2388136386871338,
+      "real_time_s": 1.7621018886566162,
       "error_type": "AssertionError",
       "error_message": "loopback_psdu3: first mismatch at record group 17 (sample 1830, field octet): rtl=['b7'] expected=['b6'] (rtl 38 records, model 38)"
     },
@@ -21,13 +21,13 @@
       "name": "committed_golden_loopback",
       "status": "passed",
       "sim_time_ns": 286340.0,
-      "real_time_s": 3.359509229660034
+      "real_time_s": 4.8794403076171875
     },
     {
       "name": "back_to_back_strobes",
       "status": "passed",
       "sim_time_ns": 58180.0,
-      "real_time_s": 1.4024701118469238
+      "real_time_s": 1.905026912689209
     }
   ],
   "coverage": null,
@@ -40,12 +40,12 @@
     "results_xml": {
       "path": "flow/build/fv/oqpsk_rx.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:c4615c10af9eab3465fc6e67eb1a603e48140e912cf7cabe280be6c4bfe5497d"
+      "sha256": "sha256:91d77c2bb4eea32d7cc658cb299c65055f33d1e5787fe9367ba4b47ebc1aca66"
     },
     "test_log": {
       "path": "flow/build/fv/oqpsk_rx.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:c86f0e1e592f9ab9fa94dc78c7180a606b2fad4053f57bd492ede548a347eede"
+      "sha256": "sha256:7031d4189b665c400d30cc85e5e572b80f189f0484cabea12272b72ef3e263d5"
     },
     "build_log": {
       "path": "flow/build/fv/oqpsk_rx.negative/build_icarus.log",
@@ -53,11 +53,78 @@
       "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "random_seed": 202,
-    "source_defines": {},
+    "source_defines": [],
     "env": {
       "OQPSK_NEGATIVE": "1"
     },
+    "parameters": {},
+    "plusargs": [],
     "initial_state": null,
-    "sdf": null
+    "sdf": null,
+    "sources": [
+      {
+        "path": "rtl/le1m_rx/rx_fir.v",
+        "scope": "repo",
+        "sha256": "81c682ed18cb4f738e4102cdc9d7fc73b40fcc208576b185e89b833f32a20df7"
+      },
+      {
+        "path": "rtl/le1m_rx/le1m_rx_disc.v",
+        "scope": "repo",
+        "sha256": "0be93220468e2afef002edff4f64d2c6fea5630ffa5a281885aba47e529c6883"
+      },
+      {
+        "path": "rtl/le1m_rx/le1m_rx_cordic.v",
+        "scope": "repo",
+        "sha256": "d9bfddaf1c9393d2b0eea9e7f19cb8fe79a2167bc4261bda566fc1c763093cb8"
+      },
+      {
+        "path": "rtl/le1m_rx/rx_moving_sum.v",
+        "scope": "repo",
+        "sha256": "86a630045fe6684c7a80ffb8c9c11410d94e29abced9847888395dee3873f5fa"
+      },
+      {
+        "path": "rtl/le1m_rx/rx_sample_hist.v",
+        "scope": "repo",
+        "sha256": "7ab38bd625a0486f696eff273c27969525404faf5a79b397c6800b377cfd3163"
+      },
+      {
+        "path": "rtl/oqpsk/oqpsk_rx_corr.v",
+        "scope": "repo",
+        "sha256": "a14ce03a8cc8ec5e03d09dc3f2450094b091d00b9c456c3141058847c0a7f930"
+      },
+      {
+        "path": "rtl/oqpsk/oqpsk_rx_sync.v",
+        "scope": "repo",
+        "sha256": "447734a3f327b6b9bc98f7570f2e9ba3513886c491e36bc3ae0612274c712d78"
+      },
+      {
+        "path": "rtl/oqpsk/oqpsk_rx_pkt.v",
+        "scope": "repo",
+        "sha256": "250403e6a0a41b64b8581967bd011383646cf0e523c27a1e30b48ecab67c234a"
+      },
+      {
+        "path": "rtl/oqpsk/oqpsk_rx_be.v",
+        "scope": "repo",
+        "sha256": "10c3663b3be4da65f0626304974f0f60037b90fa2f375c6573ed7459dc5ed6bd"
+      },
+      {
+        "path": "rtl/oqpsk/oqpsk_rx.v",
+        "scope": "repo",
+        "sha256": "614c35367730dfccdfaab15fb79f9d73fa6ba9d2a24a2182976108f6b6c2d939"
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "role": "source",
+      "content_hash": "sha256:5d7fe8127115b50cdde5c320ca66ae8027672c771a4ec958022fd2705c9fbf38"
+    },
+    "request_sha256": "137bc0b8c82d60e1a27088da6679dd11996af7f2a58f23d331395e4d7dacfa40"
   }
 }

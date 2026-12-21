@@ -36,6 +36,7 @@ from rtl_sources import (  # noqa: E402
     block_modules, block_sources, rtl_sources)
 import run_host  # noqa: E402
 import run_mac  # noqa: E402
+from fv.check_post_layout import NEGATIVE_TESTS  # noqa: E402
 
 REQUESTS_DIR = ROOT / "manifests" / "requests" / "fv"
 REPORTS_DIR = ROOT / "manifests" / "reports" / "fv"
@@ -234,7 +235,7 @@ POST_LAYOUT = [dict(name=test, hdl_toplevel="baseband_top",
 POST_LAYOUT_NEGATIVE = [
     dict(name=f"{n}.negative", base=n, env={NEGATIVE_CRITERIA["top"][0]: "1"},
          reason=NEGATIVE_CRITERIA["top"][1], min_matches=1)
-    for n in ("top_le1m_tx", "top_le1m_rx", "top_oqpsk_tx", "top_oqpsk_rx")]
+    for n in NEGATIVE_TESTS]
 
 
 def _gl_paths(paths, relative_to):

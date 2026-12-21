@@ -26,7 +26,7 @@ cd "$(dirname "$0")/../.."
 
 # The klt pin below is scanned by verification/tool_pins.py and must equal the
 # version .github/workflows/signoff.yml installs.
-KLT_PIN="klayout-tools==0.9.2"
+KLT_PIN="klayout-tools==0.10.0"
 COCOTB="$(sed -n 's/^cocotb==//p' requirements.txt)"
 NUMPY="$(sed -n 's/^numpy==//p' requirements.txt)"
 RECEIPT=flow/pnr/records/2026-12-20/attempt9-route-outputs-artifact.json
@@ -206,7 +206,7 @@ case "${1:-}" in
     requests) requests ;;
     run) run ;;
     control) control ;;
-    record) record "$@" ;;
+    record) shift; record "$@" ;;
     check) check ;;
     *) die "usage: verification/fv/run_post_layout.sh {inputs|sdf|requests|run|control|record [--attempt]|check}" ;;
 esac
