@@ -24,7 +24,7 @@ On the README's maturity ladder:
 | Reference receiver meets error-rate targets | partial | all four graded LE 1M rows meet the BER and packet-loss targets at 16 dB Eb/N0 ([`ber.json`](sim/results/2026-11-15-8bdc8843f6f8/ber.json), decisions 0009 and 0011); all three 802.15.4 rows miss PER < 1 % at 5 dB ([`per.json`](sim/results/2026-11-14-1564a0ec0cfb/per.json)), with the shortfall attributed in [`sim/README.md`](sim/README.md) (#137, closed) |
 | RTL bit-exact against the reference | done, in simulation | trace-replay benches with negative controls; 22 `klt functional-verification` reports under `manifests/reports/fv/` |
 | Turnaround timing verified | done, in simulation, RTL at 32 MHz | [`verification/top/latency_record.md`](verification/top/latency_record.md), decision 0010 |
-| Layout DRC/LVS clean | routed, not yet checked | `layout/baseband_top.oas`, zero detailed-route violations, two byte-identical runs ([`layout/README.md`](layout/README.md)); no foundry-deck DRC report, no LVS report |
+| Layout DRC/LVS clean | routed, signoff runs incomplete | `layout/baseband_top.oas`, zero detailed-route violations, two byte-identical runs ([`layout/README.md`](layout/README.md)); no foundry-deck DRC report, no LVS report |
 | Timing closed across corners | **missed** | routed-DEF STA passes the four typical and fast corners and misses setup at `ss_n40C_1v60` (-10.858 ns) and `ss_100C_1v60` (-8.499 ns) on the 802.15.4 correlator path ([`flow/sta/README.md`](flow/sta/README.md)) |
 | Shuttle seat, measured silicon | not started | `measurements/` is empty |
 
@@ -38,7 +38,7 @@ met** (1, 2, 9, 10).
 | 3 DRC clean | unmet, no evidence | a clean `klt drc` report on the committed stream, coverage quoted | #40 |
 | 4 LVS clean | unmet, no evidence | driver and checker landed (#378); the full run has not produced a report ([`flow/lvs/README.md`](flow/lvs/README.md)) | #41 |
 | 5 Corner verification | unmet, check failed | functional half passes; the cited STA fails setup at both slow corners | #42, #373 |
-| 6 Monte Carlo | unmet, partial coverage | all seven statistical rows are declared gaps the pinned grader cannot grade ([`sim/README.md`](sim/README.md#item-6-statistical-evidence)) | [klayout-tools#9989](https://github.com/2AMLogic/klayout-tools/issues/9989) |
+| 6 Monte Carlo | unmet, partial coverage | the 0.10.0 verdict still declares seven gaps. The [sweep counts](sim/README.md#item-6-statistical-evidence) need `klt yield` reports at a compatible pin | [klayout-tools#9989](https://github.com/2AMLogic/klayout-tools/issues/9989) (closed) |
 | 7 Post-layout | unmet, no evidence | SDF flow and gate-level harness landed (#377, #381); the bounded pilot timed out with no report | #44 |
 | 8 Characterization | unmet, no evidence | needs items 5, 6 and 7 | #45 |
 | 9 Testbenches shipped | **met** | | #38 (closed) |
@@ -53,11 +53,11 @@ The budgets are not edited; each needs a decision record.
 
 ## Now
 
-1. **DRC on the routed stream** (#40, `loom:very-important`). Its one
-   dependency, #39, is closed. Done when a clean `klt drc` report on
-   `layout/baseband_top.oas` is committed, the three coverage fields are
-   quoted from it, and item 3 reads `met`. If the layout is not clean, the
-   findings are reported and filed, not waived.
+1. **DRC on the routed stream** (#40, `loom:very-important`). #39 delivered
+   `layout/baseband_top.oas`, but the full-deck run stopped after 138 minutes
+   without a report. Resume when the runtime blocker clears or a longer job
+   is available (see Blocked and waiting). Item 3 needs a clean `klt drc`
+   report with all three coverage fields quoted. File any violations.
 2. **Finish the LVS run** (#41). Extraction completed in 72 min at klt 0.10.0;
    the 137-minute run stopped with no report
    (`flow/lvs/records/2026-12-21-klt-0.10.0-attempt/`). Done when
@@ -69,11 +69,12 @@ The budgets are not edited; each needs a decision record.
    record under `spec/decisions/` cites that baseline, compares the three
    responses #373 names, and recommends one with the checks that would verify
    it. The choice itself is an open direction question below.
-4. **Make the post-layout run finish** (#44). The annotated pilot did not
-   complete in 60 minutes and one interconnect entry fails to insert
-   (`flow/pnr/records/2026-12-21-sdf-zosgg075/`). Next step per the friction
-   protocol in `CLAUDE.md`: describe the gap generically on the klayout-tools
-   tracker, then re-run the pilot before the full matrix.
+4. **Qualify the post-layout pilot** (#44). The [pilot record](flow/pnr/records/2026-12-21-sdf-zosgg075/)
+   shows an SDF interconnect insertion error and a timeout. Resume with a
+   supported, reproducible configuration that annotates the failing path class
+   and handles the routed SDF within the 60-minute pilot budget. Schedule the
+   full matrix only after the positive pilot passes and the negative pilot
+   fails its deliberate mismatch assertion.
 
 ## Next
 
@@ -92,9 +93,11 @@ The budgets are not edited; each needs a decision record.
 - **Characterization report** (#45). After items 5, 6 and 7. Power has no
   ratified row, so #45's curator note recommends reporting it per corner as
   informational, with no verdict.
-- **Item 6 evidence**. When the grader can express the rows, replace the
-  seven declared gaps with `klt yield` citations. The 802.15.4 rows would
-  then grade against a target the receiver misses today.
+- **Item 6 evidence**. The [v0.10.9 count-entry contract](https://github.com/2AMLogic/klayout-tools/blob/v0.10.9/docs/cli/yield.md#count-entries-per-operating-point-binary-counts)
+  supports strict confidence-bound comparisons and observed loss fractions.
+  Evaluate a compatible pin, generate `klt yield` reports from the counts at
+  each operating point, cite them in the manifest and regenerate the verdict.
+  The existing sweeps still miss the 5 dB target on all three 802.15.4 rows.
 - **I/O timing**. The section-2 constraints time register-to-register paths
   only; #373 notes an additive spec amendment is needed before any I/O timing
   claim.
@@ -105,22 +108,25 @@ The budgets are not edited; each needs a decision record.
 
 ## Blocked and waiting
 
+- **#40** carries `loom:blocked` for the open [DRC runtime issue, klayout-tools#9783](https://github.com/2AMLogic/klayout-tools/issues/9783).
+  The [Builder's run record](https://github.com/2AMLogic/sky130-ble-baseband/issues/40#issuecomment-7898317340)
+  estimates four hours or more on one core and suggests a hosted job with a
+  raised timeout that saves the full report.
 - **#41** needs a session that can restore the as-built netlist from the
   artifact store and hold a run longer than the three-hour Builder timeout,
   with memory above the observed 8.5 GiB peak (#41, latest comments).
-- **#240 / PR #363** carry `loom:blocked`: the item-1 re-attestation for the
-  revised RTL needs the pinned synthesis and an artifact receipt from an
-  authorized host. The earlier one-time ruling covered the previous revision.
-- **#44** has no named open blocker; it waits on the tool-gap report in Now 4
-  and on a klayout-tools pin newer than 0.10.0 that carries the diagnostic
-  fix cited in #44.
-- **Item 6** waits on
-  [klayout-tools#9989](https://github.com/2AMLogic/klayout-tools/issues/9989).
-  Declared gaps keep T1 blocked.
-- **#42** stays open behind #373 and its follow-up; **#45** behind #42 and
-  #44; **#47** behind #41.
-- **Stale labels**: #40 and #373 still carry `loom:blocked` although every
-  blocker they cite (#39, #372) is closed.
+- **PR #363** carries `loom:blocked`. Issue #240 carries `loom:building`.
+  The item-1 re-attestation for the revised RTL needs the pinned synthesis
+  and an artifact receipt from an authorized host. The earlier one-time
+  ruling covered the previous revision.
+- **#44** calls for reporting the insertion and runtime problems upstream
+  with the [PDK-free reproducer](flow/pnr/records/2026-12-21-sdf-zosgg075/diagnostics/repro/README.md).
+  Continuing with Icarus requires a release containing [klayout-tools#10083](https://github.com/2AMLogic/klayout-tools/pull/10083),
+  which detects the insertion error. The pilot criteria above still apply.
+- **#373** still carries `loom:blocked`. Its latest park cites the six-corner
+  routed-DEF baseline from #42. [PR #376](https://github.com/2AMLogic/sky130-ble-baseband/pull/376)
+  delivered it, so the decision can proceed. #42 remains open for timing closure.
+- **#45** waits for items 5, 6 and 7. **#47** waits for LVS (#41).
 
 ## Not planned
 
@@ -140,10 +146,12 @@ The budgets are not edited; each needs a decision record.
    `spec/timing-and-area.md` section 4, and no issue tracks it. Is the
    response an amended budget by decision record, an area-reduction effort,
    or does it fold into the answer to question 1?
-3. 802.15.4 sensitivity: the reference receiver misses PER < 1 % at 5 dB and
-   #137 is closed with the shortfall attributed but no rework issue open.
-   Should a receiver rework be filed against the ≤ 5 dB target row, or is a
-   fallback outcome to be recorded instead?
+3. **802.15.4 sensitivity.** The reference receiver misses the 5 dB target
+   and the 7 dB fallback. At 7 dB its simulated nominal 95 % PER upper bound
+   is 4.918 % against a strict limit of < 1 %. #137 attributed the shortfall.
+   Should the receiver be reworked to meet the target, or should the project
+   select the LE 1M-only fallback and drop 802.15.4?
+   [Sensitivity budget](sim/results/oqpsk-sensitivity-budget-2026-11-15.md)
 4. Order of work: should the remaining signoff items (3, 4, 7, 11) be
    completed on the current routed top, or wait until the timing and area
    responses produce a new route that they would have to be repeated on?
