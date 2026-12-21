@@ -87,16 +87,16 @@ def main(directory, request, expected, budget, klt_version, export_receipt):
         try:
             (reports / f"{name}.pilot.pid").write_text(f"{worker.pid}\n")
             while interrupted is None:
-                # Keep the worker PID reserved until the final group signal.
-                finished = os.waitid(os.P_PID, worker.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
                 if sim_started is None and (marker := read_marker(launch)) is not None:
                     sim_started = float(marker)
                     deadline = sim_started + budget
                 now = time.monotonic()
+                # Honor an exit already visible at the deadline check. Keep
+                # the worker PID reserved until the final group signal.
+                if os.waitid(os.P_PID, worker.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT):
+                    break
                 if deadline is not None and now >= deadline:
                     outcome = "timeout"
-                    break
-                if finished:
                     break
                 if next_sample is None or now >= next_sample:
                     processes = subprocess.run(

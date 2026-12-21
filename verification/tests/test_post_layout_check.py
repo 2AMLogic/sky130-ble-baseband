@@ -844,6 +844,11 @@ mode = os.environ["TEST_KLT_MODE"]
 if mode == "refuse":
     print("SDF time unit 1ps cannot be represented by annotation target 1ns", file=sys.stderr)
     sys.exit(1)
+if mode == "pilot-failure":
+    subprocess.run(["vvp", "0"], check=True)
+    while not Path("pilot-sampling").exists():
+        time.sleep(0.01)
+    sys.exit(1)
 if mode in ("pilot", "pilot-handoff", "pilot-short"):
     out.mkdir(parents=True)
     (out / "test_icarus.log").write_text(
@@ -1108,6 +1113,44 @@ def test_pilot_times_out_when_vvp_exits_without_a_sample(worker, monkeypatch):
     assert 1 <= pilot["stages"]["simulator_s"] < 2
     assert not pilot["simulator_samples"]
     subprocess.run(["flock", "-x", "-w", "2", worker.SCRATCH / "inputs.lock", "true"], check=True)
+
+
+def test_pilot_preserves_failure_when_next_poll_is_at_the_deadline(worker, monkeypatch):
+    _prepare_driver(worker, monkeypatch)
+    monkeypatch.setenv("TEST_KLT_MODE", "pilot-failure")
+    budget = 2
+    # Release the fixture worker during sampling and defer the next supervisor
+    # poll until the deadline, after observing the worker's exit in budget.
+    ps = _write(worker.ROOT, "bin/ps", f"""#!{sys.executable}
+import sys, time
+from pathlib import Path
+
+status = Path("/proc", sys.argv[2], "stat")
+Path("pilot-sampling").touch()
+wait_until = time.monotonic() + 5
+while time.monotonic() < wait_until:
+    if status.read_text().rsplit(")", 1)[1].split()[0] == "Z":
+        break
+    time.sleep(0.01)
+else:
+    sys.exit("fixture worker did not exit")
+finished = time.monotonic()
+current = Path(Path({str(worker.SCRATCH / "latest-run")!r}).read_text().strip())
+launch = current / "reports/top_le1m_tx.pilot.launch"
+deadline = float(launch.read_text()) + {budget}
+if finished < deadline:
+    Path("pilot-exited-in-budget").touch()
+time.sleep(max(0, deadline - time.monotonic()))
+""")
+    ps.chmod(0o755)
+    req = chk.REQUESTS / "top_le1m_tx.json"
+    result = subprocess.run(["bash", "verification/fv/run_post_layout.sh", "pilot", req, str(budget)],
+                            capture_output=True, text=True, timeout=10)
+    assert Path("pilot-exited-in-budget").is_file(), result.stdout + result.stderr
+    current = Path((worker.SCRATCH / "latest-run").read_text().strip())
+    pilot = _load(current / "reports/top_le1m_tx.pilot.json")
+    assert pilot["outcome"] == "tool_failed" and pilot["exit_code"] == 1
+    assert result.returncode == 1, result.stdout + result.stderr
 
 
 def test_cancelled_pilot_releases_worker_and_archives_captured_request(worker, monkeypatch):
