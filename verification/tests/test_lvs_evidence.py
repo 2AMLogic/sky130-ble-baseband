@@ -320,7 +320,8 @@ def test_only_the_declared_lef_can_supply_missing_pins():
 
 
 def test_second_publication_selects_its_own_record(tmp_path, fixture_tree, monkeypatch):
-    import publish
+    monkeypatch.syspath_prepend(ROOT)
+    from flow.lvs import publish
 
     shutil.copytree(fixture_tree, tmp_path, dirs_exist_ok=True)
     for name in ("flow/lvs/run.sh", "flow/lvs/lvs_check.py", "flow/pnr/run.sh", "flow/pnr/pdk_check.py",
