@@ -44,6 +44,16 @@ klt() { uvx --python 3.12 --from "$KLT_PIN" --with "cocotb==$COCOTB" --with "num
 die() { echo "ERROR: $*" >&2; exit 1; }
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 mk() { sed -n "s/^$1 *:= *//p" flow/versions.mk; }
+# icarus_preflight: the simulator on PATH is the flow/versions.mk pin, checked
+# before any expensive run starts (the report's engine_version is checked again
+# at publication, against the same pin).
+icarus_preflight() {
+    local want got
+    want=$(mk ICARUS_VERSION)
+    command -v iverilog >/dev/null || die "iverilog not on PATH"
+    got=$(iverilog -V 2>&1 | grep -o -m1 'version [0-9][0-9.]*' | head -1 | cut -d' ' -f2)
+    [ "$got" = "$want" ] || die "iverilog is not the flow/versions.mk pin: want $want, got '$got'"
+}
 VARIANT=$(mk PDK_VARIANT)
 LIBNAME=$(mk STD_CELL_LIB)
 CORNER=$(mk LIB_CORNER)
@@ -114,10 +124,22 @@ requests() {
 # run_one <request> <name> <wanted exit>: one klt functional-verification run.
 run_one() {
     local req=$1 name=$2 want=$3 rc=0
+    local oracle
     rm -rf "$SCRATCH/$name"
+    # The bench, harness and trace oracles this run executes: digested when it
+    # starts and again when it ends; an edit in between voids the run.
+    oracle=$(python3 verification/fv/check_post_layout.py --oracle)
     klt functional-verification "$req" -o "$SCRATCH/$name" --format json \
         > "$SCRATCH/reports/$name.json" 2> "$SCRATCH/reports/$name.error.json" || rc=$?
     echo "$rc" > "$SCRATCH/reports/$name.rc"
+    if [ "$(python3 verification/fv/check_post_layout.py --oracle)" = "$oracle" ]; then
+        echo "$oracle" > "$SCRATCH/reports/$name.oracle"
+    else
+        rm -f "$SCRATCH/reports/$name.oracle"
+        echo "ERROR: $name: the bench or oracle files changed during the run" >&2
+        rc=99
+        echo "$rc" > "$SCRATCH/reports/$name.rc"
+    fi
     if [ "$rc" -ne "$want" ]; then
         echo "ERROR: $name exited $rc (wanted $want); see $SCRATCH/$name/ and $SCRATCH/reports/$name.error.json" >&2
         tail -5 "$SCRATCH/reports/$name.error.json" >&2 || true
@@ -133,8 +155,9 @@ run_one() {
 run() {
     local req name jobs=${POST_LAYOUT_JOBS:-10} bad=0 rc
     [ -s "$SDF" ] || die "no SDF at $SDF; run 'run_post_layout.sh sdf' first"
+    icarus_preflight
     mkdir -p "$SCRATCH/reports"
-    rm -f "$SCRATCH"/reports/*.rc
+    rm -f "$SCRATCH"/reports/*.rc "$SCRATCH"/reports/*.oracle
     for req in "$REQUESTS"/*.json; do
         name=$(basename "$req" .json)
         case "$req" in *.negative.json) want=3 ;; *) want=0 ;; esac
@@ -167,6 +190,7 @@ control_one() {
 control() {
     local dir=$SCRATCH/zero_delay test jobs=${POST_LAYOUT_JOBS:-10}
     [ -s "$NETLIST" ] || die "no netlist at $NETLIST; run 'run_post_layout.sh inputs' first"
+    icarus_preflight
     mkdir -p "$dir/requests" "$dir/reports"
     ${PYTHON:-.venv/bin/python} - "$dir" <<'PY'
 import json, sys

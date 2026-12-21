@@ -375,6 +375,15 @@ flow/sta/run.sh verdict      # regenerate the verdict of record (git add the new
 make fv-post-layout-check    # the committed evidence; pure Python
 ```
 
+`run` checks the Icarus pin before it starts and digests the bench wrapper,
+the integrated-top bench and harness, and the model and channel modules that
+produce the trace oracles when each simulation starts and again when it ends.
+`record` refuses a run whose digest is not the current files', and the record
+stores it, so `check` refuses reports that predate an edit to any of them. The
+check also requires each report's Icarus, cocotb and klt versions to be the
+repository pins (`flow/versions.mk`, `requirements.txt`, the `KLT_PIN` of
+`run_post_layout.sh`), positives and negative controls alike.
+
 **The SDF** (`flow/pnr/sdf_export.tcl`, transcript under
 `flow/pnr/records/2026-12-20-sdf/`) is written by the pinned OpenROAD from
 the item-2 routed database (`flow/build/pnr/out/baseband_top_route.odb`,
@@ -383,7 +392,7 @@ sky130hd platform (`flow/pnr/rcx_patterns.rules`, committed for the record),
 `write_spef`, `read_spef`, then `write_sdf -divider . -include_typ` in the
 same session, at `tt_025C_1v80`, 31.25 ns on `clk`, 0.25 ns setup
 uncertainty, propagated clock. It holds 303,378 `IOPATH`, 310,447
-`INTERCONNECT` and 21,035 `TIMINGCHECK` entries over 260,842 cells. The
+`INTERCONNECT` and 21,035 `TIMINGCHECK` entries over 130,421 cells. The
 record binds it by digest to the netlist, the database, the Liberty
 (`flow/sta/liberties.json`), the rules, the PDK revision and the OpenROAD
 build, and keeps the STA basis of the same session: **setup WNS −2.86 ns,

@@ -63,13 +63,19 @@ def _entry(root, rel, data=b""):
             "bytes": len(data) if isinstance(data, bytes) else len(data.encode())}
 
 
+PINS = chk.tool_pins(REPO)
+ORACLE_FILES = {"verification/fv/bench_top_one.py": "bench wrapper\n",
+                "verification/top/test_top.py": "assert post_tx_state == 3\n",
+                "sim/model/le1m_tx.py": "model\n"}
+
+
 def _report(test, *, positive=True, annotated=True):
     failed = not positive
     name = test if positive else test + ".negative"
     request = json.loads((REPO / chk.REQUESTS / (name + ".json")).read_text())
     request_hash = _sha(json.dumps(request, sort_keys=True, separators=(",", ":")).encode())
     return {
-        "schema_version": 4, "provenance": {"input": {"role": "source", "content_hash": SOURCE_HASH},
+        "schema_version": 4, "provenance": {"klt_version": PINS["klt"], "input": {"role": "source", "content_hash": SOURCE_HASH},
                                              "request_sha256": request_hash, "sdf_sha256": SDF_SHA},
         "engine": "icarus", "hdl_toplevel": "baseband_top",
         "testbench": "bench_top_one", "status": "fail" if failed else "pass",
@@ -81,7 +87,7 @@ def _report(test, *, positive=True, annotated=True):
             "sources": SOURCES,
             **{key: {"path": f"flow/build/post-layout/{name}/{file}", "scope": "repo",
                      "sha256": "sha256:" + _sha(LOGS[key])} for key, file in chk.LOG_FILES.items()},
-            "random_seed": 202,
+            "random_seed": 202, "engine_version": PINS["icarus"], "cocotb_version": PINS["cocotb"],
             "env": {"TOP_GATE_LEVEL": "1", "TOP_CLK_NS": "31.25", "TOP_TEST": test,
                     **({} if positive else {"TOP_NEGATIVE": "1"})},
             "sdf": {"file": {"path": chk.SDF, "scope": "repo", "sha256": "sha256:" + SDF_SHA}, "corner": "typ", "entries": "interconnect",
@@ -101,6 +107,11 @@ def tree(tmp_path, monkeypatch):
         {"name": chk.ODB, "sha256": ODB_SHA, "size": 3},
     ]}
     _write(tmp_path, chk.RECEIPT, receipt)
+    for pin_file in ("flow/versions.mk", "requirements.txt", "verification/fv/run_post_layout.sh"):
+        _write(tmp_path, pin_file, (REPO / pin_file).read_bytes())
+    for oracle_file, text in ORACLE_FILES.items():
+        _write(tmp_path, oracle_file, text)
+    oracle_files = chk.oracle_digests(tmp_path)
     liberties = {"liberties": {"tt_025C_1v80": "sha256:" + _sha(b"lib")}}
     _write(tmp_path, chk.LIBERTIES, liberties)
     rules = _entry(tmp_path, chk.RULES, "# rules\n")
@@ -133,6 +144,7 @@ def tree(tmp_path, monkeypatch):
             "transcript": {"path": "flow/pnr/records/2026-12-20-sdf/sdf_export.log.gz", "sha256": _sha(log)},
         },
         "annotation": {"corner": "typ", "entries": "interconnect", "why": "because"},
+        "oracle": {"files": oracle_files, "sha256": chk.oracle_sha256(oracle_files)},
         "runs": {},
     }
     _write(tmp_path, chk.RTL_TOP, {"tests": [{"name": t} for t in TESTS]})
@@ -153,6 +165,7 @@ def tree(tmp_path, monkeypatch):
                 "report": chk.REPORTS.as_posix() + f"/{name}.json",
                 "report_sha256": _sha(rep.read_bytes()),
                 "raw_report_sha256": _sha(rep.read_bytes()), "vpi_errors": 0,
+                "oracle_sha256": chk.oracle_sha256(oracle_files),
                 "sdf_corner": "typ", "sdf_entries": "interconnect",
                 "dropped": {"timingcheck": 21035, "iopath_interconnect_only": 303378},
             }
@@ -222,6 +235,8 @@ def worker(tree, monkeypatch):
         # Distinct formatting makes a parse-and-reserialize detectable.
         raw = json.dumps(_load(path), separators=(",", ":")).encode()
         _write(tree, publish.SCRATCH / "reports" / path.name, raw)
+        _write(tree, publish.SCRATCH / "reports" / (path.stem + ".oracle"),
+               chk.oracle_sha256(chk.oracle_digests(tree)) + "\n")
         for key, file in chk.LOG_FILES.items():
             _write(tree, publish.SCRATCH / path.stem / file, LOGS[key])
 
@@ -514,3 +529,67 @@ def test_manifest_write_failure_restores_previous_publication(worker, monkeypatc
         worker.main()
     assert snapshot(Path("manifests")) == prior_manifests
     assert snapshot(worker.RECORDS) == prior_records
+
+
+def _edit_report(tree, test, mutate):
+    path = tree / chk.REPORTS / f"{test}.json"
+    doc = _load(path)
+    mutate(doc)
+    _resave(path, doc)
+    record = _load(tree / chk.RECORD)
+    _refresh(tree, record)
+
+
+def test_changed_bench_after_the_runs_is_refused(tree, capsys):
+    (tree / "verification/top/test_top.py").write_text("assert post_tx_state == 4\n")
+    _fails(capsys, "oracle does not match the bench")
+
+
+def test_changed_trace_oracle_is_refused(tree, capsys):
+    (tree / "sim/model/le1m_tx.py").write_text("changed model\n")
+    _fails(capsys, "oracle does not match the bench")
+
+
+def test_run_not_captured_against_the_recorded_oracle_is_refused(tree, capsys):
+    record = _load(tree / chk.RECORD)
+    record["runs"][TESTS[0]]["positive"]["oracle_sha256"] = "0" * 64
+    _resave(tree / chk.RECORD, record)
+    _fails(capsys, "not captured against the recorded bench and oracle digest")
+
+
+@pytest.mark.parametrize("where,key,value,pin", [
+    ("environment", "engine_version", "14.0", "icarus"),
+    ("environment", "cocotb_version", "2.1.0", "cocotb"),
+    ("provenance", "klt_version", "0.10.1", "klt")])
+def test_unpinned_tool_version_is_refused(tree, capsys, where, key, value, pin):
+    assert value != PINS[pin]
+    _edit_report(tree, TESTS[0], lambda doc: doc[where].__setitem__(key, value))
+    _fails(capsys, f"{where}.{key} is '{value}', expected the pinned '{PINS[pin]}'")
+
+
+def test_unpinned_tool_version_in_a_negative_is_refused(tree, capsys):
+    _edit_report(tree, NEGATIVES[0] + ".negative",
+                 lambda doc: doc["environment"].__setitem__("engine_version", "14.0"))
+    _fails(capsys, "environment.engine_version is '14.0'")
+
+
+def test_publish_refuses_a_run_captured_against_an_older_oracle(worker, capsys):
+    (worker.ROOT / "verification/top/test_top.py").write_text("assert post_tx_state == 4\n")
+    with pytest.raises(SystemExit):
+        worker.main()
+    assert "not captured against the current bench" in capsys.readouterr().err
+
+
+def test_suite_lists_tests_without_the_committed_report(monkeypatch, tmp_path):
+    import suite
+    assert suite.top_tests() == [t["name"] for t in
+                                 json.loads((REPO / "manifests/reports/fv/top.json").read_text())["tests"]]
+    monkeypatch.setattr(suite, "REPORTS_DIR", tmp_path)
+    (tmp_path / "top.json").write_text("")
+    assert suite.top_tests()
+
+
+def test_sdf_cell_count_ignores_celltype_lines(worker):
+    (worker.ROOT / chk.SDF).write_text("(DELAYFILE\n (CELL\n  (CELLTYPE \"a\")\n )\n"
+                                       " (CELL\n  (CELLTYPE \"b\")\n )\n)\n")
+    assert worker._sdf_counts()["cells"] == 2

@@ -22,6 +22,7 @@ suite; the benches themselves are not touched.
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -219,9 +220,14 @@ GL_ENV = {"TOP_GATE_LEVEL": "1", "TOP_CLK_NS": "31.25"}
 
 
 def top_tests():
-    """The test names of the committed pre-layout top report, in its order."""
-    report = json.loads((REPORTS_DIR / "top.json").read_text())
-    return [t["name"] for t in report["tests"]]
+    """The cocotb tests of the integrated top bench, in file order. Read from
+    the bench itself, not the committed pre-layout report: `run_suite.sh`
+    opens that report for output before klt runs, so an interruption leaves it
+    empty and an import-time parse would stop `make fv-requests` from
+    repairing it. check_post_layout.py and the publisher still require the
+    report to cover exactly these tests."""
+    source = (ROOT / "verification" / "top" / "test_top.py").read_text()
+    return re.findall(r"^@cocotb\.test\([^\n]*\)\n(?:@[^\n]*\n)*async def (\w+)", source, re.M)
 
 
 POST_LAYOUT = [dict(name=test, hdl_toplevel="baseband_top",

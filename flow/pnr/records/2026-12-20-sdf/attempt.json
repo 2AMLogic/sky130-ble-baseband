@@ -87,7 +87,8 @@
     "iopath": 303378,
     "interconnect": 310447,
     "timingcheck": 21035,
-    "cells": 260842
+    "cells": 130421,
+    "cells_note": "corrected: the recording tool counted each CELL and its CELLTYPE line (260842 = 2 x 130421)"
   },
   "klt_generated": {
     "klt_sdf_interconnect_only.sdf": {

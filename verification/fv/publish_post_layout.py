@@ -162,8 +162,11 @@ def archive_run_logs(name, bundle, problems):
 
 def stage_evidence(stage, archive):
     problems = []
+    oracle_files = chk.oracle_digests(ROOT)
+    oracle = {"files": oracle_files, "sha256": chk.oracle_sha256(oracle_files)}
     record = {"schema": chk.SCHEMA, "issue": 44,
               "route_outputs_receipt": chk.RECEIPT.as_posix(), **export_record(stage, archive),
+              "oracle": oracle,
               "annotation": {
                   "corner": suite.GL_SDF_CORNER, "entries": suite.GL_SDF_ENTRIES,
                   "why": "klt functional-verification's supported population for a sky130 design: in "
@@ -199,6 +202,16 @@ def stage_evidence(stage, archive):
             if not isinstance(report, dict):
                 problems.append(f"{raw_path}: expected a functional-verification report object")
                 continue
+            captured = SCRATCH / "reports" / f"{name}.oracle"
+            try:
+                run_oracle = captured.read_text().strip()
+            except OSError:
+                run_oracle = None
+            if run_oracle != oracle["sha256"]:
+                problems.append(f"{raw_path}: the run was not captured against the current bench, harness "
+                                f"and oracle files ({captured} is {run_oracle!r}, they hash to "
+                                f"{oracle['sha256']}); re-run 'run_post_layout.sh run'")
+                continue
             request = chk.REQUESTS / f"{name}.json"
             expected = suite.post_layout_request(bench, {} if positive else {"TOP_NEGATIVE": "1"})
             if chk.load(request, problems, "the generated request") != expected:
@@ -221,6 +234,7 @@ def stage_evidence(stage, archive):
                 "report": dest.as_posix(),
                 "report_sha256": digest,
                 "raw_report_sha256": digest,
+                "oracle_sha256": run_oracle,
                 **chk.annotation_summary(report["environment"]["sdf"]),
                 "vpi_errors": archive_run_logs(name, stage / archive / name, problems),
                 "sim_time_ns": report["tests"][0].get("sim_time_ns"),
@@ -363,7 +377,7 @@ def main(incomplete=False):
 def _sdf_counts():
     text = (ROOT / chk.SDF).read_text()
     return {"iopath": text.count("(IOPATH"), "interconnect": text.count("(INTERCONNECT"),
-            "timingcheck": text.count("(TIMINGCHECK"), "cells": len(re.findall(r"^\s*\(CELL", text, re.M))}
+            "timingcheck": text.count("(TIMINGCHECK"), "cells": len(re.findall(r"^\s*\(CELL\s*$", text, re.M))}
 
 
 if __name__ == "__main__":

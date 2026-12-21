@@ -20,6 +20,13 @@ klt, OpenROAD, the PDK or a simulator. It fails unless:
   gate-level bench environment the request carries. Its ordered sources
   and canonical request digest match the inputs. Its archived build and
   simulation logs match klt's digests and contain no annotation failures;
+- every run is bound to the bench, harness and trace oracles it executed
+  (`oracle_digests`: captured by `run_post_layout.sh run` when each simulation
+  starts, recorded under `oracle` and `runs.*.oracle_sha256`, and compared with
+  the checkout's files here), so a changed assertion cannot ride on old
+  reports;
+- every report was produced by the pinned tools: Icarus (flow/versions.mk),
+  cocotb (requirements.txt) and klt (the KLT_PIN of run_post_layout.sh);
 - the ten tests of the pre-layout `top` report are each covered by exactly
   one passing report (one test, passed, none failed or skipped), with a
   failing negative control per PHY and direction for its deliberately changed word or octet;
@@ -66,6 +73,45 @@ SCHEMA = "sky130-ble-baseband.post_layout/1"
 # each is a zero-delay or simulator-side class that changes no applied delay.
 BENIGN_DROPPED = ("timingcheck", "zero_delay_alias_port_interconnect",
                   "zero_delay_physical_only_interconnect", "zero_delay_bus_port_source_interconnect")
+
+
+# The files whose content decides a post-layout verdict besides the netlist,
+# models and SDF the request names: the bench wrapper, the integrated-top
+# bench and harness, the shared RX helper, and the model and channel modules
+# that produce the trace oracles. A directory entry covers its Python files
+# and the traces it carries.
+ORACLE_PATHS = ("verification/fv/bench_top_one.py", "verification/top", "verification/rx_common.py",
+                "sim/model", "sim/channel")
+ORACLE_SUFFIXES = (".py", ".json", ".npy", ".npz", ".txt", ".hex", ".csv")
+
+
+def oracle_digests(root=None):
+    """{repository path: sha256} of every ORACLE_PATHS file, sorted by path."""
+    root = Path(ROOT if root is None else root)
+    files = []
+    for entry in ORACLE_PATHS:
+        path = root / entry
+        if path.is_file():
+            files.append(path)
+        elif path.is_dir():
+            files += [p for p in path.rglob("*") if p.is_file() and p.suffix in ORACLE_SUFFIXES
+                      and "__pycache__" not in p.parts]
+    return {p.relative_to(root).as_posix(): sha256(p) for p in sorted(files)}
+
+
+def oracle_sha256(digests):
+    return hashlib.sha256(json.dumps(digests, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def tool_pins(root=None):
+    """The pinned tool versions the evidence must carry: {icarus, cocotb, klt}."""
+    root = Path(ROOT if root is None else root)
+    def grep(path, pattern):
+        m = re.search(pattern, (root / path).read_text(), re.M)
+        return m.group(1).strip() if m else None
+    return {"icarus": grep("flow/versions.mk", r"^ICARUS_VERSION *:= *(\S+)"),
+            "cocotb": grep("requirements.txt", r"^cocotb==(\S+)"),
+            "klt": grep("verification/fv/run_post_layout.sh", r'^KLT_PIN="klayout-tools==([^"]+)"')}
 
 
 def sha256(path, opener=open):
@@ -210,6 +256,12 @@ def record_problems(record, problems, evidence_root):
     if not isinstance(counts, dict) or not all(is_count(counts.get(k)) for k in (
             "unannotated_drivers", "partially_unannotated_drivers")):
         problems.append(f"{RECORD}: sdf_export.parasitic_annotation must record the read_spef driver counts")
+    oracle = record.get("oracle")
+    current = oracle_digests()
+    if record.get("outcome") != "attempt" and (not isinstance(oracle, dict) or oracle.get("files") != current \
+            or oracle.get("sha256") != oracle_sha256(current) or "verification/fv/bench_top_one.py" not in current):
+        problems.append(f"{RECORD}: oracle does not match the bench, harness and trace-oracle files of this "
+                        f"checkout (a bench or oracle edit after the runs; re-run and re-record)")
     if annotation.get("corner") != "typ" or annotation.get("entries") != "interconnect" \
             or not isinstance(annotation.get("why"), str) or not annotation["why"].strip():
         problems.append(f"{RECORD}: annotation must record the typ corner, the interconnect population "
@@ -355,6 +407,13 @@ def report_problems(label, rep, record, test, positive, problems):
         problems.append(f"{label}: the negative control ran without TOP_NEGATIVE=1")
     if rep.get("hdl_toplevel") != "baseband_top" or rep.get("testbench") != "bench_top_one":
         problems.append(f"{label}: not the baseband_top / bench_top_one run")
+    pins = tool_pins()
+    provenance = rep.get("provenance") if isinstance(rep.get("provenance"), dict) else {}
+    for what, got, want in (("environment.engine_version", env.get("engine_version"), pins["icarus"]),
+                            ("environment.cocotb_version", env.get("cocotb_version"), pins["cocotb"]),
+                            ("provenance.klt_version", provenance.get("klt_version"), pins["klt"])):
+        if want is None or got != want:
+            problems.append(f"{label}: {what} is {got!r}, expected the pinned {want!r}")
     if rep.get("engine") != "icarus":
         problems.append(f"{label}: engine is {rep.get('engine')!r}, expected 'icarus'")
     if env.get("random_seed") != 202:
@@ -429,6 +488,11 @@ def check_evidence(evidence_root):
                     for key, value in annotation_summary(sdf).items():
                         if run.get(key) != value:
                             problems.append(f"{path}: recorded {key} differs from the report")
+            want_oracle = record.get("oracle", {}).get("sha256") if isinstance(record, dict) \
+                and isinstance(record.get("oracle"), dict) else None
+            if not _digest(want_oracle) or run.get("oracle_sha256") != want_oracle:
+                problems.append(f"{path}: the run was not captured against the recorded bench and oracle "
+                                f"digest (runs.{test}.{kind}.oracle_sha256)")
             if run.get("raw_report_sha256") != run.get("report_sha256"):
                 problems.append(f"{path}: raw_report_sha256 differs from the published report digest")
             request = REQUESTS / f"{test}{suffix}.json"
@@ -459,8 +523,11 @@ def check_evidence(evidence_root):
 
 
 def main(argv):
+    if argv == ["--oracle"]:
+        print(oracle_sha256(oracle_digests()))
+        return 0
     if argv:
-        print(f"usage: {Path(__file__).name}", file=sys.stderr)
+        print(f"usage: {Path(__file__).name} [--oracle]", file=sys.stderr)
         return 2
     problems, count = check_evidence(ROOT)
     if problems:
