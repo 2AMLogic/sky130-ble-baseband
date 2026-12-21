@@ -42,7 +42,31 @@ def _sha(data):
 
 NETLIST_SHA = _sha(b"netlist")
 ODB_SHA = _sha(b"odb")
-SDF_SHA = _sha(b"sdf")
+
+
+def _sdf(wires):
+    delay = f"(DELAY (ABSOLUTE\n   {wires}\n  ))" if wires else ""
+    return f"""(DELAYFILE
+ (SDFVERSION "3.0")
+ (DESIGN "baseband_top")
+ (DIVIDER .)
+ (TIMESCALE 1ns)
+ (CELL
+  (CELLTYPE "baseband_top")
+  (INSTANCE)
+  {delay}
+ )
+ (CELL
+  (CELLTYPE "buffer")
+  (INSTANCE u1)
+  (DELAY (ABSOLUTE (IOPATH A Z (8:8:8))))
+ )
+)
+""".encode()
+
+
+SDF_BYTES = _sdf("(INTERCONNECT u1.Z u2.A (0))\n   (INTERCONNECT u2.Z out (1:2:3))")
+SDF_SHA = _sha(SDF_BYTES)
 SOURCES = [{"path": path, "sha256": digest, "scope": "repo"} for path, digest in zip(
     [chk.NETLIST, *chk.MODELS], [NETLIST_SHA, _sha(b"primitives"), _sha(b"cells")])]
 SOURCE_HASH = "sha256:" + _sha("".join(e["sha256"] for e in SOURCES).encode())
@@ -93,7 +117,7 @@ def _report(test, *, positive=True, annotated=True):
             "env": {"TOP_GATE_LEVEL": "1", "TOP_CLK_NS": "31.25", "TOP_TEST": test,
                     **({} if positive else {"TOP_NEGATIVE": "1"})},
             "sdf": {"file": {"path": chk.SDF, "scope": "repo", "sha256": "sha256:" + SDF_SHA}, "corner": "typ", "entries": "interconnect",
-                    "annotated": annotated, "partial": True,
+                    "annotated": annotated, "partial": True, "time_unit": "1ns",
                     "dropped": {"timingcheck": {"count": 21035, "reason": "r"},
                                 "iopath_interconnect_only": {"count": 303378, "reason": "r"}}},
         },
@@ -139,7 +163,8 @@ def tree(tmp_path, monkeypatch):
             "extraction": "OpenRCX", "corner": "tt_025C_1v80", "clock_period_ns": 31.25,
             "setup_uncertainty_ns": 0.25, "propagated_clock": True,
             "spef": {"path": "flow/build/post-layout/baseband_top.spef", "sha256": "e" * 64, "bytes": 1},
-            "sdf": {"path": chk.SDF, "sha256": SDF_SHA, "bytes": 3},
+            "sdf": {"path": chk.SDF, "sha256": SDF_SHA, "bytes": len(SDF_BYTES),
+                    "interconnect": {"total": 2, "nonzero_typ": 1}},
             "sta_basis": {"setup_worst_slack_ns": -2.86, "hold_worst_slack_ns": 0.2, "setup_tns_ns": -75.5,
                           "hold_tns_ns": 0.0, "setup_violators": 48, "hold_violators": 0},
             "parasitic_annotation": {"unannotated_drivers": 2720, "partially_unannotated_drivers": 0},
@@ -173,7 +198,8 @@ def tree(tmp_path, monkeypatch):
                 "report_sha256": _sha(rep.read_bytes()),
                 "raw_report_sha256": _sha(rep.read_bytes()), "vpi_errors": 0,
                 "oracle_sha256": chk.oracle_sha256(oracle_files),
-                "sdf_corner": "typ", "sdf_entries": "interconnect",
+                "sdf_corner": "typ", "sdf_entries": "interconnect", "sdf_time_unit": "1ns",
+                "retained_interconnect": 2,
                 "dropped": {"timingcheck": 21035, "iopath_interconnect_only": 303378},
             }
         runs[test] = entry
@@ -261,12 +287,13 @@ def worker(tree, monkeypatch):
         _write(cells, "verilog/" + Path(path).name, Path(path).read_bytes())
     _write(tree, chk.NETLIST, b"netlist")
     _write(tree, chk.ODB, b"odb")
+    _write(tree, "engine.sdf", SDF_BYTES)
     _write(tree, "engine.log", gzip.decompress((REPO / HISTORY / "sdf_export.log.gz").read_bytes()))
     openroad = _write(tree, "bin/openroad", f"""#!/bin/sh
 set -eu
 if [ "$1" = -version ]; then echo '{pins["OPENROAD_VERSION"]}'; exit 0; fi
 test -s "$3"
-printf sdf > {chk.SDF}
+cp engine.sdf {chk.SDF}
 printf spef > {publish.SPEF}
 cat engine.log
 """)
@@ -385,6 +412,93 @@ def test_record_not_bound_to_the_receipt_is_refused(tree, capsys):
 def test_sdf_on_disk_not_the_recorded_one_is_refused(tree, capsys):
     _write(tree, chk.SDF, "(DELAYFILE)\n")
     _fails(capsys, "does not hash to the recorded sha256")
+
+
+@pytest.mark.parametrize("wires,unit,total", [
+    ("", None, 0),
+    ("(INTERCONNECT u1.Z u2.A (1:0:3) (0))", "1ns", 1),
+])
+def test_no_nonzero_interconnect_blocks_publication_and_offline_check(worker, capsys, wires, unit, total):
+    worker.main()
+    previous = snapshot(Path("manifests"))
+    Path("engine.sdf").write_bytes(_sdf(wires))
+    subprocess.run(["bash", "verification/fv/run_post_layout.sh", "sdf"], check=True)
+    receipt = _load(worker.EXPORT_RECEIPT)
+    exported = receipt["sdf_export"]["sdf"]
+    assert exported["interconnect"] == {"total": total, "nonzero_typ": 0}
+
+    for path in (worker.SCRATCH / "reports").glob("*.json"):
+        report = _load(path)
+        report["provenance"]["sdf_sha256"] = exported["sha256"]
+        report["environment"]["sdf"]["file"]["sha256"] = "sha256:" + exported["sha256"]
+        report["environment"]["sdf"]["time_unit"] = unit
+        _resave(path, report)
+    with pytest.raises(SystemExit) as exc:
+        worker.main()
+    out = capsys.readouterr()
+    diagnostic = "retained delay unit" if unit is None else "at least one nonzero typical delay"
+    assert diagnostic in f"{exc.value}\n{out.err}"
+    assert snapshot(Path("manifests")) == previous
+
+    # Assemble the same digest-bound record offline as if it had been cited.
+    record = _load(chk.RECORD)
+    record["sdf_export"]["sdf"] = exported
+    archive = Path(record["archive"])
+    (archive / "export.json").write_bytes(worker.EXPORT_RECEIPT.read_bytes())
+    for runs in record["runs"].values():
+        for run in runs.values():
+            dest = Path(run["report"])
+            dest.write_bytes((worker.SCRATCH / "reports" / dest.name).read_bytes())
+            run["retained_interconnect"] = total
+            run["sdf_time_unit"] = unit
+    _refresh(worker.ROOT, record)
+    shutil.rmtree(worker.SCRATCH)
+    out = _fails(capsys, "at least one nonzero typical delay")
+    if unit is None:
+        assert "retained delay unit" in out.err
+
+
+def test_missing_retained_time_unit_is_refused_with_nonzero_export(tree, capsys):
+    path = chk.REPORTS / "top_le1m_tx.json"
+    report = _load(path)
+    del report["environment"]["sdf"]["time_unit"]
+    _resave(path, report)
+    record = _load(chk.RECORD)
+    record["runs"]["top_le1m_tx"]["positive"]["sdf_time_unit"] = None
+    _refresh(tree, record)
+    _fails(capsys, "retained delay unit")
+
+
+def test_retained_interconnect_accounts_for_zero_delay_drops(worker, capsys):
+    path = worker.SCRATCH / "reports" / "top_le1m_tx.json"
+    report = _load(path)
+    dropped = report["environment"]["sdf"]["dropped"]
+    name = "zero_delay_alias_port_interconnect"
+    dropped[name] = {"count": 1, "reason": "zero-delay output alias"}
+    _resave(path, report)
+    worker.main()
+    run = _load(chk.RECORD)["runs"]["top_le1m_tx"]["positive"]
+    assert run["retained_interconnect"] == 1
+    assert chk.main([]) == 0
+
+    dropped[name]["count"] = 2
+    _resave(path, report)
+    with pytest.raises(SystemExit):
+        worker.main()
+    assert "fewer retained INTERCONNECT entries" in capsys.readouterr().err
+
+
+def test_interconnect_coverage_must_match_sdf_bytes(worker, capsys):
+    worker.main()
+    record = _load(chk.RECORD)
+    coverage = record["sdf_export"]["sdf"]["interconnect"]
+    coverage["nonzero_typ"] = 2
+    _resave(chk.RECORD, record)
+    path = Path(record["archive"]) / "export.json"
+    receipt = _load(path)
+    receipt["sdf_export"]["sdf"]["interconnect"] = coverage
+    _resave(path, receipt)
+    _fails(capsys, "INTERCONNECT coverage differs from the SDF on disk")
 
 
 def test_manifest_citation_or_hash_drift_is_refused(tree, capsys):

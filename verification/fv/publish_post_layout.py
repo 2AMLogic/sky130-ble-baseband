@@ -161,7 +161,7 @@ def stage_evidence(stage, archive):
                 "report_sha256": digest,
                 "raw_report_sha256": digest,
                 "oracle_sha256": run_oracle,
-                **chk.annotation_summary(report["environment"]["sdf"]),
+                **chk.annotation_summary(report["environment"]["sdf"], record["sdf_export"].get("sdf")),
                 "vpi_errors": archive_run_logs(name, stage / archive / name, problems),
                 "sim_time_ns": report["tests"][0].get("sim_time_ns"),
                 "real_time_s": report["tests"][0].get("real_time_s"),

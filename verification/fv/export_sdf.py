@@ -106,7 +106,7 @@ def export(openroad, pdk_root):
         "clock_period_ns": 31.25, "setup_uncertainty_ns": 0.25, "propagated_clock": True,
         "extraction": "OpenRCX extract_parasitics (flow/pnr/rcx_patterns.rules) -> write_spef -> "
                       "read_spef -> write_sdf -divider . -include_typ",
-        "sdf": entry(sdf), "spef": entry(SPEF), "scripts": scripts,
+        "sdf": chk.sdf_entry(sdf), "spef": entry(SPEF), "scripts": scripts,
         "sta_basis": basis, "parasitic_annotation": counts,
         "transcript": {"sha256": chk.sha256(log)}}}
     pending = RECEIPT.with_suffix(".tmp")

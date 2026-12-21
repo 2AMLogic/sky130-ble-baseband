@@ -16,8 +16,8 @@ klt, OpenROAD, the PDK or a simulator. It fails unless:
   report is the run of one of them: a well-formed klt functional-
   verification envelope with no absolute host path whose `environment.sdf`
   says `annotated: true`, at the recorded corner, on the `interconnect`
-  population, with the IOPATH entries klt set aside counted, and with the
-  gate-level bench environment the request carries. Its ordered sources
+  population, with a retained delay time unit and a nonzero typical
+  interconnect delay in the digest-bound export. Its ordered sources
   and canonical request digest match the inputs. Its archived build and
   simulation logs match klt's digests and contain no annotation failures;
 - every run is bound to the bench, harness and trace oracles it executed
@@ -71,8 +71,18 @@ GL_ENV = {"TOP_GATE_LEVEL": "1", "TOP_CLK_NS": "31.25"}
 SCHEMA = "sky130-ble-baseband.post_layout/1"
 # The dropped classes klt may report on this run besides the requested one;
 # each is a zero-delay or simulator-side class that changes no applied delay.
-BENIGN_DROPPED = ("timingcheck", "zero_delay_alias_port_interconnect",
-                  "zero_delay_physical_only_interconnect", "zero_delay_bus_port_source_interconnect")
+ZERO_DELAY_INTERCONNECT_DROPS = ("zero_delay_alias_port_interconnect",
+                                 "zero_delay_physical_only_interconnect",
+                                 "zero_delay_bus_port_source_interconnect")
+BENIGN_DROPPED = ("timingcheck", *ZERO_DELAY_INTERCONNECT_DROPS)
+SDF_TIME_UNIT = re.compile(r"(?:1|10|100)(?:s|ms|us|ns|ps|fs)")
+SDF_INTERCONNECT_TOKEN = re.compile(
+    rb'"(?:[^"\\]|\\.)*"|//[^\r\n]*|/\*[\s\S]*?\*/|\(\s*(INTERCONNECT)(?=\s)'
+)
+SDF_INTERCONNECT_BODY = re.compile(
+    rb"\s+(?:\\.|[^\s()\\])+\s+(?:\\.|[^\s()\\])+\s*((?:\([^()]*\)\s*)+)\)"
+)
+SDF_DELAY_VALUE = re.compile(rb"\(([^()]*)\)")
 
 
 # The files whose content decides a post-layout verdict besides the netlist,
@@ -133,6 +143,35 @@ def sha256(path, opener=open):
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def sdf_entry(path):
+    """Hash the OpenROAD export and count arcs with positive typ delay in those exact bytes."""
+    data = path.read_bytes()
+    total = nonzero_typ = 0
+    for token in SDF_INTERCONNECT_TOKEN.finditer(data):
+        if token[1] is None:
+            continue  # quoted header or comment
+        entry = SDF_INTERCONNECT_BODY.match(data, token.end())
+        if entry is None:
+            raise ValueError(f"unreadable INTERCONNECT entry at byte {token.start()}")
+        total += 1
+        delays = SDF_DELAY_VALUE.findall(entry[1])
+        # OpenROAD emits flat delvals. A scalar applies at every corner, and
+        # an omitted typ value in a min:typ:max triple supplies no typ delay.
+        typical = [v.split(b":", 2)[1] if v.count(b":") == 2 else v for v in delays]
+        if any(0 < float(v) < float("inf") for v in typical if v.strip()):
+            nonzero_typ += 1
+    return {"path": path.as_posix(), "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data),
+            "interconnect": {"total": total, "nonzero_typ": nonzero_typ}}
+
+
+def interconnect_coverage(sdf):
+    coverage = sdf.get("interconnect") if isinstance(sdf, dict) else None
+    if (isinstance(coverage, dict) and is_count(coverage.get("total"))
+            and is_count(coverage.get("nonzero_typ")) and coverage["nonzero_typ"] <= coverage["total"]):
+        return coverage
+    return None
 
 
 def load(path, problems, what):
@@ -242,7 +281,24 @@ def record_problems(record, problems, evidence_root):
         if not isinstance(entry, dict) or entry.get("path") != path:
             problems.append(f"{RECORD}: sdf_export.{key} must be a record for {path}")
         else:
-            _entry_problems(f"sdf_export.{key}", entry, problems)
+            _entry_problems(f"sdf_export.{key}", entry, problems, on_disk=key != "sdf")
+    sdf = export.get("sdf")
+    coverage = interconnect_coverage(sdf)
+    if coverage is None or coverage["nonzero_typ"] == 0:
+        problems.append(f"{RECORD}: sdf_export.sdf must record INTERCONNECT coverage with "
+                        "at least one nonzero typical delay")
+    sdf_path = ROOT / SDF
+    if isinstance(sdf, dict) and sdf_path.is_file():
+        try:
+            actual = sdf_entry(sdf_path)
+        except (OSError, ValueError) as exc:
+            problems.append(f"{RECORD}: sdf_export.sdf is unreadable ({exc})")
+        else:
+            if actual["sha256"] != sdf.get("sha256"):
+                problems.append(f"{RECORD}: sdf_export.sdf on disk does not hash to the recorded sha256")
+            elif actual["bytes"] != sdf.get("bytes") or actual["interconnect"] != coverage:
+                problems.append(f"{RECORD}: sdf_export.sdf size or INTERCONNECT coverage differs "
+                                "from the SDF on disk")
     archive = archive_path(record)
     if archive is None:
         problems.append(f"{RECORD}: expected a run directory under flow/pnr/records")
@@ -343,10 +399,17 @@ def deliberate_mismatch(test, message):
     return (got[0] ^ 1) == expected[0] and got[1:] == expected[1:]
 
 
-def annotation_summary(sdf):
+def annotation_summary(sdf, export_sdf):
     dropped = sdf["dropped"]
     counts = {k: v.get("count") for k, v in dropped.items() if isinstance(v, dict)}
-    return {"sdf_corner": sdf.get("corner"), "sdf_entries": sdf.get("entries"), "dropped": counts}
+    summary = {"sdf_corner": sdf.get("corner"), "sdf_entries": sdf.get("entries"),
+               "sdf_time_unit": sdf.get("time_unit"), "dropped": counts}
+    coverage = interconnect_coverage(export_sdf)
+    # The allow-listed interconnect drops have zero delay at every corner.
+    zero_delay_drops = [counts.get(k, 0) for k in ZERO_DELAY_INTERCONNECT_DROPS]
+    if coverage is not None and all(is_count(n) for n in zero_delay_drops):
+        summary["retained_interconnect"] = coverage["total"] - sum(zero_delay_drops)
+    return summary
 
 
 def log_problems(label, env, run, archive, name, evidence_root, problems):
@@ -409,6 +472,9 @@ def report_problems(label, rep, record, test, positive, problems):
         if sdf.get("entries") != "interconnect":
             problems.append(f"{label}: environment.sdf.entries is {sdf.get('entries')!r}, expected "
                             f"'interconnect' (the supported population on the sky130 models)")
+        time_unit = sdf.get("time_unit")
+        if not isinstance(time_unit, str) or not SDF_TIME_UNIT.fullmatch(time_unit):
+            problems.append(f"{label}: environment.sdf.time_unit must name the retained delay unit")
         dropped = sdf.get("dropped")
         if not isinstance(dropped, dict):
             problems.append(f"{label}: environment.sdf.dropped is {dropped!r}, expected an object")
@@ -423,6 +489,11 @@ def report_problems(label, rep, record, test, positive, problems):
                                     f"changes or hides delay")
                 elif cls != "iopath_interconnect_only" and (not isinstance(entry, dict) or not is_count(entry.get("count"))):
                     problems.append(f"{label}: environment.sdf.dropped.{cls} has no count")
+            coverage = interconnect_coverage(sdf_record)
+            retained = annotation_summary(sdf, sdf_record).get("retained_interconnect")
+            if coverage is not None and retained is not None and retained < coverage["nonzero_typ"]:
+                problems.append(f"{label}: reported zero-delay drops leave fewer retained INTERCONNECT "
+                                "entries than the export's nonzero typical count")
     got_env = env.get("env") if isinstance(env.get("env"), dict) else {}
     for key, want in {**GL_ENV, "TOP_TEST": test}.items():
         if got_env.get(key) != want:
@@ -473,6 +544,8 @@ def check_evidence(evidence_root):
             problems.append(f"{RECORD}: oracle does not match the bench, harness and trace-oracle files "
                             "of this checkout (a bench or oracle edit after the runs; re-run and re-record)")
     archive = archive_path(record) if isinstance(record, dict) else None
+    export = record.get("sdf_export") if isinstance(record, dict) else None
+    export_sdf = export.get("sdf") if isinstance(export, dict) else None
     rtl = load(ROOT / RTL_TOP, problems, "the pre-layout top report")
     tests = [t.get("name") for t in rtl.get("tests", [])] if isinstance(rtl, dict) else []
     if len(tests) < 1 or len(set(tests)) != len(tests):
@@ -521,7 +594,7 @@ def check_evidence(evidence_root):
                     log_problems(path, env, run, archive, test + suffix, evidence_root, problems)
                 sdf = env.get("sdf")
                 if isinstance(sdf, dict) and isinstance(sdf.get("dropped"), dict):
-                    for key, value in annotation_summary(sdf).items():
+                    for key, value in annotation_summary(sdf, export_sdf).items():
                         if run.get(key) != value:
                             problems.append(f"{path}: recorded {key} differs from the report")
             want_oracle = record.get("oracle", {}).get("sha256") if isinstance(record, dict) \
