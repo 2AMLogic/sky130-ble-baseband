@@ -22,7 +22,7 @@ cd "$(dirname "$0")/../.."
 
 # The klt pin below is scanned by verification/tool_pins.py and must equal the
 # version .github/workflows/signoff.yml installs.
-KLT_PIN="klayout-tools==0.9.2"
+KLT_PIN="klayout-tools==0.10.0"
 KLAYOUT_PIN=$(sed -n 's/^KLAYOUT_PIN="\([^"]*\)"$/\1/p' flow/pnr/run.sh)
 REQUEST=flow/lvs/request.json
 SCRATCH=flow/build/lvs
