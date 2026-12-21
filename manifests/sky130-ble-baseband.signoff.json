@@ -749,29 +749,29 @@
           "input_verified": null
         },
         {
-          "citation": "manifests/reports/sta/estimate.json",
+          "citation": "manifests/reports/sta/routed.json",
           "status": "unmet",
           "reason": "check_failed",
-          "content_hash": "sha256:11953b6029b9454f81386f546f5be4b225e026460eaee8613b36325431af905e",
+          "content_hash": "sha256:453883fc6456d8d50b7c3c55666d5f22328004bb7a7aa834a547fef6e197bb0f",
           "input_verified": null
         }
       ],
       "detail": {
         "cited_evidence": {
-          "file": "manifests/reports/sta/estimate.json",
+          "file": "manifests/reports/sta/routed.json",
           "command": null,
           "kind": "sta",
           "check_status": "ok",
-          "content_hash": "sha256:11953b6029b9454f81386f546f5be4b225e026460eaee8613b36325431af905e",
+          "content_hash": "sha256:453883fc6456d8d50b7c3c55666d5f22328004bb7a7aa834a547fef6e197bb0f",
           "input_verified": null,
           "exit_status": 0,
           "detail": {
-            "geometry_source": "netlist_estimate"
+            "geometry_source": "routed"
           }
         },
         "content_hash_pin": "verified",
         "failed_citations": [
-          "manifests/reports/sta/estimate.json"
+          "manifests/reports/sta/routed.json"
         ]
       }
     },

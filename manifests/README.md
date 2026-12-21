@@ -52,18 +52,23 @@ rather than from prose.
   `make fv-check` (part of `make lint`) re-validates the report shapes and
   outcomes and checks that no report contains an absolute host path.
   Regenerate everything with `make fv-reports`.
-- **`reports/sta/estimate.json`** — the committed item-5 timing evidence: a
-  `klt sta` report of the as-built routed netlist at the six Used corners
-  under the section-2 constraints (`geometry_source: netlist_estimate`: no
-  placement or routing parasitics). The estimate records setup failures at both slow corners. The
-  six-corner routed-DEF run is tracked in #42. The request is
-  `flow/sta/estimate.json`, the run record `flow/sta/records/estimate/`, and
-  the [STA record](../flow/sta/README.md) has the result. `make sta-check`
-  (part of `make lint`; `flow/sta/run.sh check` in CI) re-reads the cited
-  report against its request, the route-outputs receipt, the Liberty record,
-  the citation and the record's digest of the report's own bytes, and refuses
-  a request that drops a corner or relaxes a constraint. Regenerate with
-  `make sta-estimate` and `make sta-record STEM=estimate`.
+- **`reports/sta/routed.json`** — the committed item-5 timing evidence: a
+  `klt sta` report of the routed DEF at the six Used corners under the
+  section-2 constraints (`geometry_source: routed`: the routed geometry with
+  its clock tree, no SPEF). It records setup failures at both slow corners.
+  The request is `flow/sta/request.json`, the run record
+  `flow/sta/records/routed/`, and the [STA record](../flow/sta/README.md) has
+  the result. `make sta-check` (part of `make lint`; `flow/sta/run.sh check`
+  in CI) re-reads the cited report against its request, the route-outputs
+  receipt, the Liberty record, the citation and the record's digest of the
+  report's own bytes, and refuses a request that drops a corner or relaxes a
+  constraint. Regenerate with `make sta` and `make sta-record STEM=routed`.
+  **`reports/sta/estimate.json`** is the netlist estimate of the as-built
+  netlist (`geometry_source: netlist_estimate`), the cited evidence until the
+  routed report was recorded and since then a reference that `make sta-check`
+  still validates against `flow/sta/estimate.json`. To refresh both reports,
+  publish the estimate first and the routed report last, as described under
+  [The item-5 STA evidence changed](#the-item-5-sta-evidence-changed).
 - **`sky130-ble-baseband.signoff.json`** — the **verdict of record**:
   committed output of the command below. Never hand-edit it. Today item 5
   reads `unmet` / `check_failed`: the 22 functional reports are cited and
@@ -305,9 +310,22 @@ CI's flow job re-runs the benches themselves on every PR.
 
 ### The item-5 STA evidence changed
 
+If you also need to refresh the optional netlist estimate, do that first.
+`make sta-estimate` alone leaves the result in scratch. Publishing it
+replaces the item-5 STA citation with the estimate until the routed report
+is published again.
+
 ```console
-make sta-estimate              # klt sta flow/sta/estimate.json; needs the artifact broker and the pinned OpenROAD
-make sta-record STEM=estimate  # report, run record, citation and verdict of record
+make sta-estimate
+make sta-record STEM=estimate
+```
+
+For signoff, run STA on the routed DEF with the pinned OpenROAD and publish
+the completed run. This leaves item 5 citing `reports/sta/routed.json`.
+
+```console
+make sta
+make sta-record STEM=routed
 ```
 
 `make sta-record` runs `flow/sta/publish.py`, which validates the scratch
@@ -316,11 +334,20 @@ as klt wrote it, writes `flow/sta/records/<STEM>/record.json` with every
 corner's Tcl and transcript, pins the citation's `content_hash` to the
 artifact digest the route-outputs receipt gives (`provenance.input.content_hash`
 is what the grader compares for a `klt sta` citation), and regenerates the
-verdict of record from a stage without `flow/build/`. `make sta` is the same
-for the routed-DEF request; at klt 0.9.2 it does not complete, and
-`flow/sta/run.sh record routed --failed <name>` records the attempt without
-touching the manifest. `make sta-check` then re-validates everything but the
-run. The [STA record](../flow/sta/README.md) describes both requests.
+verdict of record from a stage without `flow/build/`. The recorded report
+becomes the citation under item 5 in place of the other geometry's. The
+publisher refuses an estimate that closes timing. `make sta-check` validates
+the cited report and its run record, and checks each other committed STA
+report against its request.
+
+If the routed run fails after starting the engine, archive the failure
+under a new record name. This preserves the last published citation.
+
+```console
+flow/sta/run.sh record routed --failed NAME
+```
+
+The [STA record](../flow/sta/README.md) describes both requests.
 
 ### A hygiene artifact changed
 
