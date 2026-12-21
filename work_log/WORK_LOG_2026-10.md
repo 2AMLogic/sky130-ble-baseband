@@ -2,6 +2,18 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-21
+
+- **PR #27**: Bump Repo Skills 0.24.3 -> 0.24.7
+- **PR #13**: ci: add T1 block manifest and klt signoff freshness workflow
+- **Issue #4** (closed): Commit a T1 block manifest and a klt signoff CI job (T1 item 10)
+
+### 2026-10-20
+
+- **PR #26**: build: point package.json test/lint/check scripts at Makefile targets
+- **Issue #22** (closed): Make package.json placeholder scripts honest: test/lint/check:ci always exit 0
+- **PR #17**: feat(flow): pinned cocotb, lint and Yosys smoke flow on a placeholder LFSR
+- **Issue #3** (closed): Bring up the digital flow on a placeholder: cocotb + Icarus, lint, Yosys to sky130_fd_sc_hd (T1 item 9 groundwork)
 ### 2026-10-18
 - **PR #21**: docs(spec): ratify spec revision 1 with timing, L_dig, area and bit-exactness
 - **PR #20**: docs(spec): clarify host-interface interrupt gating, add ERR_STATUS and TX_LENGTH

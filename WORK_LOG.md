@@ -9,6 +9,29 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-21
+- **PR #383**: docs: refresh the roadmap to 2026-12-21
+- **PR #382**: docs(lvs): record the klt 0.10.0 signoff run and its measured stages
+- **PR #381**: feat(fv): add a bounded single-request pilot to the post-layout flow
+- **PR #380**: refactor: share signoff staging and grading between STA and LVS
+- **PR #377**: feat(fv): add the post-layout SDF flow and the gate-level top harness
+- **PR #378**: feat(lvs): add the item-4 LVS driver, request and evidence checker
+- **PR #376**: feat(sta): publish and cite the routed-DEF six-corner STA report
+- **Issue #379** (closed): Share signoff staging and grading between STA and LVS publishers
+
+### 2026-12-20
+- **PR #375**: chore(signoff): bump the klayout-tools pin to 0.10.0 and refresh its evidence
+- **PR #374**: feat(sta): add multi-corner STA flow and cite the six-corner estimate
+- **PR #370**: feat(pnr): commit the routed baseband_top as OASIS with the item-2 evidence
+- **PR #369**: docs(pnr): record the first completed full-top route
+- **PR #368**: fix(pnr): hand the OpenROAD shim's hook to the engine on standard input
+- **PR #367**: feat(pnr): apply the platform's global-route settings through the OpenROAD shim
+- **PR #366**: chore: drop the Yosys prerequisite from RTL test and lint targets
+- **PR #364**: feat(pnr): add place-and-route driver and route-attempt evidence
+- **Issue #372** (closed): Bump the klayout-tools pin to 0.10.0 so the routed-DEF klt sta signoff run completes
+- **Issue #39** (closed): T1 item 2 (layout): committed OpenROAD place-and-route flow and routed GDS of the baseband top
+- **Issue #365** (closed): Remove the Yosys prerequisite from RTL test and lint CI
+
 ### 2026-12-19
 - **PR #360**: feat: declare item 6 coverage gaps for BER and PER sweeps
 - **Issue #37** (closed): T1 item 1 (design sources): baseband RTL (LE 1M TX/RX first, then 802.15.4, framing, timers, host interface) and its synthesized sky130_fd_sc_hd netlist
@@ -347,15 +370,3 @@ triage role. Newest first.
 - **PR #33**: feat(sim): CM-A channel, integer LE 1M receiver and seeded BER sweep
 - **Issue #31** (closed): sim: CM-A channel model and a fixed-point non-coherent LE 1M receiver with a seeded BER sweep harness (Clopper-Pearson stop rule)
 
-### 2026-10-21
-
-- **PR #27**: Bump Repo Skills 0.24.3 -> 0.24.7
-- **PR #13**: ci: add T1 block manifest and klt signoff freshness workflow
-- **Issue #4** (closed): Commit a T1 block manifest and a klt signoff CI job (T1 item 10)
-
-### 2026-10-20
-
-- **PR #26**: build: point package.json test/lint/check scripts at Makefile targets
-- **Issue #22** (closed): Make package.json placeholder scripts honest: test/lint/check:ci always exit 0
-- **PR #17**: feat(flow): pinned cocotb, lint and Yosys smoke flow on a placeholder LFSR
-- **Issue #3** (closed): Bring up the digital flow on a placeholder: cocotb + Icarus, lint, Yosys to sky130_fd_sc_hd (T1 item 9 groundwork)
