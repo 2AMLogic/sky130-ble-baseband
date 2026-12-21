@@ -12,6 +12,13 @@ committed request is checked against the same policy so an edited request
 cannot drop a pin or add an option unnoticed, the citation rule is driven on a
 manifest (a report bound to another stream is never citable) and the record
 rule on the report's own bytes.
+
+The publisher is then driven on a checkout of the fixture evidence whose
+grader alone is a stub: two publications select their own records,
+verdict-only mode regenerates the verdict of record from the tracked files
+alone, the driver's own uncommitted inputs still reach the staged checker,
+and a missing citation, a failing staged checker or a grader exit outside
+0 and 3 is refused with the installed evidence and verdict byte-unchanged.
 """
 
 import copy
@@ -21,6 +28,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -372,7 +380,11 @@ def test_only_the_declared_lef_can_supply_missing_pins():
     _fails(report, message="lef_path")
 
 
-def test_second_publication_selects_its_own_record(tmp_path, fixture_tree, monkeypatch):
+@pytest.fixture
+def lvs_publication(tmp_path, fixture_tree, monkeypatch):
+    """A git checkout of the fixture evidence with a completed run under it. The staged checker
+    and the publisher run normally; the external grader alone is a stub, which touches
+    flow/build/lvs/grader-ran when it runs and returns the `grade` below."""
     monkeypatch.syspath_prepend(ROOT)
     from flow.lvs import publish
 
@@ -395,17 +407,89 @@ def test_second_publication_selects_its_own_record(tmp_path, fixture_tree, monke
     report = _report()
     execution = {"request_sha256": hashlib.sha256(lvs_check.REQUEST.read_bytes()).hexdigest(),
                  "tools": publish._tools(report), "flow": {}}
-    # The staged checker and publisher run normally. Only the external grader is stubbed.
     grade = {"items": [{"tier": "T1", "id": 4, "status": "met"}]}
-    grader = [sys.executable, "-c", f"print({json.dumps(grade)!r})"]
+    ran = tmp_path / publish.SCRATCH / "grader-ran"
+    grader = [sys.executable, "-c",
+              f"import pathlib; pathlib.Path({str(ran)!r}).touch(); print({json.dumps(grade)!r})"]
+    return SimpleNamespace(publish=publish, execution=execution, grade=grade, grader=grader, ran=ran, report=report)
+
+
+def _publish(lvs_publication, grader=None, day="2026-12-20"):
+    """Publish the completed run as started on DAY, then track what it installed."""
+    lvs_publication.execution["started_utc"] = day + "T01:02:03Z"
+    _write(lvs_publication.publish.COMPLETED, "execution.json", lvs_publication.execution)
+    lvs_publication.publish.publish(lvs_publication.grader if grader is None else grader)
+    subprocess.run(["git", "add", "."], check=True)
+
+
+def _installed():
+    """The bytes of every file an LVS publication installs."""
+    files = [lvs_check.REPORT, lvs_check.MANIFEST, lvs_check.CURRENT, *lvs_check.RECORDS.rglob("*"),
+             Path("manifests/sky130-ble-baseband.signoff.json")]
+    return {path: path.read_bytes() for path in files if path.is_file()}
+
+
+def test_second_publication_selects_its_own_record(lvs_publication):
+    report = lvs_publication.report
     for day in ("2026-12-20", "2026-12-21"):
-        execution["started_utc"] = day + "T01:02:03Z"
-        _write(completed, "execution.json", execution)
-        publish.publish(grader)
+        _publish(lvs_publication, day=day)
         subprocess.run(["bash", "flow/lvs/run.sh", "check"], check=True)
         assert json.loads(lvs_check.CURRENT.read_text()) == {"date": day}
         record = json.loads((lvs_check.RECORDS / day / "record.json").read_text())
         assert record["warnings"] == sorted(report["category_counts"])
         assert record["warning_counts"] == report["category_counts"]
-        subprocess.run(["git", "add", "."], check=True)
     assert len(list(lvs_check.RECORDS.glob("*/record.json"))) == 2
+
+
+def test_verdict_of_record_regenerates_from_the_tracked_files(lvs_publication):
+    publish = lvs_publication.publish
+    _publish(lvs_publication)
+    installed = _installed()
+    publish.VERDICT.unlink()
+    lvs_publication.ran.unlink()
+    publish.regenerate_verdict(lvs_publication.grader)
+    assert json.loads(publish.VERDICT.read_text()) == lvs_publication.grade
+    # The committed record is the one the tracked files reproduce; the evidence did not move.
+    assert {path: path.read_bytes() for path in installed} == installed
+    assert lvs_publication.ran.exists()
+    assert not list(publish.SCRATCH.glob("lvs-publish-*"))
+
+
+def test_untracked_driver_inputs_reach_the_staged_checker(lvs_publication):
+    publish, grade = lvs_publication.publish, lvs_publication.grade
+    # A run recorded before its driver is committed: the index holds none of the driver's inputs.
+    subprocess.run(["git", "rm", "-q", "--cached", *map(str, publish.DRIVER)], check=True)
+    tracked = set(subprocess.check_output(["git", "ls-files"], text=True).split())
+    assert not {path.as_posix() for path in publish.DRIVER} & tracked
+    # The grader runs in the stage, so it can report which driver inputs stood beside the evidence.
+    listing = "{**" + repr(grade) + ", 'staged': sorted(os.listdir('flow/lvs'))}"
+    grader = [sys.executable, "-c", f"import json, os; print(json.dumps({listing}))"]
+    _publish(lvs_publication, grader=grader)
+    assert {path.name for path in publish.DRIVER} <= set(json.loads(publish.VERDICT.read_text())["staged"])
+    subprocess.run(["bash", "flow/lvs/run.sh", "check"], check=True)
+
+
+@pytest.mark.parametrize("failure", ["missing_citation", "failing_checker", "grader_exit"])
+def test_refused_publication_leaves_installed_evidence_intact(lvs_publication, failure):
+    publish, grader = lvs_publication.publish, lvs_publication.grader
+    _publish(lvs_publication)
+    exception, message, graded = subprocess.CalledProcessError, "exit status 2", True
+    if failure == "missing_citation":
+        # The publisher rewrites item 4 alone; a citation under another item reaches the stage as cited.
+        _write(lvs_check.ROOT, lvs_check.MANIFEST, _changed(_manifest(), **{"evidence.5": [
+            {"file": "manifests/reports/sta/routed.json", "content_hash": "sha256:" + "0" * 64}]}))
+        exception, message, graded = SystemExit, "cites files the index does not track", False
+    elif failure == "failing_checker":
+        # The item-2 citation is the staged checker's to verify, not the publisher's.
+        _write(lvs_check.ROOT, lvs_check.MANIFEST,
+               _changed(_manifest(), **{"evidence.2.content_hash": "sha256:" + "1" * 64}))
+        exception, message, graded = subprocess.CalledProcessError, "flow/lvs/run.sh', 'check", False
+    else:
+        code = f"import pathlib; pathlib.Path({str(lvs_publication.ran)!r}).touch(); raise SystemExit(2)"
+        grader = [sys.executable, "-c", code]
+    installed = _installed()
+    lvs_publication.ran.unlink()
+    with pytest.raises(exception, match=message):
+        publish.publish(grader)
+    assert lvs_publication.ran.exists() is graded
+    assert {path: path.read_bytes() for path in installed} == installed

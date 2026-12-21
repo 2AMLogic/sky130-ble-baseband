@@ -33,6 +33,7 @@ from pathlib import Path
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "pnr")]
 import attest  # noqa: E402
+import signoff  # noqa: E402
 import sta_check  # noqa: E402
 
 ROOT = sta_check.ROOT
@@ -206,49 +207,10 @@ def publish(klt, stem):
 
 
 def _stage_and_grade(klt, files, outbox):
-    """Grade a staged tree of the tracked files plus FILES from OUTBOX (the working tree when
-    OUTBOX is None) and none of flow/build/; return the grade, klt signoff's exit status and
-    the stage, which attest.publish then installs."""
-    SCRATCH.mkdir(parents=True, exist_ok=True)
-    stage = Path(tempfile.mkdtemp(prefix="sta-publish-", dir=SCRATCH)).resolve()
-    subprocess.run(["git", "init", "-q", str(stage)], check=True)
-    tracked = subprocess.check_output(["git", "ls-files", "-z"])
-    for entry in filter(None, tracked.split(b"\0")):
-        path = Path(os.fsdecode(entry))
-        if path in files or not (ROOT / path).exists():
-            continue
-        dest = stage / path
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / path, dest, follow_symlinks=False)
-    for path in files:
-        (stage / path).parent.mkdir(parents=True, exist_ok=True)
-        source = (outbox / path) if outbox is not None and (outbox / path).exists() else ROOT / path
-        if path != VERDICT and source.exists():  # the verdict is written by the grading run
-            shutil.copy2(source, stage / path)
-    manifest = json.loads((stage / MANIFEST).read_text())
-
-    def cited(node):
-        if isinstance(node, dict):
-            for key, value in node.items():
-                if key == "file" and isinstance(value, str):
-                    yield value
-                else:
-                    yield from cited(value)
-        elif isinstance(node, list):
-            for value in node:
-                yield from cited(value)
-
-    untracked = sorted({path for path in cited(manifest.get("evidence")) if not (stage / path).exists()})
-    if untracked:
-        shutil.rmtree(stage, ignore_errors=True)
-        _fail(f"the manifest cites files the index does not track: {untracked}; git add them first")
-    subprocess.run(["bash", "flow/sta/run.sh", "check"], cwd=stage, check=True)
-    with (stage / VERDICT).open("w") as output:
-        result = subprocess.run([*klt, "signoff", "--manifest", str(MANIFEST), "--format", "json"],
-                                cwd=stage, stdout=output, check=False)
-    if result.returncode not in (0, 3):
-        result.check_returncode()
-    return json.loads((stage / VERDICT).read_text()), result.returncode, stage
+    """The staging and grading flow/pnr/signoff.py shares with the LVS publisher; flow/sta/run.sh
+    check is the checker the stage runs, and every staged input comes from the index or OUTBOX."""
+    return signoff.stage_and_grade(klt, files, outbox, root=ROOT, scratch=SCRATCH, manifest=MANIFEST,
+                                   verdict=VERDICT, check=["bash", "flow/sta/run.sh", "check"], fail=_fail)
 
 
 def regenerate_verdict(klt):
