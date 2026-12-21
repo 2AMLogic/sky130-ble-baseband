@@ -5,7 +5,8 @@ This directory holds the T1 item-4 compare: the committed stream
 route that wrote it, with every standard cell a pin-only black box and the
 library's four supply pins each declared. **No report is committed yet.**
 A three-cell routed control passes both comparisons with the pinned tools.
-The full layout's extraction is still outstanding ([Measured](#measured)).
+The full layout's extraction completes with klt 0.10.0; its compare has not
+yet finished inside one builder session ([Measured](#measured)).
 Item 4 in the verdict of record remains `unmet` / `no_evidence`.
 
 ## What the compare establishes, and what it does not
@@ -168,13 +169,34 @@ same stream running beside it), klt 0.9.2 with KLayout 0.30.14:
 | `flow/lvs/run.sh lvs`, `record` and `check` on a scratch clone, a stand-in `klt` answering `lvs` with a report of the committed request | `lvs` retained the run under `completed/`; `record` published the report, the record, the item-4 citation and the regenerated verdict of record, in which `klt signoff` 0.9.2 grades T1 item 4 `met` with `input_verified: true` (5 of 11 T1 items); `check` passed on the published tree. Two driver defects were found this way and fixed: the execution record took the driver's own lock before klt started, and the publisher indexed its citation strings as objects. |
 
 The heartbeat names the stage but not a stage fraction, so a slow extraction
-and a hung one differ only by the clock. The previous builder attempt on
-#41 ended at the three-hour step timeout without a report.
+and a hung one differ only by the clock.
+
+The signoff run itself (`flow/lvs/run.sh lvs`, the committed request) with
+klt 0.10.0 and KLayout 0.30.14, on a shared 16-vCPU worker at load 11–30,
+stopped at the builder step deadline. Its execution record and progress
+output are in `records/2026-12-21-klt-0.10.0-attempt/`:
+
+| Step | Result |
+|---|---|
+| `read_layout` | 7.2 s |
+| `device_extraction`: `l2n_extract_netlist`, which 0.10.0 reports as a stage of its own | 287 s |
+| The same, after `extract_netlist()` returned: a 30 s heartbeat up to 2,905 s in stage, then no heartbeat to the stage's end | 4,249 s in total; peak RSS 8.5 GiB, one core at 85–97 % |
+| The compare against the as-built netlist, which reports no stage | still running 65 min after `extract_layout finished` when stopped; RSS flat at 8.1 GiB |
+
+So the stage that did not complete in 157 min at 0.9.2 completes at 0.10.0,
+and what remains unbounded is the compare. The heartbeat is a Python thread,
+so a KLayout call that holds the interpreter silences it: `extract_netlist()`
+announces that it will, and the stretch from 2,905 s to the end of
+`device_extraction` did not. Nothing at all is reported after
+`extract_layout finished`. Builder attempts on #41 have ended at the
+three-hour step timeout without a report: the earlier ones at 0.9.2 inside
+the extraction, this one inside the compare.
 
 ## What remains
 
 1. `flow/lvs/run.sh lvs` in a session that can hold the extraction and the
-   compare, then `flow/lvs/run.sh record`. Check `power_connectivity` and
+   compare (72 min of extraction on one core, then the compare), then
+   `flow/lvs/run.sh record`. Check `power_connectivity` and
    `unchecked_expected_pins` in the fresh report before publishing; the
    checker refuses anything but `match` on both.
 2. With the report committed: add `lvs-check` to `make lint`, a re-check step
