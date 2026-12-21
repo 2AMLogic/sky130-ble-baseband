@@ -77,6 +77,10 @@ rather than from prose.
   with all seven rows in `detail.declared_gaps`. Items 1, 2, 9 and 10 read `met`.
   Every other T1 item reads `unmet` / `no_evidence`. The three rows beyond T1 read
   `unmet` / `tier_not_supported`.
+- **`requests/post-layout/`** and **`reports/post-layout/`** — T1 item 7
+  (issue #44): the integrated top bench re-run on the item-2 routed
+  gate-level netlist with the exported SDF back-annotated. See "Post-layout
+  functional verification" below.
 - **`testbench-inventory.json`** — the item-9 attestation inventory. Its
   listing rule: every tracked file under `verification/` other than that
   directory's own README (an item-10 hygiene artifact) that the targets in
@@ -348,6 +352,121 @@ flow/sta/run.sh record routed --failed NAME
 ```
 
 The [STA record](../flow/sta/README.md) describes both requests.
+
+### Post-layout functional verification (item 7)
+
+The deliverable is the pre-layout `top` bench's ten tests passing on the
+item-2 routed gate-level netlist with the SDF of the routed parasitics
+back-annotated: `klt functional-verification` reports with
+`environment.sdf.annotated: true`, one per test, plus a negative control per
+PHY and direction. The driver is `verification/fv/run_post_layout.sh`
+(`make fv-post-layout-inputs`, `-sdf`, `-run`, `-record`, `-check`), the
+suite is declared in `verification/fv/suite.py` (`POST_LAYOUT`,
+`POST_LAYOUT_NEGATIVE`), and the committed requests under
+`requests/post-layout/` are generated from it like the pre-layout ones.
+
+```console
+make fv-post-layout-inputs   # netlist + routed ODB from the artifact store against the route-outputs receipt,
+                             # the pinned PDK's two Verilog cell models, the OpenRCX rules
+make fv-post-layout-sdf      # OpenROAD: OpenRCX SPEF of the routed database -> read_spef -> write_sdf
+make fv-post-layout-run      # one klt functional-verification process per request, 10 at a time
+make fv-post-layout-record   # validate, publish reports + record under reports/post-layout/, cite item 7
+flow/sta/run.sh verdict      # regenerate the verdict of record (git add the new files first)
+make fv-post-layout-check    # the committed evidence; pure Python
+```
+
+`run` checks the Icarus pin before it starts and digests the bench wrapper,
+the integrated-top bench and harness, and the model and channel modules that
+produce the trace oracles when each simulation starts and again when it ends.
+`record` refuses a run whose digest is not the current files', and the record
+stores it, so `check` refuses reports that predate an edit to any of them. The
+check also requires each report's Icarus, cocotb and klt versions to be the
+repository pins (`flow/versions.mk`, `requirements.txt`, the `KLT_PIN` of
+`run_post_layout.sh`), positives and negative controls alike.
+
+**The SDF** (`flow/pnr/sdf_export.tcl`, transcript under
+`flow/pnr/records/2026-12-20-sdf/`) is written by the pinned OpenROAD from
+the item-2 routed database (`flow/build/pnr/out/baseband_top_route.odb`,
+`0aa39025…`): `extract_parasitics` with the OpenRCX rules of the ORFS
+sky130hd platform (`flow/pnr/rcx_patterns.rules`, committed for the record),
+`write_spef`, `read_spef`, then `write_sdf -divider . -include_typ` in the
+same session, at `tt_025C_1v80`, 31.25 ns on `clk`, 0.25 ns setup
+uncertainty, propagated clock. It holds 303,378 `IOPATH`, 310,447
+`INTERCONNECT` and 21,035 `TIMINGCHECK` entries over 130,421 cells. The
+record binds it by digest to the netlist, the database, the Liberty
+(`flow/sta/liberties.json`), the rules, the PDK revision and the OpenROAD
+build, and keeps the STA basis of the same session: **setup WNS −2.86 ns,
+TNS −75.5 ns, 48 violators; hold WNS +0.20 ns, none** — with the routed clock
+tree propagated and the extracted wire RC, the nominal corner misses setup
+at 32 MHz. At the same corner the routed-DEF report cited under item 5
+uses a propagated clock without wire RC and reports +11.88 ns setup slack. The worst setup path ends in the 802.15.4 correlator
+(`u_oq_be/u_corr`), as in every item-5 measurement. Item 5 remains the
+place that miss is graded; this record only discloses the basis the SDF was
+written on.
+
+**The annotation mode.** The requests select `options.sdf.entries:
+"interconnect"` (the `typ` member): the back-annotated timing is the
+detailed-route net delay, and every `IOPATH` entry is set aside and counted
+(`environment.sdf.dropped.iopath_interconnect_only`). That is the population
+klt documents as the supported one for a sky130 design — Icarus, which drops
+every `TIMINGCHECK`, annotates `IOPATH` module paths onto the specify-branch
+cell models as a constant-zero failure at any clock period
+(2AMLogic/klayout-tools#2364) — so a cell's delay in the run is the model's
+own zero and the run is no evidence of timing closure. Icarus also reports one
+`VPI error: Could not insert intermodpath!` at annotation on this netlist, a
+diagnostic klt's transcript gate does not scan; each run's count is in the
+record and must be explained before a passing run is recorded as evidence.
+
+**The harness.** Synthesis flattened the hierarchy, so the bench reads its
+internal probes through `top_env.sig()`, a map from the RTL hierarchical name
+to the flat netlist's net (`u_rxa.ev_end` → `ev_end`, `u_txp.oq_done` →
+`u_txp/oq_done`, `ack_tx_req` → `ack_sent_ev`, …); `TOP_GATE_LEVEL=1` selects
+the map, `TOP_CLK_NS=31.25` the real clock, and under `options.sdf` the
+netlist is klt's wrapper's child. The RTL requests carry neither variable, so
+the pre-layout benches and reports are unchanged in behaviour (the four `top`
+reports were regenerated from the edited bench and byte-compared equal in
+content).
+
+**Coverage mapping.** Only the integrated `top` bench applies to the routed
+top, whose single elaboration is `baseband_top` at 32 MHz with `FIFO_DEPTH`
+288: `test_top.py`'s ten tests (LE 1M and O-QPSK TX and RX through APB, FIFOs,
+descriptors and interrupts, the PHY switch, auto-ACK at 192 µs, the LE
+T_IFS response, the address filters, the TX underflow) each run as their own
+request through `verification/fv/bench_top_one.py`. The pre-layout rows that
+have no counterpart in the physical design are the per-block unit benches
+(`host_top` at `d5_c16`, every `mac_*` module at the 16 MHz fallback counts,
+the standalone `le1m_*` and `oqpsk_*` blocks) and `top_latency`, a
+cycle-count measurement bench rather than a functional trace; their evidence
+stays the pre-layout set under item 5.
+
+**Status (2026-12-21).** The attempt below used klt 0.9.2. The driver now
+uses the repository pin, klt 0.10.0. Item 7 reads `unmet` / `no_evidence`: no annotated
+run completed, so nothing is cited and `make fv-post-layout-check` is not yet
+in `make lint` or the signoff job. What is committed is the reproducible
+pipeline and the record of the attempt,
+`flow/pnr/records/2026-12-20-sdf/attempt.json` with the OpenROAD transcript
+and the Tcl it ran: every input digest, the STA basis, the SDF entry counts,
+the SDF-processing artifacts klt generated, and per request what finished.
+Measured on a 32-vCPU worker with one process per request: klt's SDF passes
+about 2 min, the Icarus build about 1 min, `vvp` load and elaboration about
+1.5 min; then `$sdf_annotate` of the 310k `INTERCONNECT` entries and the
+simulation did not return -- a 200-clock test that applies no stimulus had
+not finished after 20 minutes and the 5,000-clock `top_le1m_tx` not after
+95, while the same netlist, models and bench without `options.sdf` pass that
+test in about 70 seconds. The zero-delay controls beside the record
+(`zero_delay/<test>.json`, one per test through the same `bench_top_one`
+harness at 31.25 ns) are what the routed netlist did complete: klt marks
+them `environment.sdf: null`, so they are a control, not item-7 evidence.
+The record lists which of the ten had finished when it was written; the rest
+were still running. The gate-level netlist simulates at tens of clock cycles
+per second in Icarus during a receive (the per-test real times are in the
+record), which is also why the controls ran one test per process. The tool gaps are filed
+as 2AMLogic/klayout-tools#10067. The way to a `met` item 7 is the same
+commands on a host or fleet that can carry the annotated runs to completion
+(`make fv-post-layout-run` then `make fv-post-layout-record`, which cites the
+reports and requires every test passed and every control failed); if the
+annotation cost turns out to be the simulator's, that is a klt/Icarus
+limitation to resolve there first.
 
 ### A hygiene artifact changed
 

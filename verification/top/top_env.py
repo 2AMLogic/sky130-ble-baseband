@@ -33,8 +33,16 @@ edge it did before: bb_tx_path's 2-bit `tk` divider free-runs and
 baseband_top ends a capture 64 clk after the last sample, so the cycle a
 command or a sample lands on is part of the measurement. Every wait raises
 on timeout.
+
+Gate level (issue #44): the same benches run on the routed, flattened
+netlist through `sig()` / `Env.probe()`, which map an RTL hierarchical probe
+name to the net the netlist carries and resolve it one instance below klt's
+SDF wrapper; `TOP_GATE_LEVEL=1` selects that map and `TOP_CLK_NS` the real
+clock period. At RTL nothing changes: the names resolve as before and the
+clock is 10 ns.
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -69,10 +77,50 @@ GOLDEN_LE_PDU = bytes.fromhex("4209010203040506020106")     # sim/model/README.m
 GOLDEN_OQ_PAYLOAD = bytes(range(1, 19))                     # the golden 18-octet payload
 RESPONSE_PDU = bytes.fromhex("4206") + bytes(range(0xA0, 0xA6))
 
+# Post-layout (issue #44): TOP_GATE_LEVEL=1 runs the same benches on the
+# routed gate-level netlist of flow/pnr with TOP_CLK_NS the real clock period
+# (31.25 ns = the ratified 32 MHz; the RTL default is the 10 ns simulation
+# clock). Synthesis flattened the hierarchy, so every internal signal a bench
+# reads is the net of the flat netlist that carries the RTL name; the ports
+# are unchanged. Under klt functional-verification's options.sdf the netlist
+# is one instance below the elaboration root (klt's pass-through wrapper).
+GATE_LEVEL = os.environ.get("TOP_GATE_LEVEL") == "1"
+CLK_NS = float(os.environ.get("TOP_CLK_NS", "10"))
+GATE_ROOT = "klt_sdf_dut"
+GATE_NETS = {
+    "u_rxa.ev_end": "ev_end",
+    "resp_tx_req": "resp_tx_req",
+    "ack_tx_req": "ack_sent_ev",            # assign ack_sent_ev = ack_tx_req
+    "cmd_tx_start": "cmd_tx_start",
+    "u_txp.oq_done": "u_txp/oq_done",
+    "u_txp.busy": "tx_busy",
+    "u_txp.begin_tx": "tx_begin",
+    "u_txp.phy": "fe_phy",
+    "u_txp.pop_cnt": "u_txp/pop_cnt",
+    "u_txp.psdu_idx": "u_txp/psdu_idx",
+    "u_txp.oq_active": "u_txp/oq_active",
+    "u_txp.tk": "u_txp/tk",
+    "u_host.cmd_tx_flush": "u_host/cmd_tx_flush",
+    "ackwait_busy": "ackwait_busy",
+    "tx_level": "tx_level",
+}
+
+
+def sig(dut, name):
+    """A handle to an internal signal, named by its RTL hierarchical path."""
+    if GATE_LEVEL:
+        return dut[GATE_NETS[name]]
+    obj = dut
+    for part in name.split("."):
+        obj = getattr(obj, part)
+    return obj
+
 
 class Env:
     def __init__(self, dut):
         self.dut = dut
+        self.netlist = self._netlist(dut)
+        self.probes = {}
         self.words = []                 # tx_dev values with tx_valid
         self.fe_log = []                # (cycle, rx_en, tx_en) changes
         self.cycle = 0
@@ -81,6 +129,23 @@ class Env:
         self.first_tx = None            # cycle of the first tx_valid
         self.end_cycle = None           # cycle of the adapter's rx_end
         self.cmd_cycle = {"resp": None, "ack": None, "host": None}
+
+    def probe(self, name):
+        h = self.probes.get(name)
+        if h is None:
+            h = self.probes[name] = sig(self.netlist, name)
+        return h
+
+    @staticmethod
+    def _netlist(dut):
+        """The instance holding the probes: the netlist itself, or klt's
+        pass-through wrapper's child on an options.sdf run."""
+        if not GATE_LEVEL:
+            return dut
+        try:
+            return dut[GATE_ROOT]
+        except KeyError:
+            return dut
 
     def reset(self):
         """Clear the per-packet records (they accumulate across packets)."""
@@ -92,7 +157,7 @@ class Env:
 
     async def start(self):
         d = self.dut
-        cocotb.start_soon(Clock(d.clk, 10, unit="ns").start())
+        cocotb.start_soon(Clock(d.clk, CLK_NS, unit="ns").start())
         for n in ("rx_i", "rx_q", "rx_valid", "rx_sat", "PSEL", "PENABLE", "PWRITE", "PADDR",
                   "PWDATA", "PSTRB", "fe_ready"):
             getattr(d, n).value = 0
@@ -106,6 +171,10 @@ class Env:
 
     async def monitor(self):
         d = self.dut
+        ev_end = self.probe("u_rxa.ev_end")
+        resp_tx_req = self.probe("resp_tx_req")
+        ack_tx_req = self.probe("ack_tx_req")
+        cmd_tx_start = self.probe("cmd_tx_start")
         prev = (0, 0, 0)
         while True:
             await FallingEdge(d.clk)
@@ -115,13 +184,13 @@ class Env:
                     self.first_tx = self.cycle
                 v = int(d.tx_dev.value)
                 self.words.append(v - 256 if v > 127 else v)
-            if int(d.u_rxa.ev_end.value) and self.end_cycle is None:
+            if int(ev_end.value) and self.end_cycle is None:
                 self.end_cycle = self.cycle
-            if int(d.resp_tx_req.value) and self.cmd_cycle["resp"] is None:
+            if int(resp_tx_req.value) and self.cmd_cycle["resp"] is None:
                 self.cmd_cycle["resp"] = self.cycle
-            if int(d.ack_tx_req.value) and self.cmd_cycle["ack"] is None:
+            if int(ack_tx_req.value) and self.cmd_cycle["ack"] is None:
                 self.cmd_cycle["ack"] = self.cycle
-            if int(d.cmd_tx_start.value) and self.cmd_cycle["host"] is None:
+            if int(cmd_tx_start.value) and self.cmd_cycle["host"] is None:
                 self.cmd_cycle["host"] = self.cycle
             cur = (int(d.fe_rx_en.value), int(d.fe_tx_en.value), int(d.fe_chan_we.value))
             if cur != prev:

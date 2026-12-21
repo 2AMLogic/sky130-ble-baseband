@@ -36,7 +36,7 @@
   "evidence": {
     "1": {
       "file": "manifests/item1-attestation.json",
-      "content_hash": "sha256:327d049138dd649a1c0a471584db03e47b5e2e0425db3d038cf0197888751de6"
+      "content_hash": "sha256:0b427605a04f9a283d927411aaa26480a5613c85a979d3bbabf7b9de7e4c880e"
     },
     "9": {
       "file": "manifests/item9-attestation.json",
@@ -150,12 +150,12 @@
       {
         "file": "manifests/reports/fv/top.json",
         "content_hash": "sha256:eb382f8e949bb1afa3dc8ef53796f17114acb42a605f496ecb12769501f2b19c",
-        "report_hash": "sha256:ede28cceddcb4a626b0c6ad822b42dea6498d690566eaa68c67b3d860c86cd02"
+        "report_hash": "sha256:44eac2d8bb716a59108bf7fa616ea6ad7412c07bf8e8007a1314d01e6b1c8f85"
       },
       {
         "file": "manifests/reports/fv/top_latency.json",
         "content_hash": "sha256:eb382f8e949bb1afa3dc8ef53796f17114acb42a605f496ecb12769501f2b19c",
-        "report_hash": "sha256:394861eb687ff901d40ae8a3e1889b2906ee1fdd449f0058d5880a0aa5243e1d"
+        "report_hash": "sha256:620144e793028daf7561b1bf9f0a11d530d896092db24cd446597bb30847f70b"
       },
       {
         "file": "manifests/reports/sta/routed.json",

@@ -20,7 +20,9 @@ benches whose runners generate stimulus before the simulator starts
 suite; the benches themselves are not touched.
 """
 
+import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -35,6 +37,7 @@ from rtl_sources import (  # noqa: E402
     block_modules, block_sources, rtl_sources)
 import run_host  # noqa: E402
 import run_mac  # noqa: E402
+from fv.check_post_layout import NEGATIVE_TESTS  # noqa: E402
 
 REQUESTS_DIR = ROOT / "manifests" / "requests" / "fv"
 REPORTS_DIR = ROOT / "manifests" / "reports" / "fv"
@@ -182,6 +185,115 @@ def request(bench, extra_env=None):
     if env:
         req["env"] = env
     return req
+
+
+# Post-layout (issue #44, T1 item 7): the integrated baseband_top bench
+# re-run on the as-built gate-level netlist of the item-2 route (#39), with
+# the PDK's timing-capable Verilog cell models and the SDF exported from the
+# item-2 routed database, at the ratified 32 MHz clock. Everything under
+# flow/build/ is scratch the driver (run_post_layout.sh) retrieves and
+# regenerates: the netlist and the database come from the artifact store
+# against the route-outputs receipt, the two model files are copies of the
+# pinned PDK's, and the SDF is OpenROAD's write_sdf of the extracted
+# detailed-route parasitics. The paths are written relative to the request
+# directory, where klt functional-verification resolves them.
+# Only the integrated top bench applies: the routed top has one fixed
+# elaboration (baseband_top at 32 MHz, FIFO_DEPTH 288), so the per-block
+# unit benches and the 16 MHz fallback counts of the pre-layout suite have
+# no counterpart in it; the coverage mapping is in manifests/README.md.
+# One request per test of the committed pre-layout `top` report, through
+# bench_top_one.py: the 123k-cell netlist simulates at a few hundred clock
+# cycles per second, so the ten tests run as ten processes, and every report
+# holds one test, never a deselected or skipped entry.
+POST_LAYOUT_REQUESTS_DIR = ROOT / "manifests" / "requests" / "post-layout"
+POST_LAYOUT_REPORTS_DIR = ROOT / "manifests" / "reports" / "post-layout"
+GL_NETLIST = "flow/build/pnr/out/baseband_top.v"
+GL_MODELS = ["flow/build/post-layout/pdk/primitives.v",
+             "flow/build/post-layout/pdk/sky130_fd_sc_hd.v"]
+GL_SDF = "flow/build/post-layout/baseband_top.sdf"
+# klt functional-verification's options.sdf: the typ member of the SDF
+# triplets, net delays only (the record says why the IOPATH population is
+# not annotated on the sky130 specify-branch models).
+GL_SDF_CORNER = "typ"
+GL_SDF_ENTRIES = "interconnect"
+GL_ENV = {"TOP_GATE_LEVEL": "1", "TOP_CLK_NS": "31.25"}
+
+
+def top_tests():
+    """The cocotb tests of the integrated top bench, in file order. Read from
+    the bench itself, not the committed pre-layout report: `run_suite.sh`
+    opens that report for output before klt runs, so an interruption leaves it
+    empty and an import-time parse would stop `make fv-requests` from
+    repairing it. check_post_layout.py and the publisher still require the
+    report to cover exactly these tests."""
+    source = (ROOT / "verification" / "top" / "test_top.py").read_text()
+    return re.findall(r"^@cocotb\.test\([^\n]*\)\n(?:@[^\n]*\n)*async def (\w+)", source, re.M)
+
+
+POST_LAYOUT = [dict(name=test, hdl_toplevel="baseband_top",
+                    module="bench_top_one", search_path=HERE, test=test,
+                    env={"TOP_TEST": test})
+               for test in top_tests()]
+# The negative controls at gate level: one per PHY and direction (the LE and
+# O-QPSK TX and RX traces), each a perturbed expected value that its test must
+# reject. The pre-layout top.negative control perturbs all ten tests in one
+# run; here each report holds one test.
+POST_LAYOUT_NEGATIVE = [
+    dict(name=f"{n}.negative", base=n, env={NEGATIVE_CRITERIA["top"][0]: "1"},
+         reason=NEGATIVE_CRITERIA["top"][1], min_matches=1)
+    for n in NEGATIVE_TESTS]
+
+
+def _gl_paths(paths, relative_to):
+    return [Path(os.path.relpath(Path(p).resolve(), relative_to)).as_posix() for p in paths]
+
+
+def post_layout_request(bench, extra_env=None, relative_to=None):
+    """The gate-level request of one post-layout row: the routed netlist,
+    the PDK cell models, the SDF, and the one test the row names. Paths are
+    relative to the post-layout request directory, where klt resolves them."""
+    relative_to = POST_LAYOUT_REQUESTS_DIR if relative_to is None else relative_to
+    env = dict(GL_ENV)
+    env.update(bench["env"])
+    env.update(extra_env or {})
+    return {
+        "schema": "klt.functional_verification.request/1",
+        "engine": "icarus",
+        "sources": _gl_paths([ROOT / GL_NETLIST, *(ROOT / m for m in GL_MODELS)], relative_to),
+        "hdl_toplevel": bench["hdl_toplevel"],
+        "testbench": {
+            "module": bench["module"],
+            "search_path": _gl_paths([bench["search_path"]], relative_to)[0],
+        },
+        "options": {
+            "timescale": ["1ns", "1ps"],
+            "random_seed": RANDOM_SEED,
+            "sdf": {"file": _gl_paths([ROOT / GL_SDF], relative_to)[0], "corner": GL_SDF_CORNER,
+                    "entries": GL_SDF_ENTRIES},
+        },
+        "env": env,
+    }
+
+
+def zero_delay_control_request(relative_to):
+    """The control of the annotated run: the whole top bench on the same
+    routed netlist and the same cell models, with no SDF. It separates the
+    netlist's function and the gate-level harness from the annotation, and
+    is not post-layout evidence (klt reports `environment.sdf: null`).
+    Scratch only: the driver writes it under flow/build/."""
+    top = _BY_NAME["top"]
+    return {
+        "schema": "klt.functional_verification.request/1",
+        "engine": "icarus",
+        "sources": _gl_paths([ROOT / GL_NETLIST, *(ROOT / m for m in GL_MODELS)], relative_to),
+        "hdl_toplevel": "baseband_top",
+        "testbench": {
+            "module": top["module"],
+            "search_path": _gl_paths([top["search_path"]], relative_to)[0],
+        },
+        "options": {"timescale": ["1ns", "1ps"], "random_seed": RANDOM_SEED},
+        "env": dict(GL_ENV),
+    }
 
 
 def positive_by_name(name):
