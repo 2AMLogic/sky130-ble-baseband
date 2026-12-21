@@ -123,79 +123,80 @@ new_invocation() {
     echo "$dir"
 }
 
-# run_one <dir> <request> <name> <wanted exit>: one klt functional-verification run.
+# Capture the bench identity before publishing the request's start marker.
+# At completion, .oracle confirms the digest still matches the starting files.
 run_one() {
-    local dir=$1 req=$2 name=$3 want=$4 rc=0
-    local oracle
-    # The bench, harness and trace oracles this run executes: digested when it
-    # starts and again when it ends; an edit in between voids the run.
+    local dir=$1 req=$2 name=$3 want=$4 kind=$5 rc=0
+    local oracle out=$dir/$name err=$dir/reports/$name.error.json
+    if [ "$kind" = control ]; then
+        out=$dir/out/$name
+        err=$dir/reports/$name.err
+    fi
     oracle=$(python3 verification/fv/check_post_layout.py --oracle)
+    echo "$oracle" > "$dir/reports/$name.oracle.start"
     cp "$req" "$dir/reports/$name.request.json"
     sha "$dir/reports/$name.request.json" > "$dir/reports/$name.request.tmp"
     mv "$dir/reports/$name.request.tmp" "$dir/reports/$name.request.sha256"
-    klt functional-verification "$req" -o "$dir/$name" --format json \
-        > "$dir/reports/$name.json" 2> "$dir/reports/$name.error.json" || rc=$?
+    klt functional-verification "$req" -o "$out" --format json \
+        > "$dir/reports/$name.json" 2> "$err" || rc=$?
     if [ "$(python3 verification/fv/check_post_layout.py --oracle)" = "$oracle" ]; then
         echo "$oracle" > "$dir/reports/$name.oracle"
     else
-        echo "ERROR: $name: the bench or oracle files changed during the run" >> "$dir/reports/$name.error.json"
+        echo "ERROR: $name: the bench or oracle files changed during the run" >> "$err"
         rc=99
     fi
     echo "$rc" > "$dir/reports/$name.rc.tmp"
     mv "$dir/reports/$name.rc.tmp" "$dir/reports/$name.rc"
     if [ "$rc" -ne "$want" ]; then
-        echo "ERROR: $name exited $rc (wanted $want); see $dir/$name/ and $dir/reports/$name.error.json" >&2
-        tail -5 "$dir/reports/$name.error.json" >&2 || true
+        echo "ERROR: $name exited $rc (wanted $want); see $out/ and $err" >&2
+        tail -5 "$err" >&2 || true
     else
         echo "$name: exit $rc, report $dir/reports/$name.json"
     fi
 }
 
-# run: every request under $REQUESTS, POST_LAYOUT_JOBS at a time (default 10:
-# one Icarus process per test of the top bench); a positive must exit 0, a
-# negative 3 (status "fail"). Raw reports go to $dir/reports/, the runs'
-# trees to $dir/<name>/, for the current invocation.
+# Schedule the selected requests and check every scheduled exit, including a
+# missing result when a worker dies. Each invocation starts with empty reports.
+run_requests() {
+    local dir=$1 kind=$2 req name rc jobs=${POST_LAYOUT_JOBS:-10} bad=0
+    local -A expected=()
+    [[ "$jobs" =~ ^[1-9][0-9]*$ ]] || die "POST_LAYOUT_JOBS must be a positive integer"
+    shift 2
+    for req in "$@"; do
+        name=$(basename "$req" .json)
+        case "$kind:$name" in
+            run:*.negative) expected[$name]=3 ;;
+            *) expected[$name]=0 ;;
+        esac
+        run_one "$dir" "$req" "$name" "${expected[$name]}" "$kind" &
+        while [ "$(jobs -rp | wc -l)" -ge "$jobs" ]; do wait -n || true; done
+    done
+    wait
+    for name in "${!expected[@]}"; do
+        rc=$(cat "$dir/reports/$name.rc" 2>/dev/null) || rc=missing
+        if [ "$rc" != "${expected[$name]}" ]; then
+            echo "ERROR: $kind $name exit status: $rc (wanted ${expected[$name]})" >&2
+            bad=$((bad + 1))
+        fi
+    done
+    [ "$bad" -eq 0 ] || die "$bad $kind request(s) did not give their wanted exit status"
+}
+
+# run: an annotated positive must exit 0, a negative 3 (status "fail").
 run() {
-    local dir req name jobs=${POST_LAYOUT_JOBS:-10} bad=0 rc
+    local dir
     [ -s "$SCRATCH/sdf_export/export.json" ] || die "no export receipt; run 'run_post_layout.sh sdf' first"
     [ -s "$SDF" ] || die "no SDF at $SDF; run 'run_post_layout.sh sdf' first"
     dir=$(new_invocation run)
     icarus_preflight
-    for req in "$REQUESTS"/*.json; do
-        name=$(basename "$req" .json)
-        case "$req" in *.negative.json) want=3 ;; *) want=0 ;; esac
-        run_one "$dir" "$req" "$name" "$want" &
-        while [ "$(jobs -rp | wc -l)" -ge "$jobs" ]; do wait -n; done
-    done
-    wait
-    for req in "$REQUESTS"/*.json; do
-        name=$(basename "$req" .json)
-        rc=$(cat "$dir/reports/$name.rc")
-        case "$req" in *.negative.json) want=3 ;; *) want=0 ;; esac
-        [ "$rc" -eq "$want" ] || bad=$((bad + 1))
-    done
-    [ "$bad" -eq 0 ] || die "$bad post-layout run(s) did not give their wanted exit status"
-}
-
-# control_one <request dir> <test>: one zero-delay run of one test.
-control_one() {
-    local dir=$1 test=$2 rc=0
-    cp "$dir/requests/$test.json" "$dir/reports/$test.request.json"
-    sha "$dir/reports/$test.request.json" > "$dir/reports/$test.request.tmp"
-    mv "$dir/reports/$test.request.tmp" "$dir/reports/$test.request.sha256"
-    klt functional-verification "$dir/requests/$test.json" -o "$dir/out/$test" --format json \
-        > "$dir/reports/$test.json" 2> "$dir/reports/$test.err" || rc=$?
-    echo "$rc" > "$dir/reports/$test.rc.tmp"
-    mv "$dir/reports/$test.rc.tmp" "$dir/reports/$test.rc"
-    [ "$rc" -eq 0 ] && echo "zero-delay control $test: passed" \
-        || echo "ERROR: zero-delay control $test exited $rc; see $dir/out/$test/ and $dir/reports/$test.err" >&2
+    run_requests "$dir" run "$REQUESTS"/*.json
 }
 
 # control: every test of the top bench on the routed netlist at zero delay,
 # one process each, no SDF -- the control the attempt record keeps beside the
 # annotated runs. Scratch request documents under flow/build/.
 control() {
-    local dir test jobs=${POST_LAYOUT_JOBS:-10}
+    local dir
     [ -s "$NETLIST" ] || die "no netlist at $NETLIST; run 'run_post_layout.sh inputs' first"
     dir=$(new_invocation control)
     icarus_preflight
@@ -211,14 +212,7 @@ for b in suite.POST_LAYOUT:
     del req["options"]["sdf"]
     (d / "requests" / f"{b['name']}.json").write_text(json.dumps(req, indent=2) + "\n")
 PY
-    for test in $(${PYTHON:-.venv/bin/python} -c 'import sys; sys.path.insert(0, "verification/fv")
-import suite; print(" ".join(b["name"] for b in suite.POST_LAYOUT))'); do
-        control_one "$dir" "$test" &
-        while [ "$(jobs -rp | wc -l)" -ge "$jobs" ]; do wait -n; done
-    done
-    wait
-    bad=$(cat "$dir"/reports/*.rc | grep -vc "^0$" || true)
-    [ "$bad" -eq 0 ] || die "$bad zero-delay control(s) failed"
+    run_requests "$dir" control "$dir"/requests/*.json
     echo "zero-delay controls: $dir/reports/"
 }
 

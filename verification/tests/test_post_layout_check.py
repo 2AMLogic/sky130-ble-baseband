@@ -828,7 +828,7 @@ def _prepare_driver(worker, monkeypatch):
     iverilog = _write(worker.ROOT, "bin/iverilog", f"#!/bin/sh\necho 'Icarus Verilog version {PINS['icarus']}'\n")
     iverilog.chmod(0o755)
     runner = _write(worker.ROOT, "bin/uvx", f"""#!{sys.executable}
-import json, os, sys, time
+import json, os, signal, sys, time
 from pathlib import Path
 
 req = Path(sys.argv[sys.argv.index("functional-verification") + 1])
@@ -845,11 +845,13 @@ out.mkdir(parents=True)
 if mode == "interrupt":
     Path("runner-started").write_text(name)
     time.sleep(60)
-negative = name.endswith(".negative")
-print(json.dumps({{"status": "fail" if negative else "pass",
-                  "tests": [{{"name": test, "status": "failed" if negative else "passed"}}],
-                  "environment": {{"sdf": None}}}}))
-sys.exit(3 if negative else 0)
+failed = name.endswith(".negative") or mode == "fail"
+print(json.dumps({{"status": "fail" if failed else "pass",
+                  "tests": [{{"name": test, "status": "failed" if failed else "passed"}}],
+                  "environment": {{"sdf": None}}}}), flush=True)
+if mode == "kill-worker" and name == "top_le1m_tx":
+    os.kill(os.getppid(), signal.SIGTERM)
+sys.exit(3 if failed else 0)
 """)
     runner.chmod(0o755)
     # Generate zero-delay requests for the same small suite the worker fixture
@@ -890,6 +892,8 @@ def test_interrupted_retry_archives_only_started_requests(worker, monkeypatch, k
         started = Path("runner-started").read_text()
         current = Path((worker.SCRATCH / f"latest-{kind}").read_text().strip())
         assert current != previous
+        started_digest = chk.oracle_sha256(chk.oracle_digests())
+        Path("verification/top/test_top.py").write_text("changed while the worker was running\n")
         attempt = _new_attempt(worker)
         if kind == "run":
             assert attempt["invocation"] == str(current)
@@ -898,6 +902,8 @@ def test_interrupted_retry_archives_only_started_requests(worker, monkeypatch, k
             assert attempt["control_invocation"] == str(current)
             rows = {row["test"]: row for row in attempt["zero_delay_controls"]}
         assert rows[started]["status"] == "incomplete"
+        assert rows[started]["oracle_sha256"] == started_digest
+        assert rows[started]["oracle_verified"] is False
         assert chk.sha256(Path(rows[started]["request_snapshot"])) == rows[started]["request_sha256"]
         assert all(row["status"] == "not_started" for name, row in rows.items() if name != started)
         assert all("raw_report_sha256" not in row for name, row in rows.items() if name != started)
@@ -914,6 +920,62 @@ def test_interrupted_retry_archives_only_started_requests(worker, monkeypatch, k
         except ProcessLookupError:
             pass
         process.wait(timeout=10)
+
+
+def test_attempt_compares_each_control_with_the_executed_bench(worker, monkeypatch):
+    _prepare_driver(worker, monkeypatch)
+    driver = ["bash", "verification/fv/run_post_layout.sh"]
+    control_digest = chk.oracle_sha256(chk.oracle_digests())
+    subprocess.run([*driver, "control"], check=True)
+    # The fixture's completed annotated runs carry the old, end-confirmed digest.
+    original = _new_attempt(worker)
+    for control in original["zero_delay_controls"]:
+        assert control["oracle_match"][control["test"]] == "matched"
+
+    Path("verification/top/test_top.py").write_text("assert post_tx_state == 4\n")
+    run_digest = chk.oracle_sha256(chk.oracle_digests())
+    assert run_digest != control_digest
+    monkeypatch.setenv("TEST_KLT_MODE", "fail")
+    assert subprocess.run([*driver, "run"]).returncode != 0
+    attempt = _new_attempt(worker)
+    for control in attempt["zero_delay_controls"]:
+        name = control["test"]
+        assert control["oracle_sha256"] == control_digest
+        assert _load(control["raw_report"])["status"] == "pass"
+        requests = {name, name + ".negative"} if name in NEGATIVES else {name}
+        assert control["oracle_match"] == dict.fromkeys(requests, "unmatched")
+        for request in requests:
+            run = attempt["runs"][request]
+            assert run["oracle_sha256"] == run_digest
+            assert _load(run["raw_report"])["status"] == "fail"
+
+    # Controls from older drivers have no measured bench identity.
+    reports = Path(attempt["control_invocation"]) / "reports"
+    name = TESTS[0]
+    for suffix in (".oracle.start", ".oracle"):
+        (reports / (name + suffix)).unlink()
+    legacy = next(c for c in _new_attempt(worker)["zero_delay_controls"] if c["test"] == name)
+    assert legacy["oracle_sha256"] is None
+    assert legacy["oracle_match"][name] == "unknown"
+    assert _load(legacy["raw_report"])["status"] == "pass"
+
+
+def test_control_fails_when_one_scheduled_worker_leaves_no_exit(worker, monkeypatch):
+    _prepare_driver(worker, monkeypatch)
+    monkeypatch.setenv("POST_LAYOUT_JOBS", "10")
+    monkeypatch.setenv("TEST_KLT_MODE", "kill-worker")
+    result = subprocess.run(["bash", "verification/fv/run_post_layout.sh", "control"],
+                            capture_output=True, text=True, timeout=20)
+    assert result.returncode != 0
+    assert "top_le1m_tx exit status: missing" in result.stderr
+    controls = {row["test"]: row for row in _new_attempt(worker)["zero_delay_controls"]}
+    interrupted = controls.pop("top_le1m_tx")
+    assert interrupted["status"] == "incomplete" and "exit_code" not in interrupted
+    assert interrupted["oracle_sha256"] == chk.oracle_sha256(chk.oracle_digests())
+    assert interrupted["oracle_match"]["top_le1m_tx"] == "unknown"
+    assert _load(interrupted["raw_report"])["status"] == "pass"
+    assert set(controls) == set(TESTS) - {"top_le1m_tx"}
+    assert all(row["status"] == "reported" and row["exit_code"] == 0 for row in controls.values())
 
 
 def test_reexport_excludes_reports_from_old_sdf(worker):

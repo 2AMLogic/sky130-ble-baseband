@@ -11,6 +11,12 @@ also binds the SDF export (inputs, digests, the OpenROAD transcript, the STA
 basis of the same session) and the per-run conditions, and the block manifest's item-7
 citation becomes the ten positive reports. Each run keeps its own export scripts, transcript, and
 verified build and simulation logs. Regenerate the verdict of record with `flow/sta/run.sh verdict`.
+
+With `record --attempt`, each zero-delay control's oracle_match compares its
+bench and trace oracle with each annotated request for that test. Different
+starting digests give "unmatched". Equal digests confirmed at completion give
+"matched". Missing or unconfirmed identities give "unknown". The archive
+retains the raw reports for all three outcomes.
 """
 
 import fcntl
@@ -248,6 +254,14 @@ def attempt_run(stage, bundle, directory, name, request, *, control=False):
         entry["status"] = "tool_failed" if entry["exit_code"] else "finished_without_report"
         entry["finished_at"] = datetime.fromtimestamp(exit_file.stat().st_mtime, timezone.utc).isoformat()
 
+    # Older completed annotated workers saved .oracle only after checking both
+    # endpoints. Older controls never measured it. Never infer it from the checkout.
+    confirmed = reports / f"{name}.oracle"
+    verified = confirmed.read_text().strip() if "exit_code" in entry and confirmed.is_file() else None
+    start = reports / f"{name}.oracle.start"
+    digest = start.read_text().strip() if start.is_file() else verified
+    entry.update(oracle_sha256=digest, oracle_verified=digest is not None and digest == verified)
+
     data = snapshot_bytes(reports / f"{name}.json")
     if data is not None:
         (dest / "report.json").write_bytes(data)
@@ -260,7 +274,9 @@ def attempt_run(stage, bundle, directory, name, request, *, control=False):
         if (isinstance(raw, dict) and isinstance(raw.get("tests"), list)
                 and all(isinstance(test, dict) for test in raw["tests"])):
             env = raw.get("environment")
-            entry.update(status="reported", klt_status=raw.get("status"),
+            if "exit_code" in entry:
+                entry["status"] = "reported"
+            entry.update(klt_status=raw.get("status"),
                          passed_count=raw.get("passed_count"), failed_count=raw.get("failed_count"),
                          skipped_count=raw.get("skipped_count"),
                          tests=[{k: t.get(k) for k in ("name", "status", "sim_time_ns", "real_time_s")}
@@ -302,6 +318,19 @@ def attempt_run(stage, bundle, directory, name, request, *, control=False):
     return entry
 
 
+def oracle_match(control, run):
+    """Compare the captured bench and oracle for this pair of workers."""
+    control_digest = control.get("oracle_sha256")
+    run_digest = run.get("oracle_sha256")
+    if not control_digest or not run_digest:
+        return "unknown"
+    if control_digest != run_digest:
+        return "unmatched"
+    if control["oracle_verified"] and run["oracle_verified"]:
+        return "matched"
+    return "unknown"
+
+
 def stage_attempt(stage, archive):
     """Preserve the current attempt even when the export has no positive wire delays."""
     record = {"schema": chk.SCHEMA, "issue": 44, "outcome": "attempt",
@@ -335,6 +364,10 @@ def stage_attempt(stage, archive):
             request = controls / "requests" / f"{name}.json"
             entry = attempt_run(stage, archive / "zero_delay" / name, controls, name, request, control=True)
             entry["test"] = name
+            entry["oracle_match"] = {
+                run_name: oracle_match(entry, run) for run_name, run in record["runs"].items()
+                if run["test"] == name
+            }
             record["zero_delay_controls"].append(entry)
     (stage / archive / "attempt.json").write_text(json.dumps(record, indent=2) + "\n")
 
