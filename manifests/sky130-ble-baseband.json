@@ -36,7 +36,7 @@
   "evidence": {
     "1": {
       "file": "manifests/item1-attestation.json",
-      "content_hash": "sha256:0b427605a04f9a283d927411aaa26480a5613c85a979d3bbabf7b9de7e4c880e"
+      "content_hash": "sha256:5df12f16499cad0d183498b6167a7e4da955cba9afc04914ac87839d69dacba9"
     },
     "9": {
       "file": "manifests/item9-attestation.json",
