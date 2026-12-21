@@ -825,12 +825,17 @@ def test_fresh_export_after_rules_change_requires_a_new_run(worker):
 
 def _prepare_driver(worker, monkeypatch):
     """Exercise the real scheduler and output paths with deterministic klt outputs."""
+    helper = "verification/fv/pilot_post_layout.py"
+    _write(worker.ROOT, helper, (REPO / helper).read_bytes())
     iverilog = _write(worker.ROOT, "bin/iverilog", f"#!/bin/sh\necho 'Icarus Verilog version {PINS['icarus']}'\n")
     iverilog.chmod(0o755)
     runner = _write(worker.ROOT, "bin/uvx", f"""#!{sys.executable}
-import json, os, signal, sys, time
+import json, os, signal, subprocess, sys, time
 from pathlib import Path
 
+if "--version" in sys.argv:
+    print("klt 0.10.0")
+    sys.exit(0)
 req = Path(sys.argv[sys.argv.index("functional-verification") + 1])
 out = Path(sys.argv[sys.argv.index("-o") + 1])
 name = req.stem
@@ -839,6 +844,33 @@ mode = os.environ["TEST_KLT_MODE"]
 if mode == "refuse":
     print("SDF time unit 1ps cannot be represented by annotation target 1ns", file=sys.stderr)
     sys.exit(1)
+if mode == "pilot-failure":
+    subprocess.run(["vvp", "0"], check=True)
+    while not Path("pilot-sampling").exists():
+        time.sleep(0.01)
+    sys.exit(1)
+if mode in ("pilot", "pilot-handoff", "pilot-short"):
+    out.mkdir(parents=True)
+    (out / "test_icarus.log").write_text(
+        "running test\\nVPI error: Could not insert intermodpath!\\n"
+        "\tport1 = Y, port1_has_index = 0, port1_bit_index = 0\\n"
+        "\tport2 = B1, port2_has_index = 0, port2_bit_index = 0\\n")
+    (out / "klt_sdf_safe.sdf").write_text(
+        "    (INTERCONNECT a.Y b.B1 (0.008:0.008:0.008) (0.008:0.008:0.008))\\n"
+        "      (INTERCONNECT c.Q d.A (0.000:0.000:0.000) (0.000:0.000:0.000))\\n")
+    if mode == "pilot":
+        os.execvp("vvp", ["vvp", "60"])
+    if mode == "pilot-short":
+        probe_env = dict(os.environ, COCOTB_TEST_MODULES="klt_python_runtime_probe")
+        subprocess.run(["vvp", "0"], env=probe_env, check=True)
+        time.sleep(1.2)  # The runtime probe must not start the one-second budget.
+    subprocess.run(["vvp", "0" if mode == "pilot-short" else "1"], check=True)
+    (out / "vvp-exited").touch()
+    if mode == "pilot-short":
+        time.sleep(3)
+        print("{{}}")
+        sys.exit(0)
+    time.sleep(60)
 out.mkdir(parents=True)
 (out / "test_icarus.log").write_text(mode + " " + name + "\\n")
 (out / "klt_sdf_annotate.v").write_text(mode + " " + name + "\\n")
@@ -854,6 +886,7 @@ if mode == "kill-worker" and name == "top_le1m_tx":
 sys.exit(3 if failed else 0)
 """)
     runner.chmod(0o755)
+    (worker.ROOT / "bin" / "vvp").symlink_to("/bin/sleep")
     # Generate zero-delay requests for the same small suite the worker fixture
     # publishes. The stand-in engine exercises scheduling, not the HDL itself.
     _write(worker.ROOT, "verification/fv/suite.py", f"""import json
@@ -1006,3 +1039,187 @@ def test_tool_refusal_preserves_exit_and_stderr(worker, monkeypatch, kind):
         assert b"SDF time unit 1ps cannot be represented" in Path(diagnostic["path"]).read_bytes()
         assert chk.sha256(Path(diagnostic["path"])) == diagnostic["sha256"]
         assert "test_icarus.log" not in row
+
+
+def test_vpi_diagnostics_are_grouped_by_message_and_pin_pair(worker):
+    text = ("VPI error: Could not insert intermodpath!\n"
+            "\tport1 = Y, port1_has_index = 0, port1_bit_index = 0\n"
+            "\tport2 = B1, port2_has_index = 0, port2_bit_index = 0\n"
+            "0.00ns INFO cocotb Running tests\n"
+            "VPI error: Could not insert intermodpath!\n"
+            "\tport1 = Y, port1_has_index = 0, port1_bit_index = 0\n"
+            "\tport2 = D, port2_has_index = 0, port2_bit_index = 0\n"
+            "VPI error: Could not insert intermodpath!\n"
+            "\tport1 = Y, port1_has_index = 0, port1_bit_index = 0\n"
+            "\tport2 = D, port2_has_index = 0, port2_bit_index = 0\n")
+    assert worker.vpi_diagnostics(text) == [
+        {"message": "Could not insert intermodpath!", "port1": "Y", "port2": "B1", "count": 1},
+        {"message": "Could not insert intermodpath!", "port1": "Y", "port2": "D", "count": 2}]
+    assert worker.vpi_diagnostics("VPI error: something else\n") == []
+    assert worker.vpi_diagnostics("") == []
+
+
+def test_pilot_stops_the_simulator_at_its_budget_and_records_the_stages(worker, monkeypatch):
+    _prepare_driver(worker, monkeypatch)
+    driver = ["bash", "verification/fv/run_post_layout.sh", "pilot", f"{chk.REQUESTS}/top_le1m_tx.json"]
+    assert subprocess.run([*driver, "3601"], capture_output=True).returncode == 1
+    assert not list(worker.SCRATCH.glob("run.*/reports/*.pilot.json"))
+    monkeypatch.setenv("TEST_KLT_MODE", "pilot")
+    subprocess.run([*driver, "1"], check=True)
+    current = Path((worker.SCRATCH / "latest-run").read_text().strip())
+    pilot = _load(current / "reports/top_le1m_tx.pilot.json")
+    assert pilot["outcome"] == "timeout" and pilot["exit_code"] is None and pilot["budget_s"] == 1
+    assert pilot["request_sha256"] == chk.sha256(chk.REQUESTS / "top_le1m_tx.json")
+    assert pilot["stages"]["simulator_first_seen"] is not None and pilot["stages"]["simulator_s"] < 3
+    assert pilot["tools"]["klt"] == "klt 0.10.0"
+    assert not (current / "reports/top_le1m_tx.rc").is_file()
+    row = _new_attempt(worker)["runs"]["top_le1m_tx"]
+    assert row["status"] == "incomplete" and row["vpi_errors"] == 1
+    assert row["vpi_diagnostics"] == [
+        {"message": "Could not insert intermodpath!", "port1": "Y", "port2": "B1", "count": 1}]
+    assert row["klt_generated"]["klt_sdf_safe.sdf"]["interconnect"] == 2
+    assert row["pilot"]["outcome"] == "timeout"
+    assert chk.sha256(row["pilot"]["path"]) == row["pilot"]["sha256"]
+
+
+def test_pilot_deadline_applies_after_vvp_exits(worker, monkeypatch):
+    _prepare_driver(worker, monkeypatch)
+    monkeypatch.setenv("TEST_KLT_MODE", "pilot-handoff")
+    req = chk.REQUESTS / "top_le1m_tx.json"
+    subprocess.run(["bash", "verification/fv/run_post_layout.sh", "pilot", req, "2"],
+                   check=True, timeout=10)
+    current = Path((worker.SCRATCH / "latest-run").read_text().strip())
+    assert (current / "top_le1m_tx/vvp-exited").is_file()
+    pilot = _load(current / "reports/top_le1m_tx.pilot.json")
+    assert pilot["outcome"] == "timeout"
+    assert 2 <= pilot["stages"]["simulator_s"] < 4
+
+
+def test_pilot_times_out_when_vvp_exits_without_a_sample(worker, monkeypatch):
+    _prepare_driver(worker, monkeypatch)
+    monkeypatch.setenv("TEST_KLT_MODE", "pilot-short")
+    # Force every process sample to miss the brief vvp invocations.
+    ps = _write(worker.ROOT, "bin/ps", "#!/bin/sh\nexit 0\n")
+    ps.chmod(0o755)
+    req = chk.REQUESTS / "top_le1m_tx.json"
+    subprocess.run(["bash", "verification/fv/run_post_layout.sh", "pilot", req, "1"],
+                   check=True, timeout=10)
+    current = Path((worker.SCRATCH / "latest-run").read_text().strip())
+    assert (current / "top_le1m_tx/vvp-exited").is_file()
+    pilot = _load(current / "reports/top_le1m_tx.pilot.json")
+    assert pilot["outcome"] == "timeout" and pilot["exit_code"] is None
+    assert pilot["stages"]["simulator_started"] is not None
+    assert pilot["stages"]["simulator_first_seen"] is None
+    assert 1 <= pilot["stages"]["simulator_s"] < 2
+    assert not pilot["simulator_samples"]
+    subprocess.run(["flock", "-x", "-w", "2", worker.SCRATCH / "inputs.lock", "true"], check=True)
+
+
+def test_pilot_preserves_failure_when_next_poll_is_at_the_deadline(worker, monkeypatch):
+    _prepare_driver(worker, monkeypatch)
+    monkeypatch.setenv("TEST_KLT_MODE", "pilot-failure")
+    budget = 2
+    # Release the fixture worker during sampling and defer the next supervisor
+    # poll until the deadline, after observing the worker's exit in budget.
+    ps = _write(worker.ROOT, "bin/ps", f"""#!{sys.executable}
+import sys, time
+from pathlib import Path
+
+status = Path("/proc", sys.argv[2], "stat")
+Path("pilot-sampling").touch()
+wait_until = time.monotonic() + 5
+while time.monotonic() < wait_until:
+    if status.read_text().rsplit(")", 1)[1].split()[0] == "Z":
+        break
+    time.sleep(0.01)
+else:
+    sys.exit("fixture worker did not exit")
+finished = time.monotonic()
+current = Path(Path({str(worker.SCRATCH / "latest-run")!r}).read_text().strip())
+launch = current / "reports/top_le1m_tx.pilot.launch"
+deadline = float(launch.read_text()) + {budget}
+if finished < deadline:
+    Path("pilot-exited-in-budget").touch()
+time.sleep(max(0, deadline - time.monotonic()))
+""")
+    ps.chmod(0o755)
+    req = chk.REQUESTS / "top_le1m_tx.json"
+    result = subprocess.run(["bash", "verification/fv/run_post_layout.sh", "pilot", req, str(budget)],
+                            capture_output=True, text=True, timeout=10)
+    assert Path("pilot-exited-in-budget").is_file(), result.stdout + result.stderr
+    current = Path((worker.SCRATCH / "latest-run").read_text().strip())
+    pilot = _load(current / "reports/top_le1m_tx.pilot.json")
+    assert pilot["outcome"] == "tool_failed" and pilot["exit_code"] == 1
+    assert result.returncode == 1, result.stdout + result.stderr
+
+
+def test_cancelled_pilot_releases_worker_and_archives_captured_request(worker, monkeypatch):
+    _prepare_driver(worker, monkeypatch)
+    monkeypatch.setenv("TEST_KLT_MODE", "pilot")
+    req = chk.REQUESTS / "top_le1m_tx.json"
+    initial_digest = chk.sha256(req)
+    process = subprocess.Popen(["bash", "verification/fv/run_post_layout.sh", "pilot", req, "60"])
+    try:
+        deadline = time.monotonic() + 10
+        pointer = worker.SCRATCH / "latest-run"
+        while time.monotonic() < deadline and process.poll() is None:
+            current = Path(pointer.read_text().strip())
+            samples = current / "reports/top_le1m_tx.pilot.samples"
+            if samples.is_file() and samples.stat().st_size:
+                break
+            time.sleep(0.02)
+        else:
+            pytest.fail("pilot never observed vvp")
+
+        req.write_bytes(req.read_bytes() + b"\n")
+        pilot_path = current / "reports/top_le1m_tx.pilot.json"
+        assert not pilot_path.exists()
+        pilot_path.write_text("")  # An incomplete record left by the old writer.
+        row = _new_attempt(worker)["runs"]["top_le1m_tx"]
+        assert "pilot" not in row and "test_icarus.log" in row
+        process.terminate()
+        assert process.wait(timeout=5) == 128 + signal.SIGTERM
+        subprocess.run(["flock", "-x", "-w", "2", worker.SCRATCH / "inputs.lock", "true"], check=True)
+        group = (current / "reports/top_le1m_tx.pilot.pid").read_text().strip()
+        states = subprocess.run(["ps", "-s", group, "-o", "stat="], capture_output=True, text=True)
+        assert all(state.startswith("Z") for state in states.stdout.split())
+        row = _new_attempt(worker)["runs"]["top_le1m_tx"]
+        assert row["pilot"]["outcome"] == "cancelled"
+        assert row["pilot"]["request_sha256"] == row["request_sha256"] == initial_digest
+        assert chk.sha256(row["request_snapshot"]) == initial_digest != chk.sha256(req)
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            process.wait(timeout=5)
+
+
+@pytest.mark.parametrize(("mode", "name", "command_rc", "tool_rc", "outcome"), [
+    ("refuse", "top_le1m_tx", 1, 1, "tool_failed"),
+    ("complete", "top_le1m_tx.negative", 0, 3, "finished"),
+])
+def test_pilot_applies_request_exit_convention(worker, monkeypatch, mode, name, command_rc, tool_rc, outcome):
+    _prepare_driver(worker, monkeypatch)
+    monkeypatch.setenv("TEST_KLT_MODE", mode)
+    req = chk.REQUESTS / f"{name}.json"
+    result = subprocess.run(["bash", "verification/fv/run_post_layout.sh", "pilot", req],
+                            capture_output=True, text=True, timeout=10)
+    assert result.returncode == command_rc
+    current = Path((worker.SCRATCH / "latest-run").read_text().strip())
+    pilot = _load(current / "reports" / f"{name}.pilot.json")
+    assert pilot["exit_code"] == tool_rc and pilot["outcome"] == outcome
+    assert pilot["stages"]["simulator_first_seen"] is None
+
+
+def test_control_runs_only_the_named_tests(worker, monkeypatch):
+    _prepare_driver(worker, monkeypatch)
+    driver = ["bash", "verification/fv/run_post_layout.sh", "control"]
+    assert subprocess.run([*driver, "top_le1m_tx", "not_a_top_test"], capture_output=True).returncode == 1
+    subprocess.run([*driver, "top_le1m_tx", "top_rx_phy_switch"], check=True)
+    current = Path((worker.SCRATCH / "latest-control").read_text().strip())
+    assert sorted(p.stem for p in (current / "requests").glob("*.json")) == ["top_le1m_tx", "top_rx_phy_switch"]
+    assert sorted(p.name[:-3] for p in (current / "reports").glob("*.rc")) == ["top_le1m_tx", "top_rx_phy_switch"]
+    assert all((current / "reports" / f"{name}.rc").read_text() == "0\n"
+               for name in ("top_le1m_tx", "top_rx_phy_switch"))
+    rows = {row["test"]: row for row in _new_attempt(worker)["zero_delay_controls"]}
+    assert [name for name, row in rows.items() if row["status"] != "not_started"] == [
+        "top_le1m_tx", "top_rx_phy_switch"]

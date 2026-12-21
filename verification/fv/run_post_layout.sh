@@ -9,7 +9,11 @@
 #   run_post_layout.sh sdf       OpenROAD: extract the detailed-route SPEF, read it, write the SDF
 #   run_post_layout.sh requests  regenerate manifests/requests/post-layout/
 #   run_post_layout.sh run       klt functional-verification on every post-layout request
-#   run_post_layout.sh control   every top test on the routed netlist at zero delay, one process each (the control)
+#   run_post_layout.sh control [NAME...]  the top tests (every one, or the named ones) on the routed netlist at
+#                                zero delay, one process each (the control)
+#   run_post_layout.sh pilot REQUEST [BUDGET]
+#                                one annotated request, one worker in a session of its own, stopped
+#                                BUDGET seconds (default and at most 3600) after the simulator launches
 #   run_post_layout.sh record    validate the runs, publish the reports and the record under
 #                                manifests/reports/post-layout/, cite item 7, regenerate the verdict
 #   run_post_layout.sh check     the committed evidence; no OpenROAD, klt, PDK or simulator
@@ -155,6 +159,14 @@ run_one() {
     fi
 }
 
+# An annotated positive must exit 0, a negative 3 (status "fail").
+expected_exit() {
+    case "$1:$2" in
+        run:*.negative) echo 3 ;;
+        *) echo 0 ;;
+    esac
+}
+
 # Schedule the selected requests and check every scheduled exit, including a
 # missing result when a worker dies. Each invocation starts with empty reports.
 run_requests() {
@@ -164,10 +176,7 @@ run_requests() {
     shift 2
     for req in "$@"; do
         name=$(basename "$req" .json)
-        case "$kind:$name" in
-            run:*.negative) expected[$name]=3 ;;
-            *) expected[$name]=0 ;;
-        esac
+        expected[$name]=$(expected_exit "$kind" "$name")
         run_one "$dir" "$req" "$name" "${expected[$name]}" "$kind" &
         while [ "$(jobs -rp | wc -l)" -ge "$jobs" ]; do wait -n || true; done
     done
@@ -182,7 +191,6 @@ run_requests() {
     [ "$bad" -eq 0 ] || die "$bad $kind request(s) did not give their wanted exit status"
 }
 
-# run: an annotated positive must exit 0, a negative 3 (status "fail").
 run() {
     local dir
     [ -s "$SCRATCH/sdf_export/export.json" ] || die "no export receipt; run 'run_post_layout.sh sdf' first"
@@ -192,22 +200,49 @@ run() {
     run_requests "$dir" run "$REQUESTS"/*.json
 }
 
-# control: every test of the top bench on the routed netlist at zero delay,
-# one process each, no SDF -- the control the attempt record keeps beside the
-# annotated runs. Scratch request documents under flow/build/.
+# pilot: one request, one worker, a finite budget counted from the launch of
+# the simulator. The worker leads its own session, so the budget stops the
+# tool and the simulator together. reports/<name>.pilot.json keeps the stage
+# marks as first observed in that session, the simulator's CPU time and memory
+# once a minute, the exit status and the input identities.
+pilot() {
+    local req=$1 budget=${2:-3600} dir name klt_version
+    [ -s "$SCRATCH/sdf_export/export.json" ] || die "no export receipt; run 'run_post_layout.sh sdf' first"
+    [ -s "$SDF" ] || die "no SDF at $SDF; run 'run_post_layout.sh sdf' first"
+    [ -f "$req" ] || die "no request $req"
+    [[ "$budget" =~ ^[1-9][0-9]*$ ]] && [ "$budget" -le 3600 ] || die "the budget is 1..3600 seconds"
+    dir=$(new_invocation run)
+    icarus_preflight
+    klt_version=$(klt --version) || die "cannot run the pinned $KLT_PIN"
+    name=$(basename "$req" .json)
+    export KLT_PIN COCOTB NUMPY
+    export -f run_one klt sha
+    exec python3 verification/fv/pilot_post_layout.py "$dir" "$req" "$(expected_exit run "$name")" \
+        "$budget" "$klt_version" "$SCRATCH/sdf_export/export.json"
+}
+
+# control [NAME...]: every test of the top bench, or the named tests, on the
+# routed netlist at zero delay, one process each, no SDF -- the control the
+# attempt record keeps beside the annotated runs. Scratch request documents
+# under flow/build/.
 control() {
     local dir
     [ -s "$NETLIST" ] || die "no netlist at $NETLIST; run 'run_post_layout.sh inputs' first"
     dir=$(new_invocation control)
     icarus_preflight
     mkdir -p "$dir/requests"
-    ${PYTHON:-.venv/bin/python} - "$dir" <<'PY'
+    ${PYTHON:-.venv/bin/python} - "$dir" "$@" <<'PY'
 import json, sys
 from pathlib import Path
 sys.path.insert(0, "verification/fv")
 import suite
 d = Path(sys.argv[1]).resolve()
+selected = set(sys.argv[2:])
+unknown = selected - {b["name"] for b in suite.POST_LAYOUT}
+assert not unknown, f"not top tests of suite.POST_LAYOUT: {sorted(unknown)}"
 for b in suite.POST_LAYOUT:
+    if selected and b["name"] not in selected:
+        continue
     req = suite.post_layout_request(b, relative_to=d / "requests")
     del req["options"]["sdf"]
     (d / "requests" / f"{b['name']}.json").write_text(json.dumps(req, indent=2) + "\n")
@@ -229,7 +264,7 @@ check() {
 # Serialize mutations to the shared route, models and SDF. Attempt publication
 # takes the same shared lock, allowing a snapshot of an in-progress invocation.
 case "${1:-}" in
-    inputs|sdf|run|control)
+    inputs|sdf|run|control|pilot)
         mkdir -p "$SCRATCH"
         exec 9>"$SCRATCH/inputs.lock"
         case "$1" in inputs|sdf) flock -x 9 ;; *) flock -s 9 ;; esac
@@ -241,8 +276,9 @@ case "${1:-}" in
     sdf) sdf ;;
     requests) requests ;;
     run) run ;;
-    control) control ;;
+    control) shift; control "$@" ;;
+    pilot) shift; pilot "$@" ;;
     record) shift; record "$@" ;;
     check) check ;;
-    *) die "usage: verification/fv/run_post_layout.sh {inputs|sdf|requests|run|control|record [--attempt]|check}" ;;
+    *) die "usage: verification/fv/run_post_layout.sh {inputs|sdf|requests|run|control|pilot REQUEST [BUDGET]|record [--attempt]|check}" ;;
 esac

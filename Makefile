@@ -31,7 +31,7 @@ CIEL_HOME?= $(HOME)/.ciel
 PDK_ROOT ?= $(CIEL_HOME)/ciel/$(PDK_FAMILY)/versions/$(PDK_REV)
 LIB_FILE := $(PDK_ROOT)/$(PDK_VARIANT)/libs.ref/$(STD_CELL_LIB)/lib/$(STD_CELL_LIB)__$(LIB_CORNER).lib
 
-.PHONY: all venv check-synth-tool check-verif-tools check-tools check-pdk check-rtl-list check-tool-pins fv-requests fv-requests-check fv-reports fv-check fv-post-layout-inputs fv-post-layout-sdf fv-post-layout-run fv-post-layout-record fv-post-layout-check sta sta-estimate sta-record sta-check test test-negative lint synth clean model-test parser-test host-test host-test-negative host-lint test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative synth-check mac-test mac-test-negative mac-lint
+.PHONY: all venv check-synth-tool check-verif-tools check-tools check-pdk check-rtl-list check-tool-pins fv-requests fv-requests-check fv-reports fv-check fv-post-layout-inputs fv-post-layout-sdf fv-post-layout-run fv-post-layout-pilot fv-post-layout-record fv-post-layout-check sta sta-estimate sta-record sta-check test test-negative lint synth clean model-test parser-test host-test host-test-negative host-lint test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative synth-check mac-test mac-test-negative mac-lint
 
 all: check-tools test test-negative test-le1m-rx test-le1m-rx-negative lint synth model-test parser-test test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative
 
@@ -149,6 +149,9 @@ check-tool-pins:
 # can carry them; fv-reports is the (slow, simulator-backed) regeneration.
 FV := verification/fv
 FV_REQUESTS := manifests/requests/fv
+POST_LAYOUT_REQUESTS := manifests/requests/post-layout
+POST_LAYOUT_PILOT ?= top_le1m_tx
+POST_LAYOUT_PILOT_BUDGET ?= 3600
 
 fv-requests:
 	@$(PYTHON) $(FV)/make_requests.py --out $(FV_REQUESTS)
@@ -178,6 +181,9 @@ fv-post-layout-sdf:
 
 fv-post-layout-run: fv-requests
 	@$(FV)/run_post_layout.sh run
+
+fv-post-layout-pilot: fv-requests
+	@$(FV)/run_post_layout.sh pilot $(POST_LAYOUT_REQUESTS)/$(POST_LAYOUT_PILOT).json $(POST_LAYOUT_PILOT_BUDGET)
 
 fv-post-layout-record:
 	@$(FV)/run_post_layout.sh record
