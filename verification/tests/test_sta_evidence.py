@@ -10,6 +10,13 @@ path. The two committed requests are checked against the same policy so an
 edited request cannot relax a constraint unnoticed, the citation rule is
 driven on a manifest (a netlist estimate that closes timing is never
 citable), and the record rule on the report's own bytes.
+
+The publisher is then driven end to end on a checkout whose klt and grader
+are stubs: a publication installs the report, the record, the citation and
+the verdict of record; verdict-only mode regenerates that verdict from the
+tracked files alone; and a missing citation, a failing staged checker, a
+checker input the index does not hold or a grader exit outside 0 and 3 is
+refused with the installed evidence and verdict byte-unchanged.
 """
 
 import copy
@@ -20,6 +27,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -501,9 +509,12 @@ def test_failed_record_uses_only_the_archived_sessions(sta_checkout):
     assert (sta_checkout / recorded["stdout"]["path"]).read_text() == "routed transcript\n"
 
 
-def test_successful_record_survives_other_geometry_failure(sta_checkout):
-    # Use the real driver and publisher, with tiny receipt-bound inputs,
-    # pinned fixture Liberties and replayed engine sessions.
+@pytest.fixture
+def sta_replay_checkout(sta_checkout):
+    """The real driver and publisher on writable evidence, with tiny receipt-bound inputs,
+    pinned fixture Liberties and replayed engine sessions: the staged checker and the publisher
+    run normally, and only klt and the external grader are stubs. The stub grader leaves
+    replay/grader-ran behind and exits STA_SIGNOFF_EXIT, 3 unless set."""
     checkout = sta_checkout
     for path in ("flow/pnr", ".github", "verification"):
         link = checkout / path
@@ -581,26 +592,54 @@ case "$4" in
             echo "routed run failed" >&2
             exit 1
         fi ;;
-    signoff) cat "$STA_REPLAY/grade.json"; exit 3 ;;
+    signoff) touch "$STA_REPLAY/grader-ran"; cat "$STA_REPLAY/grade.json"; exit "${STA_SIGNOFF_EXIT:-3}" ;;
     *) exit 2 ;;
 esac
 """)
     for tool in tools.iterdir():
         tool.chmod(0o755)
-    env = dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}", PDK_ROOT=str(pdk_root), STA_REPLAY=str(replay))
+    base_env = dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}", PDK_ROOT=str(pdk_root), STA_REPLAY=str(replay))
     subprocess.run(["git", "init", "-q"], cwd=checkout, check=True)
     subprocess.run(["git", "add", "flow/sta", "flow/pnr", "flow/versions.mk", ".github",
                     "verification", "Makefile", "manifests"], cwd=checkout, check=True)
     subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.test",
                     "commit", "-qm", "fixture"], cwd=checkout, check=True)
 
-    def run(*command):
-        return subprocess.run(command, cwd=checkout, env=env, text=True, capture_output=True)
+    def run(*command, env=None):
+        return subprocess.run(command, cwd=checkout, env=env or base_env, text=True, capture_output=True)
 
     def git(*args):
         return subprocess.check_output(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.test",
                                         *args], cwd=checkout, text=True).strip()
 
+    return SimpleNamespace(checkout=checkout, run=run, git=git, env=base_env, replay=replay, report=report)
+
+
+@pytest.fixture
+def published_sta_checkout(sta_replay_checkout):
+    """sta_replay_checkout with its estimate run published and every installed file tracked: the
+    evidence a later publication must leave intact when it is refused."""
+    sta = sta_replay_checkout
+    done = sta.run("flow/sta/run.sh", "estimate")
+    assert done.returncode == 0, done.stderr
+    done = sta.run("make", "sta-record", "STEM=estimate")
+    assert done.returncode == 0, done.stderr
+    sta.git("add", "manifests", "flow/sta/records")
+    (sta.replay / "grader-ran").unlink(missing_ok=True)
+    return sta
+
+
+def _published(checkout):
+    """The bytes of every file an estimate publication installs."""
+    record = checkout / "flow/sta/records/estimate"
+    files = [checkout / sta_check.REPORTS / "estimate.json", checkout / "manifests/sky130-ble-baseband.json",
+             checkout / "manifests/sky130-ble-baseband.signoff.json", *sorted(record.rglob("*"))]
+    return {path: path.read_bytes() for path in files if path.is_file()}
+
+
+def test_successful_record_survives_other_geometry_failure(sta_replay_checkout):
+    sta = sta_replay_checkout
+    checkout, run, git, replay, report = sta.checkout, sta.run, sta.git, sta.replay, sta.report
     run_head = git("rev-parse", "HEAD")
     done = run("flow/sta/run.sh", "estimate")
     assert done.returncode == 0, done.stderr
@@ -670,6 +709,56 @@ esac
     assert done.returncode == 0, done.stderr
     done = run("make", "sta-record", "STEM=estimate")
     assert done.returncode and "measured hold slack" in done.stderr
+
+
+def test_verdict_of_record_regenerates_from_the_tracked_files(published_sta_checkout):
+    sta = published_sta_checkout
+    checkout = sta.checkout
+    verdict = checkout / "manifests/sky130-ble-baseband.signoff.json"
+    installed = _published(checkout)
+    verdict.unlink()
+    done = sta.run("flow/sta/run.sh", "verdict")
+    assert done.returncode == 0, done.stderr
+    assert "verdict of record regenerated (klt signoff exit 3); T1 items met: []" in done.stdout
+    # Item 5 grades the citation unmet, and the committed record is the one the tracked files reproduce.
+    assert {path: path.read_bytes() for path in installed} == installed
+    assert (sta.replay / "grader-ran").exists()
+    assert not list((checkout / "flow/build/sta").glob("sta-publish-*"))
+
+
+@pytest.mark.parametrize("failure", ["missing_citation", "failing_checker", "untracked_request", "grader_exit"])
+def test_refused_publication_leaves_installed_evidence_intact(published_sta_checkout, failure):
+    sta = published_sta_checkout
+    checkout = sta.checkout
+    env, expected = sta.env, "'check']' returned non-zero exit status"
+    if failure == "missing_citation":
+        # The publisher rewrites item 5 alone; a citation under another item reaches the stage as cited.
+        manifest = checkout / "manifests/sky130-ble-baseband.json"
+        document = json.loads(manifest.read_text())
+        document["evidence"]["4"] = [{"file": "manifests/reports/lvs/baseband_top.json",
+                                      "content_hash": "sha256:" + "0" * 64}]
+        manifest.write_text(json.dumps(document))
+        expected = ("the manifest cites files the index does not track: "
+                    "['manifests/reports/lvs/baseband_top.json']; git add them first")
+    elif failure == "failing_checker":
+        # A stale report beside the cited one: `check` holds it to the routed request.
+        (checkout / "manifests/reports/sta/routed.json").write_text("{}")
+        sta.git("add", "manifests/reports/sta/routed.json")
+    elif failure == "untracked_request":
+        # The stage holds the index alone: a checker input only the working tree has does not reach it.
+        sta.git("rm", "-q", "--cached", "flow/sta/estimate.json")
+        expected = "No such file or directory: 'flow/sta/estimate.json'"
+    else:
+        env = dict(env, STA_SIGNOFF_EXIT="2")
+        expected = "returned non-zero exit status 2"
+    installed = _published(checkout)
+    (sta.replay / "grader-ran").unlink(missing_ok=True)
+    done = sta.run("make", "sta-record", "STEM=estimate", env=env)
+    assert done.returncode and expected in done.stderr, done.stderr
+    assert "Traceback" not in done.stderr
+    # A missing citation and a failing checker are refused before the grader runs.
+    assert (sta.replay / "grader-ran").exists() is (failure == "grader_exit")
+    assert {path: path.read_bytes() for path in installed} == installed
 
 
 def test_cli_exit_codes_and_messages(tmp_path):
