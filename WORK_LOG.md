@@ -9,6 +9,9 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-22
+- **PR #385**: chore(loom): resync installed Loom to v0.20.164
+
 ### 2026-12-21
 - **PR #383**: docs: refresh the roadmap to 2026-12-21
 - **PR #382**: docs(lvs): record the klt 0.10.0 signoff run and its measured stages
