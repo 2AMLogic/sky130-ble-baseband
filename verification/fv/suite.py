@@ -206,7 +206,6 @@ def request(bench, extra_env=None):
 # cycles per second, so the ten tests run as ten processes, and every report
 # holds one test, never a deselected or skipped entry.
 POST_LAYOUT_REQUESTS_DIR = ROOT / "manifests" / "requests" / "post-layout"
-POST_LAYOUT_REPORTS_DIR = ROOT / "manifests" / "reports" / "post-layout"
 GL_NETLIST = "flow/build/pnr/out/baseband_top.v"
 GL_MODELS = ["flow/build/post-layout/pdk/primitives.v",
              "flow/build/post-layout/pdk/sky130_fd_sc_hd.v"]
@@ -272,27 +271,6 @@ def post_layout_request(bench, extra_env=None, relative_to=None):
                     "entries": GL_SDF_ENTRIES},
         },
         "env": env,
-    }
-
-
-def zero_delay_control_request(relative_to):
-    """The control of the annotated run: the whole top bench on the same
-    routed netlist and the same cell models, with no SDF. It separates the
-    netlist's function and the gate-level harness from the annotation, and
-    is not post-layout evidence (klt reports `environment.sdf: null`).
-    Scratch only: the driver writes it under flow/build/."""
-    top = _BY_NAME["top"]
-    return {
-        "schema": "klt.functional_verification.request/1",
-        "engine": "icarus",
-        "sources": _gl_paths([ROOT / GL_NETLIST, *(ROOT / m for m in GL_MODELS)], relative_to),
-        "hdl_toplevel": "baseband_top",
-        "testbench": {
-            "module": top["module"],
-            "search_path": _gl_paths([top["search_path"]], relative_to)[0],
-        },
-        "options": {"timescale": ["1ns", "1ps"], "random_seed": RANDOM_SEED},
-        "env": dict(GL_ENV),
     }
 
 
