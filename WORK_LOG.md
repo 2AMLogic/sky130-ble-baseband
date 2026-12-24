@@ -9,6 +9,10 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-23
+- **PR #390**: refactor(fv): remove unused zero-delay control and reports dir
+- **Issue #389** (closed): Remove the unused zero_delay_control_request and POST_LAYOUT_REPORTS_DIR from verification/fv/suite.py
+
 ### 2026-12-22
 - **PR #387**: chore(loom): resync installed Loom to v0.20.165
 - **PR #385**: chore(loom): resync installed Loom to v0.20.164
@@ -366,11 +370,4 @@ triage role. Newest first.
 - **Issue #49** (closed): sim: fixed-point 802.15.4 O-QPSK TX/RX reference model, golden traces and loopback tests
 - **PR #58**: feat(mac): add lower-MAC timers, trigger, auto-ACK and address filters
 - **Issue #51** (closed): T1 item 1e: hardware timers (T_IFS, 15.4 turnaround/ACK-wait), timed trigger, auto-ACK and address filtering RTL
-
-### 2026-10-23
-
-- **PR #32**: feat(sim): integer LE 1M TX reference model, trace format, model-test
-- **Issue #30** (closed): sim: fixed-point LE 1M TX reference model (PDU to whitened, CRC'd, Gaussian-shaped tx_dev words) and the golden-trace file format of decision 0007
-- **PR #33**: feat(sim): CM-A channel, integer LE 1M receiver and seeded BER sweep
-- **Issue #31** (closed): sim: CM-A channel model and a fixed-point non-coherent LE 1M receiver with a seeded BER sweep harness (Clopper-Pearson stop rule)
 
