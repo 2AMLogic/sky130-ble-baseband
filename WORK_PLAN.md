@@ -6,12 +6,12 @@ Direction lives in the hand-written roadmap: [ROADMAP.md](ROADMAP.md).
 The body below is a snapshot of GitHub label state as of the last merged docs-maintenance PR — it may lag live labels until the next one merges. The `_Generated:` stamp at the top of the generated region dates the snapshot.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T07:51:29Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T13:45:55Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#391**: Bump Repo Skills 0.29.20 -> 0.29.29 *(held: champion merge-risk hold)*
+_None._
 
 ## Very Important
 
@@ -51,13 +51,13 @@ Issues currently being built (`loom:building`).
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#392**: chore(loom): resync installed Loom to v0.20.176
+_None._
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#391**: Bump Repo Skills 0.29.20 -> 0.29.29 *(held: champion merge-risk hold)*
+_None._
 
 ## Proposed
 
@@ -82,14 +82,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 1 |
 | Important | 5 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 3 |
-| PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 1 |
+| PRs awaiting review | 0 |
+| Approved PRs awaiting merge | 0 |
 | Curated | 6 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
