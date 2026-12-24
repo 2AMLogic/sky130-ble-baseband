@@ -9,6 +9,9 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-24
+- **PR #392**: chore(loom): resync installed Loom to v0.20.176
+
 ### 2026-12-23
 - **PR #390**: refactor(fv): remove unused zero-delay control and reports dir
 - **Issue #389** (closed): Remove the unused zero_delay_control_request and POST_LAYOUT_REPORTS_DIR from verification/fv/suite.py
