@@ -9,6 +9,10 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-25
+- **PR #397**: Grade the seven item 6 rows with klt yield count entries
+- **Issue #395** (closed): Grade the seven item 6 rows with klt yield count entries now that klayout-tools#9989 is closed
+
 ### 2026-12-24
 - **PR #392**: chore(loom): resync installed Loom to v0.20.176
 
