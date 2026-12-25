@@ -6,7 +6,7 @@ Direction lives in the hand-written roadmap: [ROADMAP.md](ROADMAP.md).
 The body below is a snapshot of GitHub label state as of the last merged docs-maintenance PR — it may lag live labels until the next one merges. The `_Generated:` stamp at the top of the generated region dates the snapshot.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-25T11:01:37Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T17:34:52Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -72,7 +72,7 @@ Issues carrying `loom:curated`.
 
 ## Proposed (Architect / Hermit)
 
-- **#398**: Remove the one-off TritonRoute DRC report readers (flow/pnr/drc_fanout.py, drc_summary.py) *(hermit)*
+- **#398**: Remove the one-off TritonRoute DRC report readers (flow/pnr/drc_fanout.py, drc_summary.py) *(hermit)* *(held)*
 
 ## Epics
 
