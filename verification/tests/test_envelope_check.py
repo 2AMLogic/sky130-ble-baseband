@@ -29,8 +29,8 @@ GitHub-Actions `::error file=<f>::...` diagnostics:
   substitution with the same RTL digest fail the signoff gate
 - multiple offending envelopes are all reported before the non-zero exit
 - the repo's committed manifests/sky130-ble-baseband.json passes whole
-  (27 envelopes, including 22 FV reports and one STA report) at the pin;
-  a wrong pin flags all 27
+  (34 envelopes, including 22 FV reports, one STA report and seven yield
+  count-entry reports) at the pin; a wrong pin flags all but the yield seven
 - usage errors exit 2; check_reports.py shares the shape and host-path
   validators (no second copy of the regex, the walker or either shape table),
   suite.py shares the runner tables (run_host.CONFIGS, rtl_sources), and
@@ -413,15 +413,16 @@ def test_committed_manifest_passes_at_the_pin(monkeypatch):
     problems, total, fv = envelope_check.check_manifest(
         COMMITTED_MANIFEST, PIN)
     assert problems == []
-    assert (total, fv) == (27, 22)
+    assert (total, fv) == (34, 22)
     # The one real CLI run, through the script's own `__main__` entry point.
     rc = subprocess.run(
         [sys.executable, str(SCRIPT), "--manifest", COMMITTED_MANIFEST,
          "--want-klt", PIN],
         capture_output=True, text=True, cwd=REPO_ROOT)
     assert rc.returncode == 0
-    assert "envelope-check OK: 27 envelope(s)" in rc.stdout
+    assert "envelope-check OK: 34 envelope(s)" in rc.stdout
     assert "(22 functional-verification, 5 provenance-pinned)" in rc.stdout
+    assert "7 yield count-entry report(s)" in rc.stdout
 
 
 FV_PROVENANCE = "0.10.0"  # the release whose klt functional-verification writes the block (#5550)
@@ -488,7 +489,7 @@ def test_committed_manifest_rejects_wrong_pin(monkeypatch):
     monkeypatch.chdir(REPO_ROOT)
     problems, total, _ = envelope_check.check_manifest(
         COMMITTED_MANIFEST, "0.8.0")
-    assert total == 27
+    assert total == 34
     manifest = json.loads(Path(COMMITTED_MANIFEST).read_text())
     item5 = {c["file"] for c in manifest["evidence"]["5"]}
     assert len(item5) == 23
@@ -619,3 +620,51 @@ def test_envelope_check_stays_cocotb_free():
         elif isinstance(node, ast.ImportFrom) and node.module:
             modules.add(node.module.split(".")[0])
     assert not (modules & {"suite", "check_reports", "cocotb", "numpy"})
+
+
+# -- klt yield count-entry reports (issue #395) -------------------------------
+
+YIELD_REPORT = "manifests/reports/yield/per_snr.json"
+
+
+def yield_citation():
+    manifest = json.loads((REPO_ROOT / COMMITTED_MANIFEST).read_text())
+    return next(e for e in manifest["evidence"]["6"] if e["file"] == YIELD_REPORT)
+
+
+def run_yield(tmp_path, monkeypatch, edit=lambda d: None, **cite):
+    """check_manifest over a copy of one committed report and its document."""
+    d = json.loads((REPO_ROOT / YIELD_REPORT).read_text())
+    edit(d)
+    for rel, text in ((YIELD_REPORT, json.dumps(d)),
+                      (d["samples"], (REPO_ROOT / d["samples"]).read_text())):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text)
+    good = "sha256:" + hashlib.sha256(
+        (tmp_path / YIELD_REPORT).read_bytes()).hexdigest()
+    entry = {**yield_citation(), "report_hash": good, **cite}
+    (tmp_path / "block.json").write_text(json.dumps({"evidence": {"6": [entry]}}))
+    monkeypatch.chdir(tmp_path)
+    return [m for _, m in envelope_check.check_manifest("block.json", PIN)[0]]
+
+
+def test_yield_count_report_passes_without_provenance(tmp_path, monkeypatch):
+    assert run_yield(tmp_path, monkeypatch) == []
+
+
+@pytest.mark.parametrize("edit, cite, needle", [
+    (lambda d: d["source"]["provenance"]["builder"].update(
+        yield_source_commit="0" * 40), {}, "source.provenance.builder"),
+    (lambda d: d["source"].update(provenance=None), {}, "source.provenance.builder"),
+    (lambda d: d.update(limits="/home/u/limits.json"), {}, "absolute host path"),
+    (lambda d: d.update(status="error"), {}, "status is"),
+    (lambda d: None, {"content_hash": "sha256:0"}, "content_hash"),
+    (lambda d: None, {"report_hash": "sha256:0"}, "report_hash"),
+    # A sample-measurement report is not exempt from the provenance block.
+    (lambda d: d.update(measurement_count=1), {}, "provenance.klt_version"),
+    # Nor is a count report once it carries a provenance block off the pin.
+    (lambda d: d.update(provenance={"klt_version": "0.0.0"}), {}, "re-attest"),
+])
+def test_yield_count_report_rejections(tmp_path, monkeypatch, edit, cite, needle):
+    problems = run_yield(tmp_path, monkeypatch, edit, **cite)
+    assert any(needle in m for m in problems), problems

@@ -1,0 +1,305 @@
+{
+  "samples": "sim/yield/le1m_clock.counts.json",
+  "limits": null,
+  "source": {
+    "kind": "sample-set",
+    "netlist": null,
+    "monte_carlo": null,
+    "provenance": {
+      "seed": 1,
+      "rng": "PCG64 (numpy 1.26.4)",
+      "corner_matrix": [],
+      "label": "simulated, CM-A",
+      "result_file": "sim/results/2026-11-15-8bdc8843f6f8/ber.json",
+      "builder": {
+        "klayout_tools": "0.10.10",
+        "yield_source_commit": "a798840becfaaf58afc60767ee10e6721539611d"
+      }
+    },
+    "sample_count": 10796228,
+    "native": {
+      "module": "klt_yield_native",
+      "version": "0.1.0"
+    }
+  },
+  "schema_version": 1,
+  "confidence": 0.95,
+  "target_ci_halfwidth": 0.01,
+  "min_samples": 2,
+  "status": "pass",
+  "measurement_count": 0,
+  "measurements": [],
+  "operating_points": [
+    {
+      "name": "le1m_clock/point082",
+      "seed": "8711199905574648342",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 3000
+      },
+      "criteria": [
+        {
+          "name": "ber",
+          "unit": "bit",
+          "numerator": 100,
+          "denominator": 3157440,
+          "statistic": "upper_bound",
+          "value": 3.852056641123758e-05,
+          "comparator": "<=",
+          "threshold": 0.001,
+          "verdict": "pass",
+          "estimate": {
+            "method": "clopper-pearson",
+            "estimate": 3.1671227323401235e-05,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 2.5769046606349087e-05,
+              "high": 3.852056641123758e-05
+            },
+            "n": 3157440
+          },
+          "sample_size": {
+            "n": 3157440,
+            "observed_ci_halfwidth": 6.3757599024442455e-06,
+            "target_ci_halfwidth": 0.01,
+            "required_n": 2,
+            "required_n_for_target": null,
+            "verdict": "sufficient",
+            "method": "normal-approximation",
+            "variance_reduced": null
+          }
+        },
+        {
+          "name": "packet_loss",
+          "unit": "packet",
+          "numerator": 0,
+          "denominator": 1518,
+          "statistic": "observed",
+          "value": 0.0,
+          "comparator": "<=",
+          "threshold": 0.01,
+          "verdict": "pass",
+          "estimate": {
+            "method": "clopper-pearson",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.0024271415840679267
+            },
+            "n": 1518
+          },
+          "sample_size": {
+            "n": 1518,
+            "observed_ci_halfwidth": 0.0012135707920339633,
+            "target_ci_halfwidth": 0.01,
+            "required_n": 183,
+            "required_n_for_target": null,
+            "verdict": "sufficient",
+            "method": "clopper-pearson-zero-failures",
+            "variance_reduced": null
+          }
+        }
+      ],
+      "negative_control": {
+        "unit": "bit",
+        "numerator": 336,
+        "denominator": 336,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 92; packet loss 1/1",
+        "estimate": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9890812392626425,
+            "high": 1.0
+          },
+          "n": 336
+        }
+      },
+      "status": "pass",
+      "warnings": []
+    },
+    {
+      "name": "le1m_clock/point083",
+      "seed": "4301440738162986138",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 3000
+      },
+      "criteria": [
+        {
+          "name": "ber",
+          "unit": "bit",
+          "numerator": 100,
+          "denominator": 4016480,
+          "statistic": "upper_bound",
+          "value": 3.0281855341207642e-05,
+          "comparator": "<=",
+          "threshold": 0.001,
+          "verdict": "pass",
+          "estimate": {
+            "method": "clopper-pearson",
+            "estimate": 2.48974226188105e-05,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 2.0257581238682238e-05,
+              "high": 3.0281855341207642e-05
+            },
+            "n": 4016480
+          },
+          "sample_size": {
+            "n": 4016480,
+            "observed_ci_halfwidth": 5.012137051262702e-06,
+            "target_ci_halfwidth": 0.01,
+            "required_n": 2,
+            "required_n_for_target": null,
+            "verdict": "sufficient",
+            "method": "normal-approximation",
+            "variance_reduced": null
+          }
+        },
+        {
+          "name": "packet_loss",
+          "unit": "packet",
+          "numerator": 0,
+          "denominator": 1931,
+          "statistic": "observed",
+          "value": 0.0,
+          "comparator": "<=",
+          "threshold": 0.01,
+          "verdict": "pass",
+          "estimate": {
+            "method": "clopper-pearson",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.0019085231369406208
+            },
+            "n": 1931
+          },
+          "sample_size": {
+            "n": 1931,
+            "observed_ci_halfwidth": 0.0009542615684703104,
+            "target_ci_halfwidth": 0.01,
+            "required_n": 183,
+            "required_n_for_target": null,
+            "verdict": "sufficient",
+            "method": "clopper-pearson-zero-failures",
+            "variance_reduced": null
+          }
+        }
+      ],
+      "negative_control": {
+        "unit": "bit",
+        "numerator": 336,
+        "denominator": 336,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 92; packet loss 1/1",
+        "estimate": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9890812392626425,
+            "high": 1.0
+          },
+          "n": 336
+        }
+      },
+      "status": "pass",
+      "warnings": []
+    },
+    {
+      "name": "le1m_clock/point084",
+      "seed": "6706615378270564675",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 3000
+      },
+      "criteria": [
+        {
+          "name": "ber",
+          "unit": "bit",
+          "numerator": 100,
+          "denominator": 3617120,
+          "statistic": "upper_bound",
+          "value": 3.362521293098775e-05,
+          "comparator": "<=",
+          "threshold": 0.001,
+          "verdict": "pass",
+          "estimate": {
+            "method": "clopper-pearson",
+            "estimate": 2.7646304242048922e-05,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 2.2494191403566592e-05,
+              "high": 3.362521293098775e-05
+            },
+            "n": 3617120
+          },
+          "sample_size": {
+            "n": 3617120,
+            "observed_ci_halfwidth": 5.565510763710577e-06,
+            "target_ci_halfwidth": 0.01,
+            "required_n": 2,
+            "required_n_for_target": null,
+            "verdict": "sufficient",
+            "method": "normal-approximation",
+            "variance_reduced": null
+          }
+        },
+        {
+          "name": "packet_loss",
+          "unit": "packet",
+          "numerator": 0,
+          "denominator": 1739,
+          "statistic": "observed",
+          "value": 0.0,
+          "comparator": "<=",
+          "threshold": 0.01,
+          "verdict": "pass",
+          "estimate": {
+            "method": "clopper-pearson",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.002119016488860981
+            },
+            "n": 1739
+          },
+          "sample_size": {
+            "n": 1739,
+            "observed_ci_halfwidth": 0.0010595082444304904,
+            "target_ci_halfwidth": 0.01,
+            "required_n": 183,
+            "required_n_for_target": null,
+            "verdict": "sufficient",
+            "method": "clopper-pearson-zero-failures",
+            "variance_reduced": null
+          }
+        }
+      ],
+      "negative_control": {
+        "unit": "bit",
+        "numerator": 336,
+        "denominator": 336,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 92; packet loss 1/1",
+        "estimate": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9890812392626425,
+            "high": 1.0
+          },
+          "n": 336
+        }
+      },
+      "status": "pass",
+      "warnings": []
+    }
+  ],
+  "warnings": []
+}

@@ -68,6 +68,14 @@ jobs:
               --manifest manifests/sky130-ble-baseband.json \
               --want-klt "$want"
 
+      - name: Re-check the item-6 yield evidence
+        # The count documents and `klt yield` reports must match the committed
+        # sweep results in every count and in the set of graded points. Stdlib
+        # only: rebuilding the reports needs the yield extension from source
+        # (sim/yield/build_reports.sh), comparing them does not.
+        run: |
+          python3 sim/yield/count_docs.py --check
+
       - name: Re-check the item-1 synthesis attestation
         # Re-hash the RTL, flow, liberty record and netlist receipt in git.
         # Reproducing the bytes requires the pinned PDK and runs at attestation.

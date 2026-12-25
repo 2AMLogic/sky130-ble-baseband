@@ -38,7 +38,7 @@ met** (1, 2, 9, 10).
 | 3 DRC clean | unmet, no evidence | a clean `klt drc` report on the committed stream, coverage quoted | #40 |
 | 4 LVS clean | unmet, no evidence | driver and checker landed (#378); the full run has not produced a report ([`flow/lvs/README.md`](flow/lvs/README.md)) | #41 |
 | 5 Corner verification | unmet, check failed | functional half passes; the cited STA fails setup at both slow corners | #42, #373 |
-| 6 Monte Carlo | unmet, partial coverage | the 0.10.0 verdict still declares seven gaps. The [sweep counts](sim/README.md#item-6-statistical-evidence) need `klt yield` reports at a compatible pin | [klayout-tools#9989](https://github.com/2AMLogic/klayout-tools/issues/9989) (closed) |
+| 6 Monte Carlo | unmet, check failed | the four LE 1M rows pass; the three 802.15.4 rows miss PER < 1% at 5 dB ([evidence](sim/README.md#item-6-statistical-evidence)) | #395 |
 | 7 Post-layout | unmet, no evidence | SDF flow and gate-level harness landed (#377, #381); the bounded pilot timed out with no report | #44 |
 | 8 Characterization | unmet, no evidence | needs items 5, 6 and 7 | #45 |
 | 9 Testbenches shipped | **met** | | #38 (closed) |
@@ -93,11 +93,8 @@ The budgets are not edited; each needs a decision record.
 - **Characterization report** (#45). After items 5, 6 and 7. Power has no
   ratified row, so #45's curator note recommends reporting it per corner as
   informational, with no verdict.
-- **Item 6 evidence**. The [v0.10.9 count-entry contract](https://github.com/2AMLogic/klayout-tools/blob/v0.10.9/docs/cli/yield.md#count-entries-per-operating-point-binary-counts)
-  supports strict confidence-bound comparisons and observed loss fractions.
-  Evaluate a compatible pin, generate `klt yield` reports from the counts at
-  each operating point, cite them in the manifest and regenerate the verdict.
-  The existing sweeps still miss the 5 dB target on all three 802.15.4 rows.
+- **802.15.4 sensitivity**. All three rows miss the 5 dB target in the
+  item-6 reports. Changing the receiver, or moving to the fallback, is open.
 - **I/O timing**. The section-2 constraints time register-to-register paths
   only; #373 notes an additive spec amendment is needed before any I/O timing
   claim.

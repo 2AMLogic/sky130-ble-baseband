@@ -1,0 +1,7 @@
+{
+  "klayout_tools": "0.10.10",
+  "yield_source_repo": "https://github.com/2AMLogic/klayout-tools.git",
+  "yield_source_tag": "v0.10.10",
+  "yield_source_commit": "a798840becfaaf58afc60767ee10e6721539611d",
+  "maturin": "1.17.0"
+}

@@ -1,0 +1,90 @@
+{
+  "provenance": {
+    "seed": 1,
+    "rng": "PCG64 (numpy 1.26.4)",
+    "corner_matrix": [],
+    "label": "simulated, CM-A",
+    "result_file": "sim/results/2026-11-14-1564a0ec0cfb/per.json",
+    "builder": {
+      "klayout_tools": "0.10.10",
+      "yield_source_commit": "a798840becfaaf58afc60767ee10e6721539611d"
+    }
+  },
+  "measurements": [
+    {
+      "name": "per_clock/point036",
+      "seed": "10999315182965984742",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 3000
+      },
+      "criteria": [
+        {
+          "name": "per",
+          "unit": "packet",
+          "numerator": 100,
+          "denominator": 133,
+          "statistic": "upper_bound",
+          "comparator": "<",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "packet",
+        "numerator": 100,
+        "denominator": 100,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 42"
+      }
+    },
+    {
+      "name": "per_clock/point037",
+      "seed": "3197878808837485303",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 3000
+      },
+      "criteria": [
+        {
+          "name": "per",
+          "unit": "packet",
+          "numerator": 100,
+          "denominator": 128,
+          "statistic": "upper_bound",
+          "comparator": "<",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "packet",
+        "numerator": 100,
+        "denominator": 100,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 42"
+      }
+    },
+    {
+      "name": "per_clock/point038",
+      "seed": "10805256984138128106",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 3000
+      },
+      "criteria": [
+        {
+          "name": "per",
+          "unit": "packet",
+          "numerator": 100,
+          "denominator": 159,
+          "statistic": "upper_bound",
+          "comparator": "<",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "packet",
+        "numerator": 100,
+        "denominator": 100,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 42"
+      }
+    }
+  ]
+}

@@ -1,0 +1,218 @@
+{
+  "samples": "sim/yield/per_clock.counts.json",
+  "limits": null,
+  "source": {
+    "kind": "sample-set",
+    "netlist": null,
+    "monte_carlo": null,
+    "provenance": {
+      "seed": 1,
+      "rng": "PCG64 (numpy 1.26.4)",
+      "corner_matrix": [],
+      "label": "simulated, CM-A",
+      "result_file": "sim/results/2026-11-14-1564a0ec0cfb/per.json",
+      "builder": {
+        "klayout_tools": "0.10.10",
+        "yield_source_commit": "a798840becfaaf58afc60767ee10e6721539611d"
+      }
+    },
+    "sample_count": 420,
+    "native": {
+      "module": "klt_yield_native",
+      "version": "0.1.0"
+    }
+  },
+  "schema_version": 1,
+  "confidence": 0.95,
+  "target_ci_halfwidth": 0.01,
+  "min_samples": 2,
+  "status": "fail",
+  "measurement_count": 0,
+  "measurements": [],
+  "operating_points": [
+    {
+      "name": "per_clock/point036",
+      "seed": "10999315182965984742",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 3000
+      },
+      "criteria": [
+        {
+          "name": "per",
+          "unit": "packet",
+          "numerator": 100,
+          "denominator": 133,
+          "statistic": "upper_bound",
+          "value": 0.8226413681553566,
+          "comparator": "<",
+          "threshold": 0.01,
+          "verdict": "fail",
+          "estimate": {
+            "method": "clopper-pearson",
+            "estimate": 0.7518796992481203,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.6695627424582595,
+              "high": 0.8226413681553566
+            },
+            "n": 133
+          },
+          "sample_size": {
+            "n": 133,
+            "observed_ci_halfwidth": 0.07653931284854854,
+            "target_ci_halfwidth": 0.01,
+            "required_n": 7167,
+            "required_n_for_target": null,
+            "verdict": "insufficient",
+            "method": "normal-approximation",
+            "variance_reduced": null
+          }
+        }
+      ],
+      "negative_control": {
+        "unit": "packet",
+        "numerator": 100,
+        "denominator": 100,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 42",
+        "estimate": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9637833073548243,
+            "high": 1.0
+          },
+          "n": 100
+        }
+      },
+      "status": "fail",
+      "warnings": [
+        "operating point 'per_clock/point036' criterion 'per': N = 133 resolves the fraction only to +/-0.0765 at 95% confidence; 7167 trials are needed for the requested +/-0.01"
+      ]
+    },
+    {
+      "name": "per_clock/point037",
+      "seed": "3197878808837485303",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 3000
+      },
+      "criteria": [
+        {
+          "name": "per",
+          "unit": "packet",
+          "numerator": 100,
+          "denominator": 128,
+          "statistic": "upper_bound",
+          "value": 0.8494510038747267,
+          "comparator": "<",
+          "threshold": 0.01,
+          "verdict": "fail",
+          "estimate": {
+            "method": "clopper-pearson",
+            "estimate": 0.78125,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.699596956527589,
+              "high": 0.8494510038747267
+            },
+            "n": 128
+          },
+          "sample_size": {
+            "n": 128,
+            "observed_ci_halfwidth": 0.07492702367356885,
+            "target_ci_halfwidth": 0.01,
+            "required_n": 6565,
+            "required_n_for_target": null,
+            "verdict": "insufficient",
+            "method": "normal-approximation",
+            "variance_reduced": null
+          }
+        }
+      ],
+      "negative_control": {
+        "unit": "packet",
+        "numerator": 100,
+        "denominator": 100,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 42",
+        "estimate": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9637833073548243,
+            "high": 1.0
+          },
+          "n": 100
+        }
+      },
+      "status": "fail",
+      "warnings": [
+        "operating point 'per_clock/point037' criterion 'per': N = 128 resolves the fraction only to +/-0.0749 at 95% confidence; 6565 trials are needed for the requested +/-0.01"
+      ]
+    },
+    {
+      "name": "per_clock/point038",
+      "seed": "10805256984138128106",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 3000
+      },
+      "criteria": [
+        {
+          "name": "per",
+          "unit": "packet",
+          "numerator": 100,
+          "denominator": 159,
+          "statistic": "upper_bound",
+          "value": 0.7041094299752648,
+          "comparator": "<",
+          "threshold": 0.01,
+          "verdict": "fail",
+          "estimate": {
+            "method": "clopper-pearson",
+            "estimate": 0.6289308176100629,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.548849355310701,
+              "high": 0.7041094299752648
+            },
+            "n": 159
+          },
+          "sample_size": {
+            "n": 159,
+            "observed_ci_halfwidth": 0.07763003733228191,
+            "target_ci_halfwidth": 0.01,
+            "required_n": 8966,
+            "required_n_for_target": null,
+            "verdict": "insufficient",
+            "method": "normal-approximation",
+            "variance_reduced": null
+          }
+        }
+      ],
+      "negative_control": {
+        "unit": "packet",
+        "numerator": 100,
+        "denominator": 100,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 42",
+        "estimate": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9637833073548243,
+            "high": 1.0
+          },
+          "n": 100
+        }
+      },
+      "status": "fail",
+      "warnings": [
+        "operating point 'per_clock/point038' criterion 'per': N = 159 resolves the fraction only to +/-0.0776 at 95% confidence; 8966 trials are needed for the requested +/-0.01"
+      ]
+    }
+  ],
+  "warnings": []
+}

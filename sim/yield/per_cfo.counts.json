@@ -1,0 +1,240 @@
+{
+  "provenance": {
+    "seed": 1,
+    "rng": "PCG64 (numpy 1.26.4)",
+    "corner_matrix": [],
+    "label": "simulated, CM-A",
+    "result_file": "sim/results/2026-11-14-1564a0ec0cfb/per.json",
+    "builder": {
+      "klayout_tools": "0.10.10",
+      "yield_source_commit": "a798840becfaaf58afc60767ee10e6721539611d"
+    }
+  },
+  "measurements": [
+    {
+      "name": "per_cfo/point015",
+      "seed": "17113152014761529425",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "per",
+          "unit": "packet",
+          "numerator": 100,
+          "denominator": 142,
+          "statistic": "upper_bound",
+          "comparator": "<",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "packet",
+        "numerator": 100,
+        "denominator": 100,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 42"
+      }
+    },
+    {
+      "name": "per_cfo/point016",
+      "seed": "8642472988540380972",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "per",
+          "unit": "packet",
+          "numerator": 100,
+          "denominator": 170,
+          "statistic": "upper_bound",
+          "comparator": "<",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "packet",
+        "numerator": 100,
+        "denominator": 100,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 42"
+      }
+    },
+    {
+      "name": "per_cfo/point017",
+      "seed": "4136333167006238032",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "per",
+          "unit": "packet",
+          "numerator": 100,
+          "denominator": 167,
+          "statistic": "upper_bound",
+          "comparator": "<",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "packet",
+        "numerator": 100,
+        "denominator": 100,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 42"
+      }
+    },
+    {
+      "name": "per_cfo/point018",
+      "seed": "11625045203181318788",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "per",
+          "unit": "packet",
+          "numerator": 100,
+          "denominator": 180,
+          "statistic": "upper_bound",
+          "comparator": "<",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "packet",
+        "numerator": 100,
+        "denominator": 100,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 42"
+      }
+    },
+    {
+      "name": "per_cfo/point019",
+      "seed": "13050296682701512937",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "per",
+          "unit": "packet",
+          "numerator": 100,
+          "denominator": 182,
+          "statistic": "upper_bound",
+          "comparator": "<",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "packet",
+        "numerator": 100,
+        "denominator": 100,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 42"
+      }
+    },
+    {
+      "name": "per_cfo/point020",
+      "seed": "9018652604377912202",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "per",
+          "unit": "packet",
+          "numerator": 100,
+          "denominator": 171,
+          "statistic": "upper_bound",
+          "comparator": "<",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "packet",
+        "numerator": 100,
+        "denominator": 100,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 42"
+      }
+    },
+    {
+      "name": "per_cfo/point021",
+      "seed": "8520702772360246135",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "per",
+          "unit": "packet",
+          "numerator": 100,
+          "denominator": 188,
+          "statistic": "upper_bound",
+          "comparator": "<",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "packet",
+        "numerator": 100,
+        "denominator": 100,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 42"
+      }
+    },
+    {
+      "name": "per_cfo/point022",
+      "seed": "6409685780517938899",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "per",
+          "unit": "packet",
+          "numerator": 100,
+          "denominator": 151,
+          "statistic": "upper_bound",
+          "comparator": "<",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "packet",
+        "numerator": 100,
+        "denominator": 100,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 42"
+      }
+    },
+    {
+      "name": "per_cfo/point023",
+      "seed": "14027087663263432248",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "per",
+          "unit": "packet",
+          "numerator": 100,
+          "denominator": 132,
+          "statistic": "upper_bound",
+          "comparator": "<",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "packet",
+        "numerator": 100,
+        "denominator": 100,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 42"
+      }
+    }
+  ]
+}
