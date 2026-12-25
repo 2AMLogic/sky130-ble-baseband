@@ -6,7 +6,7 @@ Direction lives in the hand-written roadmap: [ROADMAP.md](ROADMAP.md).
 The body below is a snapshot of GitHub label state as of the last merged docs-maintenance PR — it may lag live labels until the next one merges. The `_Generated:` stamp at the top of the generated region dates the snapshot.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-25T04:30:59Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T11:01:37Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -28,13 +28,12 @@ _None._
 - **#44**: T1 item 7 (post-layout verification): SDF-annotated re-run of the bit-exact suite on the post-route netlist *(held)*
 - **#240**: Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules
 - **#373**: Timing closure: the routed top misses 32 MHz setup at both slow corners on the O-QPSK correlator path *(held)*
-- **#395**: Grade the seven item 6 rows with klt yield count entries now that klayout-tools#9989 is closed
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#395**: Grade the seven item 6 rows with klt yield count entries now that klayout-tools#9989 is closed
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -70,11 +69,10 @@ Issues carrying `loom:curated`.
 - **#42**: T1 item 5 (corner verification): klt sta at the six Used sky130_fd_sc_hd corners at 32 MHz, plus the bit-exact suite as a klt functional-verification report *(curated)* *(held)*
 - **#44**: T1 item 7 (post-layout verification): SDF-annotated re-run of the bit-exact suite on the post-route netlist *(curated)* *(held)*
 - **#240**: Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules *(curated)*
-- **#395**: Grade the seven item 6 rows with klt yield count entries now that klayout-tools#9989 is closed *(curated)*
 
 ## Proposed (Architect / Hermit)
 
-_None._
+- **#398**: Remove the one-off TritonRoute DRC report readers (flow/pnr/drc_fanout.py, drc_summary.py) *(hermit)*
 
 ## Epics
 
@@ -86,13 +84,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 1 |
-| Important | 6 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| Important | 5 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 3 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 7 |
-| Architect / Hermit proposals | 0 |
+| Curated | 6 |
+| Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
