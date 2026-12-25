@@ -13,8 +13,11 @@ rather than from prose.
   half: a `klt sta` report, see `reports/sta/` below), item 9 (the testbench
   attestation) and item 10 (the
   hygiene attestation). Item 6 declares seven statistical rows under
-  `spec_rows."6"`. Each ID is the row key in its committed sweep. The
-  measurements and the limits of the pinned grader are recorded in the
+  `spec_rows."6"` and cites one `klt yield` count-entry report per row
+  (`reports/yield/`). Each ID is the row key in its committed sweep. These
+  reports are built with the pins in `../sim/yield/pins.json`, not the grading
+  pin; rebuild with `sim/yield/build_reports.sh`. The
+  measurements and the limits of the grader are recorded in the
   [item-6 evidence notes](../sim/README.md#item-6-statistical-evidence).
 - **`item1-inventory.json`** and **`item1-attestation.json`** bind the RTL
   inputs, synthesis recipe, liberty record and the artifact-store receipt for
@@ -73,8 +76,9 @@ rather than from prose.
   committed output of the command below. Never hand-edit it. Today item 5
   reads `unmet` / `check_failed`: the 22 functional reports are cited and
   pass, and the cited `klt sta` report fails setup at both slow corners
-  (#42, #373). Item 6 reads `unmet` / `partial_coverage`
-  with all seven rows in `detail.declared_gaps`. Items 1, 2, 9 and 10 read `met`.
+  (#42, #373). Item 6
+  reads `unmet` / `check_failed` with the three 802.15.4 rows in
+  `detail.failed_rows`. Items 1, 2, 9 and 10 read `met`.
   Every other T1 item reads `unmet` / `no_evidence`. The three rows beyond T1 read
   `unmet` / `tier_not_supported`.
 - **`requests/post-layout/`** and **`reports/post-layout/`** — T1 item 7
@@ -623,7 +627,10 @@ envelope.
 `.github/workflows/signoff.yml` re-runs the grader on every push to `main`
 and every pull request, accepts exit codes 0 and 3, and fails when the
 fresh output differs byte-for-byte from the committed record. Its envelope
-checker verifies each FV citation's report-byte pin against the cited file.
+checker verifies each FV citation's report-byte pin against the cited file,
+and each yield report's build pins, report bytes and count document.
+`sim/yield/count_docs.py --check` compares the yield documents and reports
+with the sweep results.
 It also re-runs both attestations with `--check`, so a bench or hygiene
 artifact that is deleted or renamed without re-attesting fails CI.
 The routed stream is held the same way: `flow/pnr/evidence_check.py` re-hashes

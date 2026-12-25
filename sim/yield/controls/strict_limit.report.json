@@ -1,0 +1,164 @@
+{
+  "samples": "sim/yield/controls/strict_limit.counts.json",
+  "limits": null,
+  "source": {
+    "kind": "sample-set",
+    "netlist": null,
+    "monte_carlo": null,
+    "provenance": null,
+    "sample_count": 2200,
+    "native": {
+      "module": "klt_yield_native",
+      "version": "0.1.0"
+    }
+  },
+  "schema_version": 1,
+  "confidence": 0.95,
+  "target_ci_halfwidth": 0.01,
+  "min_samples": 2,
+  "status": "fail",
+  "measurement_count": 0,
+  "measurements": [],
+  "operating_points": [
+    {
+      "name": "boundary",
+      "seed": null,
+      "stop": null,
+      "criteria": [
+        {
+          "name": "observed_at_strict_limit",
+          "unit": "packet",
+          "numerator": 1,
+          "denominator": 100,
+          "statistic": "observed",
+          "value": 0.01,
+          "comparator": "<",
+          "threshold": 0.01,
+          "verdict": "fail",
+          "estimate": {
+            "method": "clopper-pearson",
+            "estimate": 0.01,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0002531460329774403,
+              "high": 0.054459385392080006
+            },
+            "n": 100
+          },
+          "sample_size": {
+            "n": 100,
+            "observed_ci_halfwidth": 0.02710311967955128,
+            "target_ci_halfwidth": 0.01,
+            "required_n": 381,
+            "required_n_for_target": null,
+            "verdict": "insufficient",
+            "method": "normal-approximation",
+            "variance_reduced": null
+          }
+        },
+        {
+          "name": "observed_at_inclusive_limit",
+          "unit": "packet",
+          "numerator": 1,
+          "denominator": 100,
+          "statistic": "observed",
+          "value": 0.01,
+          "comparator": "<=",
+          "threshold": 0.01,
+          "verdict": "pass",
+          "estimate": {
+            "method": "clopper-pearson",
+            "estimate": 0.01,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0002531460329774403,
+              "high": 0.054459385392080006
+            },
+            "n": 100
+          },
+          "sample_size": {
+            "n": 100,
+            "observed_ci_halfwidth": 0.02710311967955128,
+            "target_ci_halfwidth": 0.01,
+            "required_n": 381,
+            "required_n_for_target": null,
+            "verdict": "insufficient",
+            "method": "normal-approximation",
+            "variance_reduced": null
+          }
+        },
+        {
+          "name": "upper_bound_at_strict_limit",
+          "unit": "packet",
+          "numerator": 0,
+          "denominator": 1000,
+          "statistic": "upper_bound",
+          "value": 0.0036820838968658065,
+          "comparator": "<",
+          "threshold": 0.0036820838968658065,
+          "verdict": "fail",
+          "estimate": {
+            "method": "clopper-pearson",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.0036820838968658065
+            },
+            "n": 1000
+          },
+          "sample_size": {
+            "n": 1000,
+            "observed_ci_halfwidth": 0.0018410419484329033,
+            "target_ci_halfwidth": 0.01,
+            "required_n": 183,
+            "required_n_for_target": null,
+            "verdict": "sufficient",
+            "method": "clopper-pearson-zero-failures",
+            "variance_reduced": null
+          }
+        },
+        {
+          "name": "upper_bound_at_inclusive_limit",
+          "unit": "packet",
+          "numerator": 0,
+          "denominator": 1000,
+          "statistic": "upper_bound",
+          "value": 0.0036820838968658065,
+          "comparator": "<=",
+          "threshold": 0.0036820838968658065,
+          "verdict": "pass",
+          "estimate": {
+            "method": "clopper-pearson",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.0036820838968658065
+            },
+            "n": 1000
+          },
+          "sample_size": {
+            "n": 1000,
+            "observed_ci_halfwidth": 0.0018410419484329033,
+            "target_ci_halfwidth": 0.01,
+            "required_n": 183,
+            "required_n_for_target": null,
+            "verdict": "sufficient",
+            "method": "clopper-pearson-zero-failures",
+            "variance_reduced": null
+          }
+        }
+      ],
+      "negative_control": null,
+      "status": "fail",
+      "warnings": [
+        "operating point 'boundary' criterion 'observed_at_strict_limit': N = 100 resolves the fraction only to +/-0.0271 at 95% confidence; 381 trials are needed for the requested +/-0.01",
+        "operating point 'boundary' criterion 'observed_at_inclusive_limit': N = 100 resolves the fraction only to +/-0.0271 at 95% confidence; 381 trials are needed for the requested +/-0.01"
+      ]
+    }
+  ],
+  "warnings": [
+    "no measurement declared a negative_control -- this campaign has no seeded, known-bad variant demonstrating that the statistics above can actually detect a degraded design; see docs/cli/yield.md#negative-control"
+  ]
+}
