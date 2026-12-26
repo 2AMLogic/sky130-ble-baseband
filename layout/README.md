@@ -276,9 +276,10 @@ the recipe's three calls (see [Running it](#running-it)).
 | 6 | The script requested `li1`–`met5`. The hook ran a second `pin_access` pass and reset signal layers to `met1`–`met5` before global routing. | 23,768 violations at 30 % of iteration 0 with `met1` as the minimum routing layer. Stopped at 40 %. Routing with `li1` enabled remains untested. |
 
 The recipe takes about a third off every count and changes nothing structural.
-`attempt4-drc-summary.txt` (`flow/pnr/drc_summary.py` and
-`flow/pnr/drc_fanout.py` on attempt 4's iteration-1 report, which OpenROAD
-caps at 10,000 records per type) breaks it down:
+`attempt4-drc-summary.txt` (from two one-off readers, `drc_summary.py` and
+`drc_fanout.py`, on attempt 4's iteration-1 report, which OpenROAD caps at
+10,000 records per type; the readers are no longer in the tree and survive
+only at commit `6e514f0`) breaks it down:
 
 - On `met1`, 9,917 short records and 5,994 spacing records name two signal
   nets. Another 3,224 spacing records name one signal net. The report
