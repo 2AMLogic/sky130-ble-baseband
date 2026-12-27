@@ -19,13 +19,13 @@
    measured**: no 16 MHz STA run and no top-level 16 MHz simulation exists.
    When the checks below pass, it is a recorded fallback outcome (0008
    rule 2), not an amendment.
-3. **Restructuring for 32 MHz is the conditional next record**, not this
-   one's recommendation: it opens if the 16 MHz measurement misses at the
-   binding corner under extracted parasitics.
-4. **Dropping 802.15.4 is not a timing response.** The LE 1M paths miss
-   32 MHz too, so an LE 1M-only build does not close the row. Whether to
-   drop 802.15.4 is decided on the sensitivity and area evidence by its own
-   record, referencing [0001](0001-phy-set.md).
+3. **Revisit restructuring if the fallback misses timing.** Negative setup
+   or hold-side slack at any Used corner in the extracted-parasitic run
+   opens a follow-up decision on restructuring.
+4. **LE 1M-only closure at 32 MHz is unverified.** The LE violations were
+   measured on the dual-PHY build. Selecting the PHY fallback requires a
+   separate record referencing [0001](0001-phy-set.md), with evidence that
+   the 802.15.4 path cannot close.
 5. **Any I/O timing claim needs a separate additive amendment.** The
    baseline times register-to-register paths and the asynchronous-reset
    checks only.
@@ -134,11 +134,10 @@ carry no uncertainty, so 0.25 ns comes off them: about +1.96 at the binding
 corner. The LE packet engine, the second worst block, would sit at +28.20 on
 the routed DEF and +26.50 on the estimate at `ss_n40C_1v60`.
 
-These are extrapolations of committed numbers, **not a 16 MHz STA run**;
-none exists. They say the fallback is likely to close both PHYs on the two
-models without wire RC, with 18–23 ns to spare at the slow corners, and that
-under the only model with wire RC the binding corner has about 2 ns: thin,
-and possibly thinner under extracted parasitics that nobody has produced.
+The extrapolation gives 18–23 ns at the slow corners on the two models
+without wire RC and about 2 ns at `ss_n40C_1v60` on the global-route RC
+estimate. The fallback build needs its own routed timing measurements with
+extracted parasitics.
 
 ## The three responses compared
 
@@ -146,11 +145,11 @@ and possibly thinner under extracted parasitics that nobody has produced.
 |---|---|---|---|
 | PHY coverage | LE 1M + 802.15.4, the Target | LE 1M + 802.15.4 | LE 1M alone; drops 802.15.4, the 0001 fallback |
 | The correlator path | Its 42.82 ns arrival must lose 10.86 ns (25 %) on the no-wire routed DEF and 13.06 ns on the estimate; the in-flow figure implies about half the path, and does not say which | 31.25 ns more period: +20.39 / +18.19 / +2.21 on the three models at `ss_n40C_1v60` | The block is removed |
-| Effect on the LE violations | **Fixed only if the LE packet and sync paths are pipelined too** — a second restructure, not a consequence of the correlator's | Inside the added period on every model that reports the block: +28.20 no-wire, +26.50 estimate at `ss_n40C_1v60`; the in-flow sweep does not report it | **None.** The LE paths still miss 32 MHz, so (c) alone does not close the row; it would have to be combined with (a)'s LE half or with (b) |
-| `L_dig`, timing-and-area §3 | Each pipeline stage adds 31.25 ns to `L_rx`. Measured `L_dig` is 69–78 clk (LE) and 42–43 clk (802.15.4) against 320 / 1024, so a few stages fit; spread must be re-measured, since a non-uniform pipeline grows it | The RTL's cycle counts do not change. The §3 cycle budgets halve (160 / 512 clk) and the same 78 / 43 clk fit; in µs at 16 MHz, 4.875 µs ≤ 10 µs and 2.69 µs ≤ 32 µs, spread 9 clk = 0.5625 µs ≤ 1 µs. Unmeasured: at `CLK_MHZ=16` the top strobes a sample every 2 clk, not 4 | LE budgets only; unchanged at either clock |
-| Turnaround, 0006 | Unchanged. The timers fire early by `L_DIG_CYCLES`, which a restructure re-measures | Timers are parameterised by `CLK_MHZ` (LE `T_IFS` 4800 → 2400 cycles, 802.15.4 turnaround 6144 → 3072) and the lower-MAC benches have 16 MHz reports beside the 32 MHz ones. The top's `L_DIG_CYCLES` must be overridden at 16 MHz; `rtl/top/README.md` says the fallback is not measured | LE `T_IFS` only; unchanged |
+| Effect on the LE violations | The new layout must close the LE packet-engine and sync paths as well as the correlator | The added period gives +28.20 ns on the no-wire model and +26.50 ns on the estimate at `ss_n40C_1v60`. The fallback build still needs STA | The dual-PHY layout has 36 LE violations at `ss_n40C_1v60`. An LE-only layout can change placement, loading and clock insertion. Closure at 32 MHz needs fresh evidence |
+| `L_dig`, timing-and-area §3 | Each added RX pipeline cycle costs 31.25 ns. The [32 MHz RTL latency record](../../verification/top/latency_record.md) measures 69–78 cycles for LE and 42–43 for 802.15.4. Re-measure latency and spread after restructuring | The 10 µs and 32 µs budgets become 160 and 512 cycles. The two-clock RX sample grid and TX cadence changes call for fresh measurements of the component latencies, total and spread | The 10 µs LE budget applies. Measure latency and spread on the LE-only implementation |
+| Turnaround, 0006 | The wall-clock deadlines still apply. Recalibrate the early-fire compensation from the measured `L_dig` | At 16 MHz the nominal deadlines are 2,400 cycles for LE `T_IFS` and 3,072 cycles for the 802.15.4 ACK. Calibrate each early-fire parameter and verify both deadlines at the pins | The 150 µs LE `T_IFS` deadline still applies. Verify it with LE-only latency compensation |
 | Kind under 0008 | None, if the Target column is met | **Recorded fallback outcome, not an amendment** (rule 2; §2's own text) | A record referencing 0001's supersede clause |
-| Cost and risk | RTL redesign of blocks whose correctness is bit-exactness with the reference receiver ([0007](0007-bit-exactness.md)); the correlator's timing step compares the previous winner's score across three consecutive result vectors, so an added stage must keep that alignment. Closure is not shown on the one model with wire RC | One flow run at 62.5 ns and an STA with extracted parasitics. About 2 ns of margin on the RC estimate at the binding corner. A slower clock: the timestamp trigger's one-clock jitter becomes 62.5 ns, still inside its 1 µs | A scope cut justified by a timing result that does not show what 0001's clause asks for: that the 802.15.4 path alone cannot close. `baseband_top` instantiates `u_oq_be` unconditionally; no LE-only build exists |
+| Cost and risk | Datapath redesign and bit-exact verification ([0007](0007-bit-exactness.md)). The correlator's timing step compares the previous winner's score across three consecutive result vectors, so added stages must keep that alignment | Parameterize the LE TX divider, adapt verification, then re-synthesize and route at 62.5 ns with extracted-parasitic STA. The current global-route RC estimate leaves about 2 ns at `ss_n40C_1v60` | Requires an LE-only build and its own verification. `baseband_top` currently instantiates `u_oq_be` unconditionally |
 
 Related evidence for (c), weighed here but not decided: 802.15.4 misses its
 PER target and fallback
@@ -160,51 +159,80 @@ the cell-area budget ([layout/README.md](../../layout/README.md), "Area
 against the budget"). Both are open direction questions in
 [ROADMAP.md](../../ROADMAP.md), 2 and 3. The correlator alone is 28,492 of
 the 123,485 mapped cells ([flow/synth/README.md](../../flow/synth/README.md)),
-so dropping 802.15.4 would help both. That is a reason to decide (c) on its
-own evidence, not a reason to call it a timing fix.
+so the scope cut could reduce area. The choice needs its own record under
+0001, with the sensitivity, area and timing evidence identified.
 
 ## Recommendation and the checks that verify it
 
-**Next step: (b), the 16 MHz clock fallback, with both PHYs, measured.** It
-is the ratified fallback; it needs no RTL change; it closes the LE paths
-that (c) leaves open and that (a) would have to fix a second time; and it is
-the cheapest measurement that decides whether any restructuring is needed at
-all. (a)'s LE half is the conditional next record if this one misses.
+**Next step: (b), verify the 16 MHz clock fallback with both PHYs.** The
+added period gives the largest documented LE setup violations room on the
+models that report them. Measuring the fallback build will show whether
+the datapaths also need restructuring.
+
+The clock fallback keeps the target 8 Msps interface rate on a two-clock
+sample grid ([frontend-interface §§1, 3.2](../frontend-interface.md)). Today
+[`bb_tx_path`](../../rtl/top/bb_tx_path.v) changes the 802.15.4 tick via
+`SAMPLE_CLKS`, while [`le1m_tx`](../../rtl/le1m_tx/le1m_tx.v) still uses four
+clocks per word and eight words per symbol. At 16 MHz that delivers
+0.5 Msymbol/s. Give LE TX the two-clock slot as well, preserving its
+four-clock slot at 32 MHz.
+
+Use one configuration for the final functional run and the physical flow.
+Record the RTL commit, `CLK_MHZ=16`, and the calibrated `LE_L_DIG_CYCLES` and
+`OQ_L_DIG_CYCLES` values from check 4. Pass those values to simulation and to
+fresh synthesis before routing. Record the elaborated values in both runs
+and link the routed netlist, DEF, SPEF and STA report to that configuration
+through the run records and artifact digests. A 62.5 ns constraint alone
+can leave the default netlist's 4,800-cycle LE timer in place, nominally
+300 µs at 16 MHz before compensation.
 
 The fallback is recorded as met only when all four checks pass:
 
-1. **Corners.** `klt sta` on a routed DEF at 62.5 ns, 0.25 ns setup
-   uncertainty, propagated clock, at all six Used corners in §1's order,
-   with the request, the six Liberty digests and the run record committed
-   the way the 32 MHz baseline was; nonnegative setup and hold-side slack at
-   every corner, with `ss_n40C_1v60` binding for setup and `ff_n40C_1v95`
-   for hold-side. The flow runs at 62.5 ns so that placement, CTS and repair
-   optimise for the fallback, which the committed DEF, placed at 31.25 ns
-   for `tt_025C_1v80`, did not.
-2. **Parasitic model.** SPEF extracted from that routed DEF and annotated
-   (`spef_annotation` non-null). A 62.5 ns claim on the no-wire routed DEF
-   alone does not record the fallback as met: that model is 18 ns optimistic
-   at the binding corner against the RC estimate, which leaves about 2 ns.
-   Until a SPEF exists, every 16 MHz number is quoted beside the in-flow
-   global-route RC figure, each labelled with its model.
-3. **Bit-exactness.** The RTL is unchanged in logic, so the model blocks'
-   trace-replay benches and negative controls ([0007](0007-bit-exactness.md))
-   stand. What changes is the integration: `CLK_MHZ=16` strobes a sample
-   every 2 clk. The full-top benches and the `klt functional-verification`
-   reports re-run at `CLK_MHZ=16`, with their negative controls, before any
-   16 MHz functional claim is made.
-4. **Latency.** `make test-top-latency` at `CLK_MHZ=16`, with
-   `LE_L_DIG_CYCLES` and `OQ_L_DIG_CYCLES` overridden as `rtl/top/README.md`
-   and the `baseband_top` header say: with the §3 bounds until measured,
-   then with the measured values. `L_rx`, `L_tx`, `L_dig` and
-   spread(`L_dig`) are recorded in a new dated section of the latency record
-   against the halved cycle budgets (160 / 512 clk) and the µs bounds,
-   simulated at RTL level.
+1. **Corners.** Place and route the fallback netlist at 62.5 ns. Run
+   `klt sta` on that route with a propagated clock and 0.25 ns setup
+   uncertainty at all six Used corners. Commit the request, Liberty digests
+   and run record. Require nonnegative setup and hold-side slack at each
+   corner. Report the least setup slack and least hold-side slack, with
+   their measured binding corners and path groups.
+2. **Parasitic model.** Extract SPEF from that route and verify annotation
+   in each corner's report (`spef_annotation` present for the matching
+   build). No-wire and global-route RC results can guide exploration. Missing
+   or unverified annotation leaves fallback timing unverified.
+3. **Bit-exactness and cadence.** Re-run the affected trace-replay and
+   full-top benches at 16 MHz and publish the `klt functional-verification`
+   reports with their [0007](0007-bit-exactness.md) negative controls.
+   Compare word values and assert two clocks between consecutive
+   `tx_valid` strobes within each transmission, including host TX, LE timed
+   response and 802.15.4 auto-ACK. Check LE symbol spacing of 16 clocks
+   (1 Msymbol/s) and 802.15.4 chip spacing of 8 clocks (2 Mchip/s, 256 clocks
+   per symbol). As a cadence negative control, restore the old four-clock
+   LE divider at 16 MHz and require the cadence assertion to fail with
+   the expected words intact. Exercise the four-clock grid at 32 MHz as a
+   regression for the existing configuration.
+4. **Latency and turnaround.** Extend the [shared top runner](../../verification/top/run_top.py)
+   and its Makefile entry points to pass all three parameters at elaboration.
+   Today `make test-top-latency` builds the default top even if the variables
+   are set on the command line. Assert the effective parameters and the
+   62.5 ns clock in the fallback benches. Run a negative control with the
+   default elaboration and require a configuration failure. Drive
+   `rx_valid` on a nominal two-clock grid using the shared stimulus across
+   packet lengths and offsets. Measure `L_rx`, `L_tx`, `L_dig` and
+   spread(`L_dig`) at the [0010](0010-digital-latency-reference-points.md)
+   reference points. At 16 MHz the §3 limits in that order are
+   96 / 64 / 160 / 16 cycles for LE and 256 / 256 / 512 / 64 cycles for
+   802.15.4. Start calibration with the §3 total bounds as provisional
+   overrides, derive compensation from the measurements, then re-run with
+   the final values and the tightened-bound negative control. Measure the
+   interval from the last RX sample to the first TX word with the final
+   values. Check LE at 2,400 cycles (±32) and 802.15.4 ACK start at
+   3,072 cycles under [0006](0006-lower-mac-split.md)'s deadline rules.
+   Append the RTL results in cycles and µs to the
+   [latency record](../../verification/top/latency_record.md).
 
-**Stop rule.** If check 1 or 2 misses at `ss_n40C_1v60`, the miss is
-recorded as a miss, and (a), restructure at 16 MHz or at 32 MHz, is the
-next record's question. (c) stays where 0001 put it: a record on the
-sensitivity and area evidence.
+**Stop rule.** Record a timing miss and open the restructuring decision
+if the annotated run has negative setup or hold-side slack at any Used
+corner. Missing evidence leaves the fallback unverified. A functional or
+latency failure also blocks recording the fallback as met.
 
 ## Classification under 0008
 
@@ -220,9 +248,8 @@ later record that moves a value or a meaning makes its own entry.
   shows the four checks, not a correlator restructure.
 - **`flow/sta`**: a 62.5 ns request beside the 31.25 ns one, with its own
   record; the 32 MHz record stays as committed evidence of the miss.
-- **`rtl/top`**: `CLK_MHZ=16` and the `L_DIG_CYCLES` overrides are exercised
-  for the first time; the "not measured" note in `rtl/top/README.md` stands
-  until check 4 records a number.
+- **RTL and verification**: the LE divider, fallback elaboration,
+  stimulus grid and acceptance checks are part of #42's closure work.
 - **ROADMAP**: open direction question 1 now carries this record's
   recommendation, (b), proposed; "Now" item 3 is done when this record
   merges.
@@ -249,13 +276,11 @@ later record that moves a value or a meaning makes its own entry.
 - *(a) now*: the required cut is unknown where it matters — the three models
   disagree by 18 ns at the binding corner and none isolates wire RC — and
   the no-wire figure already asks a quarter off a path that is a three-level
-  tree of exact-width adders followed by an eight-way argmax. Measuring the
-  fallback first costs one flow run and says whether any of that work is
-  needed.
-- *(c) as the timing response*: it leaves 36 LE endpoints missing at 32 MHz
-  on the cited record, so it does not close the row it is offered for; and
-  0001's supersede clause asks for a result showing the 802.15.4 path cannot
-  close, which this is not, because the LE path misses too.
+  tree of exact-width adders followed by an eight-way argmax. The measured
+  fallback will inform whether that work is needed.
+- *(c) now*: the available timing evidence comes from the dual-PHY route.
+  Decide the scope cut under 0001 and measure timing on an LE-only build
+  before claiming closure.
 - *(b) and (c) together*: nothing in the timing evidence needs both; (c) is
   a scope decision with its own evidence.
 - *Relaxing the 32 MHz row*: 0008 rule 1 and `CLAUDE.md` forbid it. The row
