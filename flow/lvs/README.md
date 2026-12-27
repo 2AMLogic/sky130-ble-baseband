@@ -8,6 +8,12 @@ A three-cell routed control passes both comparisons with the pinned tools.
 With klt 0.10.0, full-layout extraction took 72 min within a 137 min run
 that stopped without a report. The log gives no wall-clock time for the end
 of extraction, so the time spent afterward is unknown ([Measured](#measured)).
+The signoff run is now a batch job on the fleet's `heavylong` profile
+([The signoff run on the batch fleet](#the-signoff-run-on-the-batch-fleet));
+the first one, `rs-20261227T191452Z-6a090e1e-s00`, was still executing 138 min
+after it started when
+[its record](records/2026-12-27-heavylong-batch/attempt.json) was cut, past
+the point the worker run stopped, and its verdict is not yet known.
 Item 4 in the verdict of record remains `unmet` / `no_evidence`.
 
 ## What the compare establishes, and what it does not
@@ -76,6 +82,45 @@ the KLayout pin `flow/pnr/run.sh` names. `PDK_ROOT` overrides the PDK root.
 The LVS driver copies the standard-cell LEF from that PDK to
 `flow/build/lvs/sky130_fd_sc_hd.lef` and verifies its SHA-256 before running
 klt. The relative LEF path in the request works across checkouts.
+
+### The signoff run on the batch fleet
+
+The full compare takes hours on one core, longer than a Builder session,
+so `lvs` runs as a `repo-script` job on the Spot batch fleet's `heavylong`
+profile (32-vCPU, 128 GiB or larger instances, an 8 h cap), from a host
+that holds the artifact broker and the `batch-runner-submit` profile. The
+job never clones and has no broker, so the submitting checkout fetches the
+netlist and ships it inside the tarball at the path the request names;
+`inputs` then finds it on disk and does not reach for the broker. `--pip uv`
+puts `uvx` on the job's `PATH` for the driver's pinned `klt` wrapper, and
+`--needs pdk:sky130A` makes the harness export `PDK_ROOT` at the image's
+`sky130A`, the pinned open_pdks revision. From the repository root, with
+`2AMLogic/2am` checked out beside it:
+
+```sh
+flow/lvs/run.sh inputs
+git archive --format=tar -o flow/build/lvs-batch/source.tar HEAD
+tar -rf flow/build/lvs-batch/source.tar flow/build/pnr/out/baseband_top.v
+gzip flow/build/lvs-batch/source.tar
+infra=../2am/infra/aws/repo-script-submit.py
+python3 $infra --tarball flow/build/lvs-batch/source.tar.gz \
+    --script flow/lvs/run.sh --shard lvs --output flow/build/lvs \
+    --repo 2AMLogic/sky130-ble-baseband --commit "$(git rev-parse HEAD)" --issue 41 \
+    --requirements '' --pip uv --needs pdk:sky130A --image-profile heavylong \
+    --wait-for-capacity 600 --no-wait --out flow/build/lvs-batch/run
+python3 $infra --collect <group> --out flow/build/lvs-batch/run
+cp -a flow/build/lvs-batch/run/s00/files/flow/build/lvs/completed flow/build/lvs/
+flow/lvs/run.sh record
+```
+
+The harness uploads the shard's `outputs/` when the job ends or Spot
+reclaims it, not while it runs, so `s00/files/flow/build/lvs/` arrives with
+the progress log, the execution record and, on a passing run, `completed/`
+together with `s00/run.json`, `status.json` and `harness.log`. The run
+record's `flow.head` is the runner's synthetic commit over the tarball and
+`flow.host` the Spot instance; the source commit and the tarball's SHA-256
+are the submitting checkout's `HEAD` and `s00/run.json`
+`input_sha256.source_tarball`.
 
 ## The request
 
@@ -210,14 +255,24 @@ about 2 h 20 min before the run stopped. Loom recorded the pass as
 [`exited` at 09:28:18 UTC](https://github.com/2AMLogic/sky130-ble-baseband/issues/41#issuecomment-7907637783).
 The reason for the run's stop is unverified.
 
+The batch run of 2026-12-27 (`flow/lvs/run.sh lvs`, the committed request,
+klt 0.10.0 and KLayout 0.30.14, on a dedicated `m6i.8xlarge` Spot instance)
+was still executing 8,305 s after `started_at` when its record was cut, so
+it had already outlasted the 8,233 s of the worker run above. The harness
+uploads `outputs/` only when the job ends, so its stage timings, peak RSS
+and verdict are in the collected shard, not in the record:
+[records/2026-12-27-heavylong-batch/attempt.json](records/2026-12-27-heavylong-batch/attempt.json).
+
 ## What remains
 
-1. Run `flow/lvs/run.sh lvs` with headroom beyond the observed 137 min
-   once inputs are in place. Extraction took 72 min on one core. The time
-   needed to finish the full run is unknown. After a passing run, use
-   `flow/lvs/run.sh record`. Check `power_connectivity` and
-   `unchecked_expected_pins` in the fresh report before publishing; the
-   checker refuses anything but `match` on both.
+1. Collect the batch run `rs-20261227T191452Z-6a090e1e` once it ends (the
+   command is in its record). A passing run brings `completed/`; restore it
+   to `flow/build/lvs/` and use `flow/lvs/run.sh record`. If it stopped or
+   reports a mismatch, keep its progress log and `run.json` beside the
+   record and name the stage or verdict that failed before retrying. The
+   time the stages after extraction need is still unknown: the 2026-12-21
+   worker run spent at least 65 min there before it stopped, and the batch
+   run had run 138 min when its record was cut.
 2. With the report committed: add `lvs-check` to `make lint`, a re-check step
    to `.github/workflows/signoff.yml`, and the item-4 paragraphs to
    `manifests/README.md`, `layout/README.md` and `README.md`. Those files are

@@ -1,0 +1,75 @@
+{
+  "schema": "sky130-ble-baseband.lvs.attempt/1",
+  "recorded_utc": "2026-12-27T21:34:30Z",
+  "outcome": "The signoff run is still executing on the batch fleet at the time of this record, 8,305 s after it started and past the 8,233 s at which the 2026-12-21 worker run stopped. The verdict, the time the stages after extraction take and the peak RSS are not yet known. The job is durable: it outlives the Builder session that submitted it, and its outputs are collected with the command under batch.collect once it ends.",
+  "command": "flow/lvs/run.sh lvs (repo-script job on the Spot batch fleet, heavylong profile)",
+  "request": {
+    "path": "flow/lvs/request.json",
+    "sha256": "0414d9e45b879c28d6112d9f7bfbd89fa64b745dd138d741c01b73e634ed2003"
+  },
+  "started_utc": "2026-12-27T19:16:05Z",
+  "observed_s": 8305,
+  "tools": {
+    "klt": "0.10.0",
+    "klayout": "0.30.14",
+    "pdk": "sky130A",
+    "open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "note": "the driver's own pins, installed in the job through uvx; the image's baked klt is not used"
+  },
+  "flow": {
+    "head": "6a090e1e6b0ebb9aadcb52bbcb40cb64319034ca",
+    "dirty": false,
+    "tarball_sha256": "cd79da8d3fcb47ad6b21b3d95400f17ea1da25278bf6ce2dd83dcb140bf6796c",
+    "tarball_bytes": 28210606
+  },
+  "layout": {
+    "path": "layout/baseband_top.oas",
+    "sha256": "c7b36194fb0b4bc006973468ff45a7d20a6fe61651d3019958672e6972788988",
+    "bytes": 16545768,
+    "top_cell_instances": {
+      "standard_cells": 469446,
+      "via_cells": 1132614
+    }
+  },
+  "reference": {
+    "path": "flow/build/pnr/out/baseband_top.v",
+    "sha256": "11953b6029b9454f81386f546f5be4b225e026460eaee8613b36325431af905e",
+    "bytes": 24019078,
+    "receipt": "flow/pnr/records/2026-12-20/attempt9-route-outputs-artifact.json",
+    "staging": "retrieved through the artifact broker on the submitting host and shipped inside the tarball at its receipt path; the job has no broker"
+  },
+  "host": {
+    "submitting": "loom-crew-9, batch-runner-submit profile, artifact broker reachable",
+    "instance_id": "i-0d37e4559ee061f64",
+    "instance_type": "m6i.8xlarge",
+    "vcpu": 32,
+    "memory_gib": 128,
+    "availability_zone": "us-east-1c",
+    "lifecycle": "spot",
+    "ami_id": "ami-0acb2e711dd62cf72",
+    "image_pin_digest": "47c3d107a417beff27327346a3d85ae7d7d046ddde2a7e4672d0ab9e36259b18",
+    "job_cap_s": 28800,
+    "note": "no other job on the instance; the 2026-12-21 run shared a 16-vCPU worker at load 11-30"
+  },
+  "batch": {
+    "submitter": "2AMLogic/2am infra/aws/repo-script-submit.py at 33df3410f",
+    "group": "rs-20261227T191452Z-6a090e1e",
+    "job": "rs-20261227T191452Z-6a090e1e-s00",
+    "image_profile": "heavylong",
+    "script": "flow/lvs/run.sh",
+    "shard": "lvs",
+    "output": "flow/build/lvs",
+    "flags": [
+      "--requirements ''",
+      "--pip uv",
+      "--needs pdk:sky130A",
+      "--wait-for-capacity 600",
+      "--no-wait"
+    ],
+    "launched_utc": "2026-12-27T19:15:26Z",
+    "collect": "python3 infra/aws/repo-script-submit.py --collect rs-20261227T191452Z-6a090e1e --out flow/build/lvs-batch/run-1",
+    "uploads": "outputs/ only when the job ends or Spot reclaims it, so no progress log is readable while it runs"
+  },
+  "stages": [],
+  "progress_log": null
+}
