@@ -6,7 +6,7 @@ Direction lives in the hand-written roadmap: [ROADMAP.md](ROADMAP.md).
 The body below is a snapshot of GitHub label state as of the last merged docs-maintenance PR — it may lag live labels until the next one merges. The `_Generated:` stamp at the top of the generated region dates the snapshot.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-25T17:34:52Z (snapshot; compare against live labels)_
+_Generated: 2026-12-27T13:42:20Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -27,7 +27,7 @@ _None._
 - **#42**: T1 item 5 (corner verification): klt sta at the six Used sky130_fd_sc_hd corners at 32 MHz, plus the bit-exact suite as a klt functional-verification report *(held)*
 - **#44**: T1 item 7 (post-layout verification): SDF-annotated re-run of the bit-exact suite on the post-route netlist *(held)*
 - **#240**: Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules
-- **#373**: Timing closure: the routed top misses 32 MHz setup at both slow corners on the O-QPSK correlator path *(held)*
+- **#373**: Timing closure: the routed top misses 32 MHz setup at both slow corners on the O-QPSK correlator path
 
 ## Ready
 
@@ -69,10 +69,11 @@ Issues carrying `loom:curated`.
 - **#42**: T1 item 5 (corner verification): klt sta at the six Used sky130_fd_sc_hd corners at 32 MHz, plus the bit-exact suite as a klt functional-verification report *(curated)* *(held)*
 - **#44**: T1 item 7 (post-layout verification): SDF-annotated re-run of the bit-exact suite on the post-route netlist *(curated)* *(held)*
 - **#240**: Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules *(curated)*
+- **#373**: Timing closure: the routed top misses 32 MHz setup at both slow corners on the O-QPSK correlator path *(curated)*
 
 ## Proposed (Architect / Hermit)
 
-- **#398**: Remove the one-off TritonRoute DRC report readers (flow/pnr/drc_fanout.py, drc_summary.py) *(hermit)* *(held)*
+_None._
 
 ## Epics
 
@@ -90,7 +91,7 @@ _None._
 | Held, no other bucket | 3 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 6 |
-| Architect / Hermit proposals | 1 |
+| Curated | 7 |
+| Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
