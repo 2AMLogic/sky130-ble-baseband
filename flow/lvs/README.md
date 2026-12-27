@@ -54,7 +54,7 @@ are still tracked.
 ```sh
 flow/lvs/run.sh inputs    # as-built netlist from the artifact store, checked against its receipt
 flow/lvs/run.sh lvs       # inputs, pins, `klt lvs flow/lvs/request.json`; keeps a passing run under flow/build/lvs/completed/
-flow/lvs/run.sh record    # publish a completed run: report, record, citation, verdict of record
+flow/lvs/run.sh record    # publish a completed run (or `record DIR`, a collected one): report, record, citation, verdict of record
 flow/lvs/run.sh verdict   # regenerate the verdict of record the way CI grades it, without flow/build/
 flow/lvs/run.sh check     # no klt or PDK: the committed evidence against the request, receipts and manifest
 flow/lvs/run.sh verify    # inputs, then `klt lvs --check` on the committed report
@@ -118,14 +118,15 @@ To collect and publish the first job after it finishes, run the following
 command. For a new submission, use the group ID printed by the submitter.
 
 ```sh
-flow/lvs/collect-batch.sh rs-20261227T191452Z-6a090e1e && flow/lvs/run.sh record
+completed=$(flow/lvs/collect-batch.sh rs-20261227T191452Z-6a090e1e) &&
+    flow/lvs/run.sh record "$completed"
 ```
 
-The collector prints its fresh, group-specific directory under
-`flow/build/lvs-batch/`. After a successful download it links the shard's
-`completed/` at `flow/build/lvs/completed`, where `record` reads it.
-Keep the download in place through publication. If the local `completed`
-path already exists, move it aside before restoring a new run.
+The collector downloads into a fresh, group-specific directory under
+`flow/build/lvs-batch/` and, after a successful download, prints the shard's
+`completed/` directory. `record` reads that directory under the publication
+lock. The download is never linked or copied into `flow/build/lvs/`, so a
+local `lvs` run cannot write into it or be published in its place.
 
 The harness uploads the shard's `outputs/` when the job ends or Spot
 reclaims it, not while it runs, so `s00/files/flow/build/lvs/` arrives with

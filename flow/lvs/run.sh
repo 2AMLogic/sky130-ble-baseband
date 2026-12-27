@@ -3,7 +3,9 @@
 #
 #   flow/lvs/run.sh inputs    as-built netlist from the artifact store, checked against its receipt
 #   flow/lvs/run.sh lvs       inputs, pins, `klt lvs flow/lvs/request.json`: the signoff run
-#   flow/lvs/run.sh record    publish a completed run: report, record, citation, verdict of record
+#   flow/lvs/run.sh record [DIR]
+#                             publish a completed run: report, record, citation, verdict of record;
+#                             DIR is a collected completed/ directory, else the local one
 #   flow/lvs/run.sh verdict   regenerate the verdict of record the way CI grades it, without flow/build/
 #   flow/lvs/run.sh check     no klt or PDK: the committed evidence against the request, receipts and manifest
 #   flow/lvs/run.sh verify    inputs, then `klt lvs --check` on the committed report
@@ -105,11 +107,11 @@ lvs() {
 case "${1:-}" in
     inputs) inputs ;;
     lvs) lvs ;;
-    record) python3 flow/lvs/publish.py "$KLT_PIN" "$KLAYOUT_PIN" publish ;;
+    record) python3 flow/lvs/publish.py "$KLT_PIN" "$KLAYOUT_PIN" publish "${@:2}" ;;
     verdict) python3 flow/lvs/publish.py "$KLT_PIN" "$KLAYOUT_PIN" verdict ;;
     check) python3 flow/lvs/lvs_check.py "$REPORT" --manifest --record ;;
     verify)
         inputs
         klt lvs --check "$REPORT" ;;
-    *) die "usage: flow/lvs/run.sh {inputs|lvs|record|verdict|check|verify}" ;;
+    *) die "usage: flow/lvs/run.sh {inputs|lvs|record [DIR]|verdict|check|verify}" ;;
 esac

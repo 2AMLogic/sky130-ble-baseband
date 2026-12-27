@@ -24,7 +24,7 @@ def batch_checkout(tmp_path):
 set -e
 case "$1" in
     inputs) mkdir -p flow/build/pnr/out && echo netlist > flow/build/pnr/out/baseband_top.v ;;
-    record) cat flow/build/lvs/completed/elapsed_s > published ;;
+    record) cat "$2/elapsed_s" > published ;;
     *) exit 2 ;;
 esac
 """)
@@ -65,7 +65,7 @@ def test_collect_records_only_the_fresh_shard(batch_checkout, case):
     (shard / "completed").mkdir()
     (shard / "completed/elapsed_s").write_text("fresh")
     local = repo / "flow/build/lvs/completed"
-    if case in ("collector_failed", "existing_completed"):
+    if case in ("success", "collector_failed", "existing_completed"):
         local.mkdir(parents=True)
         (local / "elapsed_s").write_text("older local run")
     submitter.write_text("""import argparse
@@ -92,11 +92,27 @@ raise SystemExit(int(Path("collect_exit").read_text()))
     downloads = list((repo / "flow/build/lvs-batch").glob(batch["group"] + ".*"))
     assert len(downloads) == (2 if case == "no_completed" else 1)
     assert all((path / "group").read_text() == batch["group"] for path in downloads)
-    if case == "success":
+    if case in ("success", "existing_completed"):
+        # The local driver's directory is neither published nor touched.
         assert result.returncode == 0
         assert (repo / "published").read_text() == "fresh"
+        assert not local.is_symlink()
+        assert (local / "elapsed_s").read_text() == "older local run"
     else:
         assert result.returncode != 0
         assert not (repo / "published").exists()
         if case != "no_completed":
             assert (local / "elapsed_s").read_text() == "older local run"
+
+
+def test_record_passes_the_selected_directory_to_the_publisher(batch_checkout):
+    repo, _ = batch_checkout
+    for name in ("flow/lvs/run.sh", "flow/pnr/run.sh", "flow/versions.mk"):
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / name, repo / name)
+    (repo / "flow/lvs/publish.py").write_text("""import sys
+from pathlib import Path
+Path("arguments").write_text("\\n".join(sys.argv[3:]))
+""")
+    subprocess.run(["bash", "flow/lvs/run.sh", "record", "a download/completed"], cwd=repo, check=True)
+    assert (repo / "arguments").read_text() == "publish\na download/completed"
