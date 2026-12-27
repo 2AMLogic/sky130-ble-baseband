@@ -2,6 +2,36 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-27
+
+- **PR #88**: refactor: share vector materialisation and noise-only stimulus across the RX case modules
+- **Issue #87** (closed): Dedupe write_vectors and noise-only stimulus across LE 1M and O-QPSK cases.py
+- **PR #86**: refactor: share the cocotb build/run/verdict sequence across verification runners
+- **Issue #85** (closed): Simplify: share cocotb runner boilerplate across verification run_*.py
+- **PR #84**: refactor: share the cocotb RX stimulus driver between LE 1M and O-QPSK benches
+- **Issue #80** (closed): Dedupe the cocotb RX Harness shared by LE 1M and O-QPSK replay testbenches
+- **PR #79**: refactor: share the ideal O-QPSK modulator via sim/model/oqpsk_tx
+- **Issue #77** (closed): Dedupe the ideal-modulator stimulus generator shared by O-QPSK model tests and RTL replay
+- **PR #78**: refactor: share cocotb trace compare and RX load_case in traces.py
+- **Issue #71** (closed): Dedupe cocotb trace compare across replay testbenches
+- **PR #74**: feat(top): baseband_top integration, glue and top-level bench
+- **PR #68**: ci: run LE 1M TX replay and negative control in flow.yml
+- **Issue #67** (closed): ci: run test-le1m-tx and its negative control in flow.yml
+- **PR #66**: feat: 802.15.4 O-QPSK TX and RX RTL with bit-exact trace replay
+- **Issue #54** (closed): T1 item 1c: 802.15.4 O-QPSK TX/RX RTL (spread, shape, despread, SFD, FCS) bit-exact with the model
+- **PR #63**: feat(rtl): add APB host interface with FIFOs, interrupts and timestamps
+- **Issue #50** (closed): T1 item 1d: host interface RTL (APB4 register map, TX/RX FIFOs, descriptor FIFO, interrupts, timestamp)
+- **PR #64**: feat(rtl): bit-exact LE 1M TX path with cocotb trace replay
+- **Issue #48** (closed): T1 item 1a: LE 1M TX RTL (whitening, CRC-24, framing, Gaussian shaping to tx_dev) bit-exact with le1m_tx.py
+- **PR #62**: docs: refresh README status, add reproduce section, attest repo hygiene
+- **Issue #46** (closed): T1 item 10 (repo hygiene): README status, reproduction steps for every result, hygiene inventory attested with klt signoff --attest 10
+- **PR #61**: feat(rtl): LE 1M RX path bit-exact with the integer reference receiver
+- **Issue #53** (closed): T1 item 1b: LE 1M RX RTL (non-coherent demod, AA correlation, de-whitening, CRC-24 check) bit-exact with le1m_rx.py
+- **PR #59**: feat(sim): integer 802.15.4 O-QPSK TX/RX reference models and golden traces
+- **Issue #49** (closed): sim: fixed-point 802.15.4 O-QPSK TX/RX reference model, golden traces and loopback tests
+- **PR #58**: feat(mac): add lower-MAC timers, trigger, auto-ACK and address filters
+- **Issue #51** (closed): T1 item 1e: hardware timers (T_IFS, 15.4 turnaround/ACK-wait), timed trigger, auto-ACK and address filtering RTL
+
 ### 2026-10-23
 
 - **PR #32**: feat(sim): integer LE 1M TX reference model, trace format, model-test
