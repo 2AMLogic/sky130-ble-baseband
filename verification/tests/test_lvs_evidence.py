@@ -441,6 +441,21 @@ def test_second_publication_selects_its_own_record(lvs_publication):
     assert len(list(lvs_check.RECORDS.glob("*/record.json"))) == 2
 
 
+def test_collected_run_is_published_despite_an_overlapping_local_run(lvs_publication):
+    publish = lvs_publication.publish
+    download = publish.SCRATCH.parent / "lvs-batch/group.x/completed"
+    shutil.copytree(publish.COMPLETED, download)
+    _write(download, "execution.json", {**lvs_publication.execution, "started_utc": "2026-12-27T01:02:03Z"})
+    (download / "baseband_top.stderr.log").write_text("batch run\n")
+    before = {path.name: path.read_bytes() for path in download.iterdir()}
+    # A local run finishing after the collection writes its own completed/.
+    (publish.COMPLETED / "baseband_top.stderr.log").write_text("local run\n")
+    publish.publish(lvs_publication.grader, download)
+    selected = json.loads(lvs_check.CURRENT.read_text())["date"]
+    assert (lvs_check.RECORDS / selected / "baseband_top.stderr.log").read_text() == "batch run\n"
+    assert {path.name: path.read_bytes() for path in download.iterdir()} == before
+
+
 def test_verdict_of_record_regenerates_from_the_tracked_files(lvs_publication):
     publish = lvs_publication.publish
     _publish(lvs_publication)

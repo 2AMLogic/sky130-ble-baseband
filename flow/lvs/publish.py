@@ -1,11 +1,12 @@
 """Validate, stage, grade and publish an LVS run as item-4 evidence.
 
     flow/lvs/publish.py KLT_PIN KLAYOUT_PIN execution REQUEST_SHA   the execution record, written before klt starts
-    flow/lvs/publish.py KLT_PIN KLAYOUT_PIN publish                  a completed run: report, record, citation, verdict
+    flow/lvs/publish.py KLT_PIN KLAYOUT_PIN publish [DIR]            a completed run: report, record, citation, verdict
     flow/lvs/publish.py KLT_PIN KLAYOUT_PIN verdict                  the verdict of record alone, from the tracked files
 
 The driver captures `execution` before it invokes klt, and keeps a run whose
-report passed lvs_check.py under flow/build/lvs/completed/. `publish` validates
+report passed lvs_check.py under flow/build/lvs/completed/. `publish` reads that
+directory, or DIR for a run collected from elsewhere, and validates
 that report again, copies it to manifests/reports/lvs/baseband_top.json as klt
 wrote it, and records it under flow/lvs/records/DATE/ with its progress output.
 The block manifest then cites it under item 4, bound to the stream's digest,
@@ -93,14 +94,14 @@ def execution(klt, klayout, request_sha):
     }
 
 
-def publish(klt):
-    """Publish the completed run under flow/build/lvs/completed/."""
-    if not all((COMPLETED / name).is_file()
+def publish(klt, completed=COMPLETED):
+    """Publish the completed run under `completed`, which is only read."""
+    if not all((completed / name).is_file()
                for name in ("execution.json", "baseband_top.json", "baseband_top.stderr.log", "elapsed_s")):
-        _fail(f"no completed run under {COMPLETED}; rerun flow/lvs/run.sh lvs")
-    execution_record = json.loads((COMPLETED / "execution.json").read_text())
+        _fail(f"no completed run under {completed}; rerun flow/lvs/run.sh lvs or collect the batch run again")
+    execution_record = json.loads((completed / "execution.json").read_text())
     request_bytes = (ROOT / lvs_check.REQUEST).read_bytes()
-    report_bytes = (COMPLETED / "baseband_top.json").read_bytes()
+    report_bytes = (completed / "baseband_top.json").read_bytes()
     if execution_record["request_sha256"] != hashlib.sha256(request_bytes).hexdigest():
         _fail(f"{lvs_check.REQUEST} changed since the completed run")
     report = lvs_check.check(json.loads(report_bytes), json.loads(request_bytes))
@@ -117,7 +118,7 @@ def publish(klt):
         "schema": SCHEMA,
         "published_utc": _now(),
         "started_utc": execution_record["started_utc"],
-        "elapsed_s": int((COMPLETED / "elapsed_s").read_text().strip()),
+        "elapsed_s": int((completed / "elapsed_s").read_text().strip()),
         "request": {"path": lvs_check.REQUEST.as_posix(),
                     "sha256": hashlib.sha256(request_bytes).hexdigest()},
         "report": {"path": lvs_check.REPORT.as_posix(), "sha256": hashlib.sha256(report_bytes).hexdigest(),
@@ -144,7 +145,7 @@ def publish(klt):
         },
         "warnings": lvs_check.warning_categories(report),
         "warning_counts": report["category_counts"],
-        "progress": {"path": "baseband_top.stderr.log", "sha256": _sha256(COMPLETED / "baseband_top.stderr.log")},
+        "progress": {"path": "baseband_top.stderr.log", "sha256": _sha256(completed / "baseband_top.stderr.log")},
     }
     outbox = OUTBOX.resolve()
     shutil.rmtree(outbox, ignore_errors=True)
@@ -152,7 +153,7 @@ def publish(klt):
     record_dir = outbox / lvs_check.RECORDS / day
     _write_json(outbox / lvs_check.CURRENT, {"date": record_dir.name})
     _write_json(record_dir / "record.json", record)
-    shutil.copy2(COMPLETED / "baseband_top.stderr.log", record_dir / "baseband_top.stderr.log")
+    shutil.copy2(completed / "baseband_top.stderr.log", record_dir / "baseband_top.stderr.log")
     (outbox / lvs_check.REPORT).parent.mkdir(parents=True, exist_ok=True)
     (outbox / lvs_check.REPORT).write_bytes(report_bytes)
     (outbox / lvs_check.MANIFEST).write_text(_cited(report))
@@ -190,10 +191,12 @@ def regenerate_verdict(klt):
 
 if __name__ == "__main__":
     usage = ("usage: publish.py KLT_PIN KLAYOUT_PIN execution REQUEST_SHA | "
-             "publish.py KLT_PIN KLAYOUT_PIN {publish|verdict}")
+             "publish.py KLT_PIN KLAYOUT_PIN {publish [DIR]|verdict}")
     args = sys.argv[1:]
     modes = {"execution": 4, "publish": 3, "verdict": 3}
-    if len(args) not in modes.values() or args[2] not in modes or len(args) != modes[args[2]]:
+    # publish alone takes one optional argument.
+    if len(args) < 3 or args[2] not in modes or not (
+            len(args) == modes[args[2]] or (args[2] == "publish" and len(args) == 4)):
         sys.exit(usage)
     pin, klayout, mode, *rest = args
     try:
@@ -205,7 +208,7 @@ if __name__ == "__main__":
             klt = ["uvx", "--from", pin, "--with", f"klayout=={klayout}", "klt"]
             with (SCRATCH / "publish.lock").open("a") as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
-                publish(klt) if mode == "publish" else regenerate_verdict(klt)
+                publish(klt, *map(Path, rest)) if mode == "publish" else regenerate_verdict(klt)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, StopIteration,
             subprocess.CalledProcessError) as exc:
         sys.exit(f"ERROR: LVS publication: {exc}")
