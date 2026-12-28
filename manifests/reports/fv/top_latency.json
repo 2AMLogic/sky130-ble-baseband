@@ -13,13 +13,13 @@
       "name": "latency_le1m",
       "status": "passed",
       "sim_time_ns": 1594585.0,
-      "real_time_s": 38.15255308151245
+      "real_time_s": 91.71240043640137
     },
     {
       "name": "latency_oqpsk",
       "status": "passed",
       "sim_time_ns": 3701565.0,
-      "real_time_s": 100.47772264480591
+      "real_time_s": 222.9022614955902
     }
   ],
   "coverage": null,
@@ -32,12 +32,12 @@
     "results_xml": {
       "path": "flow/build/fv/top_latency/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:91b2098efaf7cc46139915f143353a86f702208e53277396838fd6b00e91f5c0"
+      "sha256": "sha256:1ee30bd720e6f79e3184dd05534508c26c10abe29ba48ee37ecf650a58b7d488"
     },
     "test_log": {
       "path": "flow/build/fv/top_latency/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:d6692ba48e87248c3d34cfa9960242f7295f6be67e1a9c3bf81c09351e02af01"
+      "sha256": "sha256:fa83b2ab0f36bb10b61117e904508688379eec6e0c626b8ad2cce63d550a5803"
     },
     "build_log": {
       "path": "flow/build/fv/top_latency/build_icarus.log",
@@ -135,19 +135,24 @@
         "sha256": "7ab38bd625a0486f696eff273c27969525404faf5a79b397c6800b377cfd3163"
       },
       {
+        "path": "rtl/le1m_rx/rx_rssi_window.v",
+        "scope": "repo",
+        "sha256": "dd00eb8bd2cbd3a0b32eca42a178bc3981038c585a9bc0df353d55b2707d358d"
+      },
+      {
         "path": "rtl/le1m_rx/le1m_rx_sync.v",
         "scope": "repo",
-        "sha256": "7d048c6e6772f31b93901232c6a63c58a50c45a87aadfb4afb8cb833376f0d18"
+        "sha256": "0abd1277e20328e45fe01cf4455afc23867d896864dea2957556f59b785413c7"
       },
       {
         "path": "rtl/le1m_rx/le1m_rx_pkt.v",
         "scope": "repo",
-        "sha256": "c294cef8cb0961ec38498a27401c388f64c83633b73533702a27d9311d86cbe6"
+        "sha256": "042902fe15e832eb8dfe4111c30fd1643ffbfe7c2cefe2b756005ae0844021bb"
       },
       {
         "path": "rtl/le1m_rx/le1m_rx_be.v",
         "scope": "repo",
-        "sha256": "039016fc792f052007f8f0027482396e772fc671e3a398153989efb3c2d4b049"
+        "sha256": "f9a8f96853f80d8b780be939668e921138bb617239fa6a9b2de92baa5e9c8a5f"
       },
       {
         "path": "rtl/le1m_rx/le1m_rx.v",
@@ -162,7 +167,7 @@
       {
         "path": "rtl/oqpsk/oqpsk_rx_corr.v",
         "scope": "repo",
-        "sha256": "a14ce03a8cc8ec5e03d09dc3f2450094b091d00b9c456c3141058847c0a7f930"
+        "sha256": "17110ce4dfacca3dc07e4248834178ba7222d4b30402bb976d7c1ee62e80dd85"
       },
       {
         "path": "rtl/oqpsk/oqpsk_rx_sync.v",
@@ -172,17 +177,17 @@
       {
         "path": "rtl/oqpsk/oqpsk_rx_pkt.v",
         "scope": "repo",
-        "sha256": "250403e6a0a41b64b8581967bd011383646cf0e523c27a1e30b48ecab67c234a"
+        "sha256": "1f5893673e199d098bfd7b0354fbcecd6e0e2c0b8d1559c629d59218bc27bc71"
       },
       {
         "path": "rtl/oqpsk/oqpsk_rx_be.v",
         "scope": "repo",
-        "sha256": "10c3663b3be4da65f0626304974f0f60037b90fa2f375c6573ed7459dc5ed6bd"
+        "sha256": "3d23710e3c7889d8b6bf045107217857a775002d81b9498dbfe82ad0c7f15e6f"
       },
       {
         "path": "rtl/oqpsk/oqpsk_rx.v",
         "scope": "repo",
-        "sha256": "614c35367730dfccdfaab15fb79f9d73fa6ba9d2a24a2182976108f6b6c2d939"
+        "sha256": "016aa839dde2c2ea7306a6fa3e3fe9462c13432c98e7ffbfb99346134edd76e9"
       },
       {
         "path": "rtl/mac/mac_timer.v",
@@ -255,8 +260,8 @@
     "deck": null,
     "input": {
       "role": "source",
-      "content_hash": "sha256:eb382f8e949bb1afa3dc8ef53796f17114acb42a605f496ecb12769501f2b19c"
+      "content_hash": "sha256:6ead58d0dd5e8a1a9d64b12bf245a2fbebde7cd6b8ff8d1028b6b9540a2fba06"
     },
-    "request_sha256": "de2ba40c9dfbe18e008db92006450acab3f0e8ad42211df6f4b0c0d17bcda943"
+    "request_sha256": "48c60a2a32acde49574afd5a020683dbfccc237b8c8fdcc034c767efc473d2d1"
   }
 }

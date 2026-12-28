@@ -29,7 +29,7 @@
   "evidence": {
     "1": {
       "file": "manifests/item1-attestation.json",
-      "content_hash": "sha256:5df12f16499cad0d183498b6167a7e4da955cba9afc04914ac87839d69dacba9"
+      "content_hash": "sha256:40819d3c029d81fcb335599f6f96014d2b97824e5bd3fa037d18c86d57a1b899"
     },
     "9": {
       "file": "manifests/item9-attestation.json",
@@ -52,8 +52,8 @@
       },
       {
         "file": "manifests/reports/fv/le1m_rx.json",
-        "content_hash": "sha256:88ffada45408408c028085e67b49aad7a7490a2499c324800e7fee4901ef5611",
-        "report_hash": "sha256:741b038e8f607d70d11979b54efd98a99aa88dd230ece27e40b99ce0488d3b11"
+        "content_hash": "sha256:a586665279d26677ba20e9caa404945f387613863d8c082a1464af2d033e4d25",
+        "report_hash": "sha256:cd1b4b14222f806844ceb7d875f1d7bc6ea86dc45b4779dfcd3cd15292eb33ab"
       },
       {
         "file": "manifests/reports/fv/le1m_tx.json",
@@ -132,8 +132,8 @@
       },
       {
         "file": "manifests/reports/fv/oqpsk_rx.json",
-        "content_hash": "sha256:5d7fe8127115b50cdde5c320ca66ae8027672c771a4ec958022fd2705c9fbf38",
-        "report_hash": "sha256:688f4d66f59dfdacf1756696b1ac30296fba914251796709a517a552653919eb"
+        "content_hash": "sha256:a7b7810f4cf3fa481106ede8d2e9cd1e8515e59dc1ecfaed1748aeb6430a6d29",
+        "report_hash": "sha256:51d54bde6cb2edaca8bd97af2240ee0ca070b6458b7b353e6bddbcf7a47dce57"
       },
       {
         "file": "manifests/reports/fv/oqpsk_tx.json",
@@ -142,13 +142,13 @@
       },
       {
         "file": "manifests/reports/fv/top.json",
-        "content_hash": "sha256:eb382f8e949bb1afa3dc8ef53796f17114acb42a605f496ecb12769501f2b19c",
-        "report_hash": "sha256:44eac2d8bb716a59108bf7fa616ea6ad7412c07bf8e8007a1314d01e6b1c8f85"
+        "content_hash": "sha256:6ead58d0dd5e8a1a9d64b12bf245a2fbebde7cd6b8ff8d1028b6b9540a2fba06",
+        "report_hash": "sha256:eefc427b4280b0a9bc4b724cf31fe4f4d22d7d8766d8fe85a75278923933cc71"
       },
       {
         "file": "manifests/reports/fv/top_latency.json",
-        "content_hash": "sha256:eb382f8e949bb1afa3dc8ef53796f17114acb42a605f496ecb12769501f2b19c",
-        "report_hash": "sha256:620144e793028daf7561b1bf9f0a11d530d896092db24cd446597bb30847f70b"
+        "content_hash": "sha256:6ead58d0dd5e8a1a9d64b12bf245a2fbebde7cd6b8ff8d1028b6b9540a2fba06",
+        "report_hash": "sha256:b7fbf65236ed06c5778dacb2d53f6d36e8820aed6821b1e5ca6b2379f259524d"
       },
       {
         "file": "manifests/reports/sta/routed.json",
