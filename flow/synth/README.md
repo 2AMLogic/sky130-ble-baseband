@@ -7,23 +7,44 @@ runs `synth -noabc`, maps the flops with `dfflibmap`, then runs ABC's
 `baseband_top`, resolves the cell types against the liberty, and runs
 `check -mapped -assert` before emitting the hierarchical Verilog.
 
-## Full-top result, 2026-12-19
+## Full-top results
 
-| Measurement | Pinned full-top run |
-|---|---:|
-| Elapsed time for `make synth` | 44.2 s |
-| Peak resident memory (child-process high-water mark) | 394,300 KiB |
-| Standard cells, including all submodules | 123,485 |
-| Flip-flops, including enable and reset variants | 21,035 |
-| Cells in the instantiated `le1m_rx_sync` / `oqpsk_rx_corr` | 34,785 / 28,492 |
-| Netlist size | 14,290,441 bytes |
+Three pinned full-top runs of the same flow and liberty record. The second
+follows the shared `rx_rssi_window` (issue 240), which took each receiver's
+320-sample RSSI buffer and its /320 scaling out of `le1m_rx_sync` and
+`oqpsk_rx_corr` into a module of its own. The third follows the removal of
+the nine-bit `b_rssi` copy in `oqpsk_rx_pkt` (PR 363 review).
 
-Yosys completed the mapped check with zero problems. These are pre-layout
-counts at the typical 25 °C, 1.80 V library corner. The [liberty
+| Measurement | 2026-12-19 | 2026-12-20 | 2026-12-28 |
+|---|---:|---:|---:|
+| Elapsed time for `make synth` | 44.2 s | 44.5 s | 50.2 s |
+| Peak resident memory (child-process high-water mark) | 394,300 KiB | 337,392 KiB | 393,860 KiB |
+| Standard cells, including all submodules | 123,485 | 127,211 | 127,202 |
+| Flip-flops, including enable and reset variants | 21,035 | 20,903 | 20,894 |
+| Cells in the instantiated `le1m_rx_sync` / `oqpsk_rx_corr` | 34,785 / 28,492 | 26,149 / 20,606 | 26,149 / 20,606 |
+| Cells in the instantiated `rx_rssi_window` (one stage / two stages) | — | 10,620 / 10,689 | 10,620 / 10,689 |
+| Netlist size | 14,290,441 bytes | 14,672,374 bytes | 14,671,699 bytes |
+
+Yosys completed the mapped check with zero problems in all three runs. These are
+pre-layout counts at the typical 25 °C, 1.80 V library corner. The [liberty
 record](liberty_record.txt) gives the PDK revision, liberty SHA-256 and exact
 Yosys build. The [artifact receipt](netlist-artifact.json) gives the producer
-commit, URI and SHA-256 of the stored Verilog. The full cell breakdown and
-Yosys log are generated in `flow/build/synth/`.
+commit, URI and SHA-256 of the stored Verilog; the 2026-12-19 run's receipt is
+the one this file carried at commit `f0d4115`, and its bytes stay in the
+artifact store under that URI. The 2026-12-20 receipt is the one carried at
+commit `1711329`. The full cell breakdown and Yosys log are
+generated in `flow/build/synth/`.
+
+The 2026-12-20 run was one `yosys` at a time on a shared 16-vCPU dispatch
+worker (1-minute load about 27 at the start). It ran under the one-time
+operator ruling of 2026-12-19 for the issue-240 re-attestation; the
+2026-10-29 ruling keeps synthesis trials off dispatch workers otherwise.
+
+The 2026-12-28 run and the item-1 mint's `make synth-check` rebuild ran as
+Spot repo-script jobs on the lean image (`m6i.4xlarge`), with the Yosys build
+checked against the pin by the runner: `rs-20261228T041407Z-49ac252b-s00`
+(synthesis, at commit `49ac252`) and `rs-20261228T042106Z-49ac252b-s00`
+(mint). Its time and memory are not comparable with the worker runs.
 
 From the repo root, run `make synth` to write `flow/synth/baseband_top_netlist.v`
 and the liberty record. Run `make synth-check` to rebuild in

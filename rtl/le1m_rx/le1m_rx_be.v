@@ -1,5 +1,11 @@
-// LE 1M receive backend. The synchronizer and packet engine consume the
-// 8-sample integrator output and its history.
+// LE 1M receive backend. The RSSI window, the synchronizer and the packet
+// engine consume the 8-sample integrator output and its history.
+//
+// The window is the shared rx_rssi_window (model: _rssi) at STAGES = 1, on the
+// backend's own in_valid and in_mag: the scaled RSSI of a sample stands one clk
+// after its strobe, when the synchronizer's metric stage takes it, and travels
+// with that sample's metric to the acquisition result the packet engine
+// captures on `found`.
 //
 // Trace taps (`ev_*`) and `rssi_lin` carry the 0007 records the model emits
 // (bit, sync, tbound, cfo, crc, rssi) with the model's sample index, as in
@@ -46,18 +52,27 @@ module le1m_rx_be #(
     wire [31:0]              found_t;
     wire [24:0]              found_corr;
     wire signed [24:0]       found_sumv;
-    wire [19:0]              found_w;
+    wire [8:0]               found_rssi;
+
+    wire                     rssi_v;
+    wire [8:0]               in_rssi;
+    wire [16:0]              rssi_sum;
+    wire _unused_rssi = &{1'b0, rssi_v, rssi_sum};
+    rx_rssi_window u_rssi (
+        .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_mag(in_mag),
+        .out_valid(rssi_v), .out_sum(rssi_sum), .out_rssi(in_rssi));
+
     le1m_rx_sync #(.HIST_W(HIST_W), .EXT_HIST(1)) u_sync (
-        .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_s(19'sd0), .ext_hv(hv), .in_mag(in_mag),
+        .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_s(19'sd0), .ext_hv(hv), .in_rssi(in_rssi),
         .access_address(access_address), .flush(rx_flush), .pkt_done(pkt_done),
         .n_cnt(n_cnt), .hist(hist),
         .found(found), .found_flush(found_flush), .found_t(found_t),
-        .found_corr(found_corr), .found_sumv(found_sumv), .found_w(found_w));
+        .found_corr(found_corr), .found_sumv(found_sumv), .found_rssi(found_rssi));
 
     le1m_rx_pkt #(.HIST_W(HIST_W)) u_pkt (
         .clk(clk), .rst_n(rst_n),
         .found(found), .found_flush(found_flush), .found_t(found_t),
-        .found_corr(found_corr), .found_sumv(found_sumv), .found_w(found_w),
+        .found_corr(found_corr), .found_sumv(found_sumv), .found_rssi(found_rssi),
         .n_cnt(n_cnt), .hist(hist), .flush(rx_flush),
         .access_address(access_address), .crc_init(crc_init),
         .dewhiten_en(dewhiten_en), .chan(chan),

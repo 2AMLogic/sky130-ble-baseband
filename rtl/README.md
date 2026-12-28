@@ -32,10 +32,11 @@ are separate blocks. No timing or area claim is made here.
 (decisions [0003](../spec/decisions/0003-demod-architecture.md) and
 [0007](../spec/decisions/0007-bit-exactness.md)): one module per model stage
 (`_disc`, `_cordic`, `_sync`, `_pkt`), the shared `rx_fir` channel filter,
-`rx_moving_sum` integrator and `rx_sample_hist` integrated-sample history (each
-also instantiated by `oqpsk_rx`, at its own MODE / N / depth), the
-post-CORDIC backend `le1m_rx_be` (`_sync`, `_pkt`), and the top `le1m_rx`,
-which composes `u_fir -> u_disc -> u_cordic -> u_integ -> u_hist -> u_be`.
+`rx_moving_sum` integrator, `rx_sample_hist` integrated-sample history and
+`rx_rssi_window` 320-sample RSSI window with its /320 scaling (each also
+instantiated by `oqpsk_rx`, at its own MODE / N / depth / pipeline stages), the
+post-CORDIC backend `le1m_rx_be` (the window, `_sync`, `_pkt`), and the top
+`le1m_rx`, which composes `u_fir -> u_disc -> u_cordic -> u_integ -> u_hist -> u_be`.
 The standalone wrapper feeds the CORDIC angle into an 8-sample `rx_moving_sum`
 and stores the integrated samples in a 313 × 19 `rx_sample_hist`.
 `baseband_top` does not instantiate the wrappers: one `rx_fir` at MODE 2 (the
@@ -85,11 +86,12 @@ with a payload over 125 octets pulses `tx_reject` and sends nothing.
 | `le1m_rx_disc`, `le1m_rx_cordic` | discriminator products and CORDIC angle, **reused unchanged** from `rtl/le1m_rx/` (the model shares `le1m_rx.discriminate`) |
 | `rx_moving_sum` | 4-sample chip integrator, signed 18 — **shared** with `le1m_rx`, which instantiates it at `N=8` (the model's `le1m_rx.integrate` is the same sliding sum at either window length) |
 | `rx_sample_hist` | 124 integrated samples, 18 bits each. The top uses the low 18 bits of each of the newest 124 LE-width history words |
-| `oqpsk_rx_corr` | 16 correlators over 31 chip-spaced taps (signed 23), `mag` (unsigned 23), argmax (lowest index on ties), accept rule, the 320-sample RSSI window |
+| `rx_rssi_window` | 320-sample RSSI window and its `(sum * 205 + 2^15) >> 16` scaling — **shared** with `le1m_rx` (the model's `oqpsk_rx` calls `le1m_rx._rssi`). Each backend has its own instance: `oqpsk_rx_be` at two register stages, so the value stands with the correlator result the packet engine captures on `found`; `le1m_rx_be` at one |
+| `oqpsk_rx_corr` | 16 correlators over 31 chip-spaced taps (signed 23), `mag` (unsigned 23), argmax (lowest index on ties), accept rule. Instantiated alone (default parameters) it carries the RSSI window itself and reports its raw sum on `o_rsum` |
 | `oqpsk_rx_sync` | preamble run of 4 symbol-0 matches, best of the next 4 indices, SFD (symbols 7 then 10, at most 16 further zeros) |
 | `oqpsk_rx_pkt` | symbol decisions, +/-1 timing step, PHR length, octets, FCS, trace taps |
 
-From the integrated-sample history on, those stages are `oqpsk_rx_be`, the backend `oqpsk_rx` composes after its own `u_fir` / `u_disc` / `u_cordic` / `u_integ` / `u_hist` and `baseband_top` instantiates beside the one FIR, discriminator, CORDIC, integrator and history it shares with the LE 1M receiver. The backend contains the despreader, sync search and packet engine; its oldest history word supplies the departing sample for the stride-4 magnitude sum.
+From the integrated-sample history on, those stages are `oqpsk_rx_be`, the backend `oqpsk_rx` composes after its own `u_fir` / `u_disc` / `u_cordic` / `u_integ` / `u_hist` and `baseband_top` instantiates beside the one FIR, discriminator, CORDIC, integrator and history it shares with the LE 1M receiver. The backend contains the RSSI window, the despreader, sync search and packet engine; its oldest history word supplies the departing sample for the stride-4 magnitude sum.
 
 - Strobe driven: `rx_valid` with no minimum spacing and no back-pressure (tested
   at one strobe per clk as well as the nominal grid with jitter). Results are

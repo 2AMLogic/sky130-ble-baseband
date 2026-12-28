@@ -13,7 +13,7 @@
       "name": "replay_matches_model",
       "status": "failed",
       "sim_time_ns": 168520.0,
-      "real_time_s": 2.7001795768737793,
+      "real_time_s": 6.304126024246216,
       "error_type": "AssertionError",
       "error_message": "nominal_noiseless: first mismatch at record group 2 (sample 852, field bit): rtl=['0'] expected=['1'] (rtl 390 records, model 390)"
     },
@@ -21,7 +21,7 @@
       "name": "dewhitening_recovers_the_pdu",
       "status": "passed",
       "sim_time_ns": 352680.0,
-      "real_time_s": 7.066912412643433
+      "real_time_s": 16.476504802703857
     }
   ],
   "coverage": null,
@@ -34,12 +34,12 @@
     "results_xml": {
       "path": "flow/build/fv/le1m_rx.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:fa74cf7c1efc8ff6075ed4ff4d5a289dfd4a661e3b1ea429f6065bb978ff8cdf"
+      "sha256": "sha256:c231be4d37f79f41a090b76bbe133532ee6ae8d4a56ac521bd43d292430f5c87"
     },
     "test_log": {
       "path": "flow/build/fv/le1m_rx.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:be664531630512d02f2eb46ac9c8f9bfb615d23d66b3af3915810689de77ca2b"
+      "sha256": "sha256:17e662dfde04cfec7cfab5bc141dd9b38a55a7b8cda4658284508dc0bb0fc680"
     },
     "build_log": {
       "path": "flow/build/fv/le1m_rx.negative/build_icarus.log",
@@ -82,19 +82,24 @@
         "sha256": "7ab38bd625a0486f696eff273c27969525404faf5a79b397c6800b377cfd3163"
       },
       {
+        "path": "rtl/le1m_rx/rx_rssi_window.v",
+        "scope": "repo",
+        "sha256": "dd00eb8bd2cbd3a0b32eca42a178bc3981038c585a9bc0df353d55b2707d358d"
+      },
+      {
         "path": "rtl/le1m_rx/le1m_rx_sync.v",
         "scope": "repo",
-        "sha256": "7d048c6e6772f31b93901232c6a63c58a50c45a87aadfb4afb8cb833376f0d18"
+        "sha256": "0abd1277e20328e45fe01cf4455afc23867d896864dea2957556f59b785413c7"
       },
       {
         "path": "rtl/le1m_rx/le1m_rx_pkt.v",
         "scope": "repo",
-        "sha256": "c294cef8cb0961ec38498a27401c388f64c83633b73533702a27d9311d86cbe6"
+        "sha256": "042902fe15e832eb8dfe4111c30fd1643ffbfe7c2cefe2b756005ae0844021bb"
       },
       {
         "path": "rtl/le1m_rx/le1m_rx_be.v",
         "scope": "repo",
-        "sha256": "039016fc792f052007f8f0027482396e772fc671e3a398153989efb3c2d4b049"
+        "sha256": "f9a8f96853f80d8b780be939668e921138bb617239fa6a9b2de92baa5e9c8a5f"
       },
       {
         "path": "rtl/le1m_rx/le1m_rx.v",
@@ -112,8 +117,8 @@
     "deck": null,
     "input": {
       "role": "source",
-      "content_hash": "sha256:88ffada45408408c028085e67b49aad7a7490a2499c324800e7fee4901ef5611"
+      "content_hash": "sha256:a586665279d26677ba20e9caa404945f387613863d8c082a1464af2d033e4d25"
     },
-    "request_sha256": "7f386d6efd2ebfc5fe736cb221ff785d9fa15c3f9deb0a03bd77db35e0ca55c4"
+    "request_sha256": "6523c183af6d570ad0c9571d80e738b867732d15744d1c323359ddaaddad61f7"
   }
 }

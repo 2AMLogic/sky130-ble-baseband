@@ -1,5 +1,5 @@
 // 802.15.4 O-QPSK RX stage 4: chip-rate differential despreader (model:
-// oqpsk_rx.correlate, _accept) and the RSSI window.
+// oqpsk_rx.correlate, _accept), and the RSSI window when it stands alone.
 //
 // For every integrated sample g[n] with n >= 120 this forms the 16 symbol
 // correlators over the 31 chip-spaced taps ending at g[n] (tap j is
@@ -15,9 +15,13 @@
 //   o_corr0      symbol-0 score, signed 23
 //   o_best       argmax, lowest index on ties
 //   o_ok         corr_best >= 4096*31 and 4*corr_best >= 3*mag
-//   o_rsum       sum of the last 320 sideband magnitudes ending at sample n
-//                (the model's _rssi window, zero before sample 0), exact in
-//                17 bits
+//   o_rsum       EXT_RSSI = 0: sum of the last 320 sideband magnitudes ending
+//                at sample n, from the shared rx_rssi_window (the model's
+//                _rssi window, zero before sample 0), exact in 17 bits and in
+//                stage 2 with the rest of the result. EXT_RSSI = 1
+//                (oqpsk_rx_be): 0 -- the backend owns the window and feeds its
+//                scaled value to the packet engine, so this module carries no
+//                RSSI state.
 //   o_prev_step  the model's timing step (-1 / +1 / 0, two's complement) of
 //                the previous result's winner, from its scores one index
 //                before that result, at it, and at the index now reporting
@@ -25,8 +29,8 @@
 // The chip table makes W[m+8] = -W[m]. Only scores 0..7 travel down the
 // pipeline; the minimum base score represents the best symbol in 8..15.
 module oqpsk_rx_corr #(
-    parameter SIDE_W = 9,
     parameter EXT_HIST = 0,
+    parameter EXT_RSSI = 0,               // 1: the RSSI window is outside this module
     localparam HIST = 120,               // correlator window: g[n-120] .. g[n]
     localparam HIST_G = HIST + 4         // departing sample of the stride-4 sum
 ) (
@@ -35,7 +39,7 @@ module oqpsk_rx_corr #(
     input  wire                in_valid,
     input  wire signed [17:0]  in_g,
     input  wire [HIST_G*18-1:0] ext_ghp,
-    input  wire [SIDE_W-1:0]   in_mag,
+    input  wire [8:0]          in_mag,          // EXT_RSSI = 0: magnitude of the incoming sample
 
     output reg                 o_valid,
     output reg  [31:0]         o_n,
@@ -43,10 +47,9 @@ module oqpsk_rx_corr #(
     output reg  [1:0]          o_prev_step,
     output reg  [3:0]          o_best,
     output reg                 o_ok,
-    output reg  [16:0]         o_rsum
+    output wire [16:0]         o_rsum
 );
     localparam NTAPS    = 31;
-    localparam RSSI_WIN = 320;
 
     // --- chip table (same as oqpsk_tx.v) and the weight matrix -----------------
     localparam [31:0] BASE = 32'b11011001110000110101001000101110;
@@ -175,26 +178,28 @@ module oqpsk_rx_corr #(
     end endgenerate
 
     // --- RSSI window ------------------------------------------------------------
-    reg [SIDE_W-1:0] mbuf [0:RSSI_WIN-1];
-    reg [8:0]        mpos;
-    reg              mfull;      // every window slot written since reset (slots read as zero until then)
-    reg [16:0]       wsum;
-    wire [16:0]      wsum_next = wsum + {{(17-SIDE_W){1'b0}}, in_mag} - (mfull ? {{(17-SIDE_W){1'b0}}, mbuf[mpos]} : 17'd0);
+    generate if (EXT_RSSI) begin : g_rssi_external
+        wire _unused_mag = &{1'b0, in_mag};
+        assign o_rsum = 17'd0;
+    end else begin : g_rssi_local
+        wire        rssi_v;
+        wire [8:0]  rssi_scaled;
+        wire _unused_rssi = &{1'b0, rssi_v, rssi_scaled};
+        rx_rssi_window #(.STAGES(2)) u_rssi (
+            .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_mag(in_mag),
+            .out_valid(rssi_v), .out_sum(o_rsum), .out_rssi(rssi_scaled));
+    end endgenerate
 
     // --- stage 1: vector --------------------------------------------------------
     reg                s1_valid;
     reg  [31:0]        s1_n;
     reg  [8*23-1:0]   s1_vec;
     reg  [21:0]        s1_mag;
-    reg  [16:0]        s1_rsum;
 
     always @(posedge clk) begin
         s1_valid <= 1'b0;
         if (!rst_n) begin
             nin  <= 32'd0;
-            mpos <= 9'd0;
-            wsum <= 17'd0;
-            mfull <= 1'b0;
             msum_pipe[0] <= 22'd0;
             msum_pipe[1] <= 22'd0;
             msum_pipe[2] <= 22'd0;
@@ -207,16 +212,11 @@ module oqpsk_rx_corr #(
             msum_pipe[2] <= msum_pipe[1];
             msum_pipe[3] <= msum_pipe[2];
             if (nin >= HIST_G - 1) gfull <= 1'b1;
-            mbuf[mpos] <= in_mag;
-            mpos <= (mpos == RSSI_WIN - 1) ? 9'd0 : mpos + 9'd1;
-            if (mpos == RSSI_WIN - 1) mfull <= 1'b1;
-            wsum <= wsum_next;
             if (nin >= HIST) begin
                 s1_valid <= 1'b1;
                 s1_n     <= nin;
                 s1_vec   <= vec_c;
                 s1_mag   <= msum_next;
-                s1_rsum  <= wsum_next;
             end
         end
     end
@@ -276,7 +276,6 @@ module oqpsk_rx_corr #(
             o_vb       <= best_c[3] ? min_v : max_v;
             o_prev_step <= step_c;
             o_ok       <= ok_c;
-            o_rsum     <= s1_rsum;
         end
     end
 
