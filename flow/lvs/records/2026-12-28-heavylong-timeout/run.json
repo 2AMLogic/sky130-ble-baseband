@@ -1,0 +1,35 @@
+{
+ "kind": "repo-script",
+ "repo": "2AMLogic/sky130-ble-baseband",
+ "commit": "6a090e1e6b0ebb9aadcb52bbcb40cb64319034ca",
+ "script": "flow/lvs/run.sh",
+ "shard": "s00",
+ "exit_code": 143,
+ "requirements_exit_code": 0,
+ "started_at": "2026-12-27T19:16:29Z",
+ "wall_seconds": 28786,
+ "instance_type": "m6i.8xlarge",
+ "image_id": "ami-0acb2e711dd62cf72",
+ "retry_count": 0,
+ "input_sha256": {
+  "source_tarball": "cd79da8d3fcb47ad6b21b3d95400f17ea1da25278bf6ce2dd83dcb140bf6796c",
+  "runner": "5ee4780af7ce886b1faf87b5e15d9bb95a073d186185d0f80f633e6ca84bd356"
+ },
+ "yosys": {
+  "requested": null,
+  "version": "Yosys 0.68+ (git sha1 a5af9d690, Release, GNU /usr/bin/c++ 13.3.0) [github.com/The-OpenROAD-Project/yosys at HEAD]",
+  "path": "/usr/local/bin/yosys",
+  "abc_path": "/usr/local/bin/yosys-abc",
+  "match": null
+ },
+ "outputs": {
+  "found": [
+   "flow/build/lvs"
+  ],
+  "missing": []
+ },
+ "partial": true,
+ "signal": "TERM",
+ "expected_pin_digest": "fa32589ec0d4c3cf8dfec61b0756309c19e3c9658f9806e479443abc1dba06dd",
+ "image_pin_digest": "47c3d107a417beff27327346a3d85ae7d7d046ddde2a7e4672d0ab9e36259b18"
+}

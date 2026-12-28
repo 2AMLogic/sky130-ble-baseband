@@ -5,14 +5,15 @@ This directory holds the T1 item-4 compare: the committed stream
 route that wrote it, with every standard cell a pin-only black box and the
 library's four supply pins each declared. **No report is committed yet.**
 A three-cell routed control passes both comparisons with the pinned tools.
-With klt 0.10.0, full-layout extraction took 72 min within a 137 min run
-that stopped without a report. The log gives no wall-clock time for the end
-of extraction, so the time spent afterward is unknown ([Measured](#measured)).
-The first [`heavylong` batch job](#the-signoff-run-on-the-batch-fleet) was
-still executing 138 min after the fleet harness started. At that observation,
-the batch `klt lvs` elapsed time and verdict were unknown.
-[Batch attempt record](records/2026-12-27-heavylong-batch/attempt.json).
-Item 4 in the verdict of record remains `unmet` / `no_evidence`.
+The full compare has not produced a report: with klt 0.10.0, a worker run
+finished extraction in 72 min and was stopped 65 min later, and the
+[`heavylong` batch job](#the-signoff-run-on-the-batch-fleet) on a dedicated
+32-vCPU instance finished extraction in 116 min and then ran **6 h 3 min
+with no output** until its 8 h cap killed it
+([Measured](#measured)). The stage after extraction emits no progress, so
+the time it still needs is unknown, and every retry pays the extraction
+again. Item 4 in the verdict of record remains `unmet` / `no_evidence`.
+[Batch outcome record](records/2026-12-28-heavylong-timeout/attempt.json).
 
 ## What the compare establishes, and what it does not
 
@@ -94,7 +95,28 @@ puts `uvx` on the job's `PATH` for the driver's pinned `klt` wrapper, and
 `--needs pdk:sky130A` makes the harness export `PDK_ROOT` at the image's
 `sky130A`, the pinned open_pdks revision. For submission and collection,
 work from the baseband repository root with `2AMLogic/2am` checked out at
-`../2am`. To submit a new job, run
+`../2am`.
+
+**The first job timed out at the cap, and a second one is not worth
+submitting until [klayout-tools#11647](https://github.com/2AMLogic/klayout-tools/issues/11647)
+moves**: the stage after extraction wrote nothing for 6 h 3 min, so a
+longer cap is a guess, and no checkpoint exists to resume from. It was
+collected on 2026-12-28 with the documented handoff, which stops at the
+collector: it exits 1 (`Missing completed LVS run under ...`) because
+`completed/` exists only for a passing run, so `record` never ran. The
+download stays under `flow/build/lvs-batch/<group>.*/` and is where the
+record's files come from:
+
+```sh
+completed=$(flow/lvs/collect-batch.sh rs-20261227T191452Z-6a090e1e) &&
+    flow/lvs/run.sh record "$completed"
+```
+
+The outcome, the stage timings and the collected harness records are in
+[`records/2026-12-28-heavylong-timeout/`](records/2026-12-28-heavylong-timeout/attempt.json);
+the in-flight observation is kept beside it in
+[`records/2026-12-27-heavylong-batch/`](records/2026-12-27-heavylong-batch/attempt.json).
+To submit again after that, follow the runbook:
 
 ```sh
 (
@@ -114,11 +136,11 @@ work from the baseband repository root with `2AMLogic/2am` checked out at
 )
 ```
 
-To collect and publish the first job after it finishes, run the following
-command. For a new submission, use the group ID printed by the submitter.
+To collect and publish a job once it finishes, use the group ID the
+submitter printed:
 
 ```sh
-completed=$(flow/lvs/collect-batch.sh rs-20261227T191452Z-6a090e1e) &&
+completed=$(flow/lvs/collect-batch.sh GROUP) &&
     flow/lvs/run.sh record "$completed"
 ```
 
@@ -271,25 +293,50 @@ about 2 h 20 min before the run stopped. Loom recorded the pass as
 The reason for the run's stop is unverified.
 
 The batch run of 2026-12-27 (`flow/lvs/run.sh lvs`, the committed request,
-klt 0.10.0 and KLayout 0.30.14, on a dedicated `m6i.8xlarge` Spot instance)
-was still marked `executing` 8,305 s after the harness set `started_at`.
-That clock includes setup before the harness invokes the job. The worker's
-8,233 s measures the driver's `klt lvs` invocation. Comparing LVS runtimes
-requires the batch driver's elapsed time. At the observation the stage
-timings, peak RSS and verdict were also unknown.
+klt 0.10.0 and KLayout 0.30.14, on a dedicated `m6i.8xlarge` Spot instance,
+nothing else on it) was collected on 2026-12-28 after the harness killed it
+at the 8 h cap. Its execution record, progress output and the harness's
+`run.json`, `status.json` and `harness.log` are in
+`records/2026-12-28-heavylong-timeout/`:
+
+| Step | Result |
+|---|---|
+| Harness `started_at` to the driver's `klt lvs` start | 25 s (the harness's clock, not the compare's) |
+| `read_layout` | 7.4 s |
+| `device_extraction`: `l2n_extract_netlist` | 207 s |
+| `device_extraction` including `l2n_extract_netlist` | 6,890 s |
+| `extract_layout` including `device_extraction` | **6,954 s** from the `klt lvs` start, one core |
+| After `extract_layout` | **21,831 s (6 h 3 min) with no output**, then SIGTERM; the report is 0 bytes |
+| Whole `klt lvs` invocation | 28,785 s, exit 143 (`timeout`, exit 124 in the harness's status) |
+| Mean CPU over the job | 0.0314 of 32 vCPU, i.e. one core throughout; peak RSS not sampled |
+
+So on this instance extraction is 1.6× the worker's 4,249 s, and the stage
+after it has now been given 21,831 s, 5.6× the worker's 3,917 s, without
+finishing or saying what it is doing. The heartbeat also went silent for
+3,047 s inside `device_extraction` (the worker log shows 1,344 s), which is
+a stall of the progress thread itself, not of the stage: it printed once
+1.4 s before the stage finished. Nothing in the output separates the
+reference conversion from the compare, so which of them needs the hours is
+not known. Both gaps, and the missing checkpoint after extraction, are
+[klayout-tools#11647](https://github.com/2AMLogic/klayout-tools/issues/11647).
 [Harness start](https://github.com/2AMLogic/2am/blob/33df3410fb2a4ced80b78123375eac27effb0871/infra/aws/batch-fleet-harness.sh#L89-L90) ·
 [Job invocation](https://github.com/2AMLogic/2am/blob/33df3410fb2a4ced80b78123375eac27effb0871/infra/aws/batch-fleet-harness.sh#L669-L675) ·
-[Batch attempt record](records/2026-12-27-heavylong-batch/attempt.json).
+[Batch outcome record](records/2026-12-28-heavylong-timeout/attempt.json).
 
 ## What remains
 
-1. [Collect the first batch job and publish a passing run](#the-signoff-run-on-the-batch-fleet).
-   If it stopped or reports a mismatch, keep its progress log and `run.json`
-   beside the record and name the stage or verdict that failed before retrying.
-   The worker spent at most about 65 min 17 s after extraction. The time
-   needed to finish those stages remains unknown.
+1. [The compare itself](#the-signoff-run-on-the-batch-fleet). It is parked on
+   klayout-tools#11647: progress after extraction, a checkpoint to resume
+   from, and a measured bound for a compare of this size. Resubmitting the
+   same job is not a next step until one of them lands, because 6 h 3 min
+   of silence does not say whether the cap or the request is wrong. When a
+   run does finish: `flow/lvs/collect-batch.sh GROUP`, then
+   `flow/lvs/run.sh record`, and if it reports a mismatch, keep its progress
+   log and `run.json` beside the record and name the failing stage or
+   verdict before retrying.
 2. With the report committed: add `lvs-check` to `make lint`, a re-check step
    to `.github/workflows/signoff.yml`, and the item-4 paragraphs to
    `manifests/README.md`, `layout/README.md` and `README.md`. Those files are
    in the item-1 and item-10 inventories, so both attestations are redone in
-   the same change.
+   the same change. `check` fails without a report, so the wiring cannot
+   land first.

@@ -1,0 +1,142 @@
+{
+  "schema": "sky130-ble-baseband.lvs.attempt/1",
+  "recorded_utc": "2026-12-28T03:19:41Z",
+  "outcome": "The harness killed the job at its 28,800 s cap (SIGTERM; exit 143 in run.json, 124 in status.json) with no report: baseband_top.json is 0 bytes. klt lvs extraction finished at 6,954 s; the stage after it then ran 21,831 s (6 h 3 min) on one core without writing a line. That stage's remaining time, the run's peak RSS and the verdict are unknown.",
+  "failing_stage": "after klt extract: extract_layout finished: no further progress output. Whether the time went to the gate-level-verilog reference conversion or to the compare is not observable from the log.",
+  "command": "flow/lvs/run.sh lvs (repo-script job on the Spot batch fleet, heavylong profile)",
+  "request": {
+    "path": "flow/lvs/request.json",
+    "sha256": "0414d9e45b879c28d6112d9f7bfbd89fa64b745dd138d741c01b73e634ed2003"
+  },
+  "started_utc": "2026-12-27T19:16:30Z",
+  "sigterm_utc": "2026-12-28T03:16:15Z",
+  "observed_s": 28785,
+  "tools": {
+    "klt": "0.10.0",
+    "klayout": "0.30.14",
+    "pdk": "sky130A",
+    "open_pdks": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "note": "the driver's own pins, installed in the job through uvx; the image's baked klt is not used. The library LEF the driver copied hashes to the pinned 3a3ea4e9...a75264fa."
+  },
+  "flow": {
+    "head": "25290d4e2eccc070bd8b6e0eb6fc3ea4f673038b",
+    "dirty": false,
+    "head_note": "the runner's synthetic commit over the tarball",
+    "source_commit": "6a090e1e6b0ebb9aadcb52bbcb40cb64319034ca",
+    "tarball_sha256": "cd79da8d3fcb47ad6b21b3d95400f17ea1da25278bf6ce2dd83dcb140bf6796c",
+    "tarball_bytes": 28210606,
+    "driver_files": {
+      "flow/lvs/run.sh": "ece7917f07fe374795df76c4f170d79888a29be13901cdbc8c9a7c6937bb10cd",
+      "flow/lvs/publish.py": "cdc2033cee6a0a5c7d292928aaf3e1c2361e8bce34c5ea4016ccbb6529e29307",
+      "flow/lvs/lvs_check.py": "2dc43e43270f1221d37c87f20e3434831a1f01d7aca878abf39e33bef8103c86"
+    }
+  },
+  "layout": {
+    "path": "layout/baseband_top.oas",
+    "sha256": "c7b36194fb0b4bc006973468ff45a7d20a6fe61651d3019958672e6972788988",
+    "bytes": 16545768,
+    "top_cell_instances": {
+      "standard_cells": 469446,
+      "via_cells": 1132614
+    }
+  },
+  "reference": {
+    "path": "flow/build/pnr/out/baseband_top.v",
+    "sha256": "11953b6029b9454f81386f546f5be4b225e026460eaee8613b36325431af905e",
+    "bytes": 24019078,
+    "receipt": "flow/pnr/records/2026-12-20/attempt9-route-outputs-artifact.json",
+    "staging": "retrieved through the artifact broker on the submitting host and shipped inside the tarball at its receipt path; the job found it on disk and verified its digest"
+  },
+  "host": {
+    "submitting": "loom-crew-9, batch-runner-submit profile, artifact broker reachable",
+    "instance_id": "i-0d37e4559ee061f64",
+    "instance_type": "m6i.8xlarge",
+    "vcpu": 32,
+    "physical_cores": 16,
+    "memory_gib": 128,
+    "availability_zone": "us-east-1c",
+    "lifecycle": "spot",
+    "ami_id": "ami-0acb2e711dd62cf72",
+    "image_pin_digest": "47c3d107a417beff27327346a3d85ae7d7d046ddde2a7e4672d0ab9e36259b18",
+    "job_cap_s": 28800,
+    "cpu_busy_fraction": 0.0314,
+    "cpu_note": "the harness's mean over the job: 0.0314 of 32 vCPU is 1.0 core, so the run was single-threaded throughout",
+    "peak_rss_kib": null,
+    "peak_rss_note": "the harness does not sample memory; the 2026-12-21 worker run peaked at 8,938,868 KiB"
+  },
+  "batch": {
+    "submitter": "2AMLogic/2am infra/aws/repo-script-submit.py at 33df3410f",
+    "group": "rs-20261227T191452Z-6a090e1e",
+    "job": "rs-20261227T191452Z-6a090e1e-s00",
+    "image_profile": "heavylong",
+    "script": "flow/lvs/run.sh",
+    "shard": "lvs",
+    "output": "flow/build/lvs",
+    "flags": [
+      "--requirements ''",
+      "--pip uv",
+      "--needs pdk:sky130A",
+      "--wait-for-capacity 600",
+      "--no-wait"
+    ],
+    "launched_utc": "2026-12-27T19:15:26Z",
+    "harness_started_utc": "2026-12-27T19:16:05Z",
+    "collected_utc": "2026-12-28T03:16:46Z",
+    "collect": "flow/lvs/collect-batch.sh rs-20261227T191452Z-6a090e1e",
+    "collect_exit": 1,
+    "collect_note": "the documented collector exits 1 on a timed-out shard, 'Missing completed LVS run', after the download; the download under flow/build/lvs-batch/<group>.*/ is where this record's files come from, byte for byte",
+    "state": "timeout",
+    "detail": "job exceeded 28800s",
+    "exit_code": 124,
+    "signal": "TERM",
+    "wall_s": 28786,
+    "retries": 0,
+    "partial": true
+  },
+  "stages": [
+    "klt extract: extract_layout started (0s total)",
+    "klt extract: read_layout started (0s total)",
+    "klt extract: read_layout finished in 7.4s (7s total)",
+    "klt extract: device_extraction started (64s total)",
+    "klt extract: l2n_extract_netlist started (96s total) -- no further output until it returns",
+    "klt extract: l2n_extract_netlist finished in 207.4s (303s total)",
+    "klt extract: device_extraction finished in 6890.4s (6954s total)",
+    "klt extract: diagnostics started (6954s total)",
+    "klt extract: diagnostics finished in 0.0s (6954s total)",
+    "klt extract: unsupported_devices started (6954s total)",
+    "klt extract: unsupported_devices finished in 0.0s (6954s total)",
+    "klt extract: unmodeled_marker_diagnostic started (6954s total)",
+    "klt extract: unmodeled_marker_diagnostic finished in 0.0s (6954s total)",
+    "klt extract: extract_layout finished in 6954.3s (6954s total)",
+    "-- nothing further for 21,831 s until SIGTERM --"
+  ],
+  "extraction_s": 6954,
+  "post_extraction": {
+    "silent_s": 21831,
+    "output_lines": 0,
+    "report_bytes": 0
+  },
+  "heartbeat_gaps_s": {
+    "91->303": 212,
+    "3905->6952": 3047,
+    "note": "the nominal 30 s heartbeat was silent for 3,047 s inside device_extraction, then printed once 1.4 s before the stage finished; the 2026-12-21 worker log shows the same stall for 1,344 s"
+  },
+  "compared_with_2026_12_21": {
+    "device_extraction_s": {
+      "worker_16_vcpu_shared": 4248.7,
+      "m6i_8xlarge_alone": 6890.4
+    },
+    "note": "the 2026-12-21 run was stopped 3,918 s after extraction finished; this one ran 21,831 s past it and still has no verdict"
+  },
+  "progress_log": {
+    "path": "baseband_top.stderr.log",
+    "sha256": "f0d6d24e4ab80577782c281f9c32b57bd2ff065366cfdf86a49138761c054ead"
+  },
+  "collected": {
+    "execution": "execution.json",
+    "run": "run.json",
+    "status": "status.json",
+    "harness_log": "harness.log",
+    "harness_log_note": "the committed copy redacts the fleet's S3 bucket name on line 3 (it embeds the account id); every other line is as collected"
+  }
+}
