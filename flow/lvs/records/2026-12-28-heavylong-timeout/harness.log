@@ -1,0 +1,17 @@
+[harness 2026-12-27T19:16:05Z] watchdog armed: unconditional poweroff in 90m
+[harness 2026-12-27T19:16:06Z] instance=i-0d37e4559ee061f64 type=m6i.8xlarge az=us-east-1c ami=ami-0acb2e711dd62cf72 lifecycle=spot
+[harness 2026-12-27T19:16:06Z] job=rs-20261227T191452Z-6a090e1e-s00 bucket=<redacted> prefix=jobs
+[harness 2026-12-27T19:16:06Z] watchdog armed: unconditional poweroff in 486m
+[harness 2026-12-27T19:16:06Z] profile=heavylong
+[harness 2026-12-27T19:16:06Z] aws CLI already on the image
+[harness 2026-12-27T19:16:06Z] cpu: vcpus=32 physical_cores=16
+[harness 2026-12-27T19:16:12Z] concurrency: 16 (cores_per_job=1, physical_cores=16, vcpus=32)
+[harness 2026-12-27T19:16:13Z] status=running (fetching inputs)
+[harness 2026-12-27T19:16:14Z] inputs: 3 listed object(s) present (aws s3 cp exit 0)
+[harness 2026-12-27T19:16:15Z] status=running (executing)
+[harness 2026-12-27T19:16:15Z] running (timeout 28800s): RS_SRC_SHA256=cd79da8d3fcb47ad6b21b3d95400f17ea1da25278bf6ce2dd83dcb140bf6796c bash "$EDA_INPUT_DIR/repo-script-run.sh"
+[repo-script-run 2026-12-27T19:16:29Z] running flow/lvs/run.sh (1 args)
+flow/build/pnr/out/baseband_top.v: on disk, matches the route-outputs receipt
+pins OK: /opt/pdk/sky130A, open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7
+[repo-script-run 2026-12-28T03:16:15Z] received SIGTERM; forwarding to child and syncing partial outputs
+/var/tmp/eda-job-rs-20261227T191452Z-6a090e1e-s00/inputs/repo-script-run.sh: line 338:  1622 Killed                  coproc SYNC_WORKER { set +m; sync_group=$BASHPID; ( trap '' TERM INT HUP; IFS= read -r; kill -KILL -- "-$sync_group" 2> /dev/null || true ) 0<&0 9>&- & flock 9 && periodic_sync_loop < /dev/null; } 9>> "$WORK/.sync-lock" 1>&2

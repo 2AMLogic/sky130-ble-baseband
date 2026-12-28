@@ -36,7 +36,7 @@ met** (1, 2, 9, 10).
 | 1 Design sources | **met** | re-attested on every RTL change ([`flow/synth/README.md`](flow/synth/README.md)) | #37, #52 (closed) |
 | 2 Layout | **met** | evidence is the klt 0.9.2 run, retained at the 0.10.0 pin | #39 (closed) |
 | 3 DRC clean | unmet, no evidence | a clean `klt drc` report on the committed stream, coverage quoted | #40 |
-| 4 LVS clean | unmet, no evidence | driver and checker landed (#378); the full run has not produced a report ([`flow/lvs/README.md`](flow/lvs/README.md)) | #41 |
+| 4 LVS clean | unmet, no evidence | driver and checker landed (#378); the full run has not produced a report: the batch job timed out at 8 h, 6 h of it silent after extraction ([`flow/lvs/README.md`](flow/lvs/README.md)) | #41 |
 | 5 Corner verification | unmet, check failed | functional half passes; the cited STA fails setup at both slow corners | #42, #373 |
 | 6 Monte Carlo | unmet, check failed | the four LE 1M rows pass; the three 802.15.4 rows miss PER < 1% at 5 dB ([evidence](sim/README.md#item-6-statistical-evidence)) | #395 |
 | 7 Post-layout | unmet, no evidence | SDF flow and gate-level harness landed (#377, #381); the bounded pilot timed out with no report | #44 |
@@ -58,12 +58,16 @@ The budgets are not edited; each needs a decision record.
    without a report. Resume when the runtime blocker clears or a longer job
    is available (see Blocked and waiting). Item 3 needs a clean `klt drc`
    report with all three coverage fields quoted. File any violations.
-2. **Finish the LVS run** (#41). Extraction completed in 72 min at klt 0.10.0;
-   the 137-minute run stopped with no report
-   (`flow/lvs/records/2026-12-21-klt-0.10.0-attempt/`). Done when
-   `flow/lvs/run.sh lvs` completes with signal and power connectivity both
-   `match`, the report is published with `flow/lvs/run.sh record`, and item 4
-   reads `met`. A mismatch or a stop is recorded as the outcome.
+2. **Finish the LVS run** (#41, parked). Extraction completes: 72 min on a
+   worker, 116 min on the batch instance
+   (`flow/lvs/records/2026-12-28-heavylong-timeout/`). The stage after it
+   ran 6 h 3 min with no output until the 8 h cap. Resume when
+   [klayout-tools#11647](https://github.com/2AMLogic/klayout-tools/issues/11647)
+   gives it progress, a checkpoint or a measured bound (see Blocked and
+   waiting). Done when `flow/lvs/run.sh lvs` completes with signal and power
+   connectivity both `match`, the report is published with
+   `flow/lvs/run.sh record`, and item 4 reads `met`. A mismatch or a stop is
+   recorded as the outcome.
 3. **Write the timing-response decision record** (#373). The routed-DEF
    baseline it waited for is on `main` (#376). Done when the next numbered
    record under `spec/decisions/` cites that baseline, compares the three
@@ -109,9 +113,13 @@ The budgets are not edited; each needs a decision record.
   The [Builder's run record](https://github.com/2AMLogic/sky130-ble-baseband/issues/40#issuecomment-7898317340)
   estimates four hours or more on one core and suggests a hosted job with a
   raised timeout that saves the full report.
-- **#41** needs a session that can restore the as-built netlist from the
-  artifact store and hold a run longer than the three-hour Builder timeout,
-  with memory above the observed 8.5 GiB peak (#41, latest comments).
+- **#41** carries `loom:blocked` for the open [LVS compare issue,
+  klayout-tools#11647](https://github.com/2AMLogic/klayout-tools/issues/11647):
+  after extraction the stage emits no progress, offered no checkpoint to
+  resume from, and did not finish in 6 h on one core. The
+  [batch outcome record](flow/lvs/records/2026-12-28-heavylong-timeout/attempt.json)
+  has the stage timings. A longer cap alone is not the next step while the
+  remaining time is unknown.
 - **PR #363** carries `loom:blocked`. Issue #240 carries `loom:building`.
   The item-1 re-attestation for the revised RTL needs the pinned synthesis
   and an artifact receipt from an authorized host. The earlier one-time
