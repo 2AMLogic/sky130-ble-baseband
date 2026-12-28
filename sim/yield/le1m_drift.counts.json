@@ -1,0 +1,423 @@
+{
+  "provenance": {
+    "seed": 1,
+    "rng": "PCG64 (numpy 1.26.4)",
+    "corner_matrix": [],
+    "label": "simulated, CM-A",
+    "result_file": "sim/results/2026-11-15-8bdc8843f6f8/ber.json",
+    "builder": {
+      "klayout_tools": "0.10.10",
+      "yield_source_commit": "a798840becfaaf58afc60767ee10e6721539611d"
+    }
+  },
+  "measurements": [
+    {
+      "name": "le1m_drift/point052",
+      "seed": "11316490171939126159",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "ber",
+          "unit": "bit",
+          "numerator": 101,
+          "denominator": 1673536,
+          "statistic": "upper_bound",
+          "comparator": "<=",
+          "threshold": 0.001
+        },
+        {
+          "name": "packet_loss",
+          "unit": "packet",
+          "numerator": 5,
+          "denominator": 4981,
+          "statistic": "observed",
+          "comparator": "<=",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "bit",
+        "numerator": 336,
+        "denominator": 336,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 92; packet loss 1/1"
+      }
+    },
+    {
+      "name": "le1m_drift/point053",
+      "seed": "12268685298077098474",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "ber",
+          "unit": "bit",
+          "numerator": 100,
+          "denominator": 999704,
+          "statistic": "upper_bound",
+          "comparator": "<=",
+          "threshold": 0.001
+        },
+        {
+          "name": "packet_loss",
+          "unit": "packet",
+          "numerator": 1,
+          "denominator": 2976,
+          "statistic": "observed",
+          "comparator": "<=",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "bit",
+        "numerator": 336,
+        "denominator": 336,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 92; packet loss 1/1"
+      }
+    },
+    {
+      "name": "le1m_drift/point054",
+      "seed": "5946927967157332042",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "ber",
+          "unit": "bit",
+          "numerator": 100,
+          "denominator": 1121160,
+          "statistic": "upper_bound",
+          "comparator": "<=",
+          "threshold": 0.001
+        },
+        {
+          "name": "packet_loss",
+          "unit": "packet",
+          "numerator": 3,
+          "denominator": 3337,
+          "statistic": "observed",
+          "comparator": "<=",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "bit",
+        "numerator": 336,
+        "denominator": 336,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 92; packet loss 1/1"
+      }
+    },
+    {
+      "name": "le1m_drift/point055",
+      "seed": "16974044023722822378",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "ber",
+          "unit": "bit",
+          "numerator": 100,
+          "denominator": 1105040,
+          "statistic": "upper_bound",
+          "comparator": "<=",
+          "threshold": 0.001
+        },
+        {
+          "name": "packet_loss",
+          "unit": "packet",
+          "numerator": 2,
+          "denominator": 3289,
+          "statistic": "observed",
+          "comparator": "<=",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "bit",
+        "numerator": 336,
+        "denominator": 336,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 92; packet loss 1/1"
+      }
+    },
+    {
+      "name": "le1m_drift/point056",
+      "seed": "7528061579590945088",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "ber",
+          "unit": "bit",
+          "numerator": 100,
+          "denominator": 2212984,
+          "statistic": "upper_bound",
+          "comparator": "<=",
+          "threshold": 0.001
+        },
+        {
+          "name": "packet_loss",
+          "unit": "packet",
+          "numerator": 5,
+          "denominator": 6588,
+          "statistic": "observed",
+          "comparator": "<=",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "bit",
+        "numerator": 336,
+        "denominator": 336,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 92; packet loss 1/1"
+      }
+    },
+    {
+      "name": "le1m_drift/point057",
+      "seed": "12031629279794841558",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "ber",
+          "unit": "bit",
+          "numerator": 261,
+          "denominator": 2071056,
+          "statistic": "upper_bound",
+          "comparator": "<=",
+          "threshold": 0.001
+        },
+        {
+          "name": "packet_loss",
+          "unit": "packet",
+          "numerator": 4,
+          "denominator": 6164,
+          "statistic": "observed",
+          "comparator": "<=",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "bit",
+        "numerator": 336,
+        "denominator": 336,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 92; packet loss 1/1"
+      }
+    },
+    {
+      "name": "le1m_drift/point058",
+      "seed": "3990561655582291902",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "ber",
+          "unit": "bit",
+          "numerator": 100,
+          "denominator": 1244928,
+          "statistic": "upper_bound",
+          "comparator": "<=",
+          "threshold": 0.001
+        },
+        {
+          "name": "packet_loss",
+          "unit": "packet",
+          "numerator": 2,
+          "denominator": 3706,
+          "statistic": "observed",
+          "comparator": "<=",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "bit",
+        "numerator": 336,
+        "denominator": 336,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 92; packet loss 1/1"
+      }
+    },
+    {
+      "name": "le1m_drift/point059",
+      "seed": "12266928972385987419",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "ber",
+          "unit": "bit",
+          "numerator": 100,
+          "denominator": 1171784,
+          "statistic": "upper_bound",
+          "comparator": "<=",
+          "threshold": 0.001
+        },
+        {
+          "name": "packet_loss",
+          "unit": "packet",
+          "numerator": 3,
+          "denominator": 3489,
+          "statistic": "observed",
+          "comparator": "<=",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "bit",
+        "numerator": 336,
+        "denominator": 336,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 92; packet loss 1/1"
+      }
+    },
+    {
+      "name": "le1m_drift/point060",
+      "seed": "4664366208079117034",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "ber",
+          "unit": "bit",
+          "numerator": 209,
+          "denominator": 814400,
+          "statistic": "upper_bound",
+          "comparator": "<=",
+          "threshold": 0.001
+        },
+        {
+          "name": "packet_loss",
+          "unit": "packet",
+          "numerator": 3,
+          "denominator": 2424,
+          "statistic": "observed",
+          "comparator": "<=",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "bit",
+        "numerator": 336,
+        "denominator": 336,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 92; packet loss 1/1"
+      }
+    },
+    {
+      "name": "le1m_drift/point061",
+      "seed": "10059841299791426344",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "ber",
+          "unit": "bit",
+          "numerator": 100,
+          "denominator": 1949560,
+          "statistic": "upper_bound",
+          "comparator": "<=",
+          "threshold": 0.001
+        },
+        {
+          "name": "packet_loss",
+          "unit": "packet",
+          "numerator": 5,
+          "denominator": 5804,
+          "statistic": "observed",
+          "comparator": "<=",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "bit",
+        "numerator": 336,
+        "denominator": 336,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 92; packet loss 1/1"
+      }
+    },
+    {
+      "name": "le1m_drift/point062",
+      "seed": "12309282773575665991",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "ber",
+          "unit": "bit",
+          "numerator": 100,
+          "denominator": 1067488,
+          "statistic": "upper_bound",
+          "comparator": "<=",
+          "threshold": 0.001
+        },
+        {
+          "name": "packet_loss",
+          "unit": "packet",
+          "numerator": 3,
+          "denominator": 3178,
+          "statistic": "observed",
+          "comparator": "<=",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "bit",
+        "numerator": 336,
+        "denominator": 336,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 92; packet loss 1/1"
+      }
+    },
+    {
+      "name": "le1m_drift/point063",
+      "seed": "13862704506089432240",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "ber",
+          "unit": "bit",
+          "numerator": 100,
+          "denominator": 936392,
+          "statistic": "upper_bound",
+          "comparator": "<=",
+          "threshold": 0.001
+        },
+        {
+          "name": "packet_loss",
+          "unit": "packet",
+          "numerator": 2,
+          "denominator": 2787,
+          "statistic": "observed",
+          "comparator": "<=",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "bit",
+        "numerator": 336,
+        "denominator": 336,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 92; packet loss 1/1"
+      }
+    }
+  ]
+}

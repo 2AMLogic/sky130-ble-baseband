@@ -1,0 +1,713 @@
+{
+  "schema": "sky130-ble-baseband.post_layout/1",
+  "issue": 44,
+  "outcome": "attempt",
+  "route_outputs_receipt": "flow/pnr/records/2026-12-20/attempt9-route-outputs-artifact.json",
+  "archive": "flow/pnr/records/2026-12-21-sdf-zosgg075",
+  "inputs": {
+    "netlist": {
+      "path": "flow/build/pnr/out/baseband_top.v",
+      "sha256": "11953b6029b9454f81386f546f5be4b225e026460eaee8613b36325431af905e",
+      "bytes": 24019078
+    },
+    "odb": {
+      "path": "flow/build/pnr/out/baseband_top_route.odb",
+      "sha256": "0aa39025630fe6f82eb57b7e47bb527f45cb47795fb7a56f3cf564e6dddba25f",
+      "bytes": 293613392
+    },
+    "cell_models": [
+      {
+        "path": "flow/build/post-layout/pdk/primitives.v",
+        "sha256": "7d4b1441d06b0f2b9662befa675a0484d77149e04eb42a5f1fa2d4cfded7b2ce",
+        "bytes": 50512
+      },
+      {
+        "path": "flow/build/post-layout/pdk/sky130_fd_sc_hd.v",
+        "sha256": "4a183a476baef9abb68d82808d24d8f2907ed7b6cdebff8d03002f45b12e7833",
+        "bytes": 3995427
+      }
+    ],
+    "liberty": {
+      "corner": "tt_025C_1v80",
+      "file": "sky130_fd_sc_hd__tt_025C_1v80.lib",
+      "sha256": "8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135"
+    },
+    "rcx_rules": {
+      "path": "flow/pnr/rcx_patterns.rules",
+      "sha256": "d5bd9b1077ceac9929416abca272a6d52e51cd9a575453a31d129817bb286476"
+    },
+    "pdk": {
+      "family": "sky130",
+      "variant": "sky130A",
+      "revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "cell_library": "sky130_fd_sc_hd"
+    }
+  },
+  "sdf_export": {
+    "tool": "openroad",
+    "version": "26Q3-1510-g6cb3f2b704",
+    "script": "flow/pnr/sdf_export.tcl",
+    "corner": "tt_025C_1v80",
+    "clock_period_ns": 31.25,
+    "setup_uncertainty_ns": 0.25,
+    "propagated_clock": true,
+    "extraction": "OpenRCX extract_parasitics (flow/pnr/rcx_patterns.rules) -> write_spef -> read_spef -> write_sdf -divider . -include_typ",
+    "sdf": {
+      "path": "flow/build/post-layout/baseband_top.sdf",
+      "sha256": "320667cb64e9cee0a4a9c459456936a479edd8277bf7043b840fce7784037a75",
+      "bytes": 78843939,
+      "interconnect": {
+        "total": 310447,
+        "nonzero_typ": 146855
+      }
+    },
+    "spef": {
+      "path": "flow/build/post-layout/baseband_top.spef",
+      "sha256": "3902b60540d00b7cbf973dcb093281bcb00f732e13914efda68ddc2fa26a63b0",
+      "bytes": 163798326
+    },
+    "scripts": {
+      "sdf_export_env.tcl": "0e334825551b28a8806ba2920c1fe131b15525172cf31a5b594b5d7f97efcf51",
+      "sdf_export_run.tcl": "62428c0e68bb598908d86107411afd822a08a37c3380ff7456c93f01c3e66b70",
+      "sdf_export.tcl": "abd3e96d72815ab7535c74fa41101bbd61ed8e1229df4f6592f364f8457cc430"
+    },
+    "sta_basis": {
+      "setup_worst_slack_ns": -2.8622367508478495,
+      "hold_worst_slack_ns": 0.20032531755987626,
+      "setup_tns_ns": -75.54735006964984,
+      "hold_tns_ns": 0.0,
+      "setup_violators": 48,
+      "hold_violators": 0
+    },
+    "parasitic_annotation": {
+      "unannotated_drivers": 2720,
+      "partially_unannotated_drivers": 0
+    },
+    "transcript": {
+      "sha256": "0cdffdb8a5b5448f641000ec1a5e13d8f014035ce64c11568caabe3d757d01a1",
+      "path": "flow/pnr/records/2026-12-21-sdf-zosgg075/sdf_export.log.gz"
+    }
+  },
+  "annotation": {
+    "corner": "typ",
+    "entries": "interconnect",
+    "why": "klt functional-verification's supported population for a sky130 design: in Icarus, annotating IOPATH module paths onto the specify-branch cell models fails every test at any clock period (2AMLogic/klayout-tools#2364), so the cells keep the models' own zero delay and the back-annotated timing is the detailed-route net delay; the full-delay timing of the same OpenROAD session is sdf_export.sta_basis"
+  },
+  "sdf_counts": {
+    "iopath": 303378,
+    "interconnect": 310447,
+    "timingcheck": 21035,
+    "cells": 130421
+  },
+  "runs": {
+    "top_le1m_tx": {
+      "request": "manifests/requests/post-layout/top_le1m_tx.json",
+      "status": "incomplete",
+      "request_sha256": "9174584580826408e39397a9b3674c21f610ad4fa59ae502c0e3c00947b149c0",
+      "started_at": "2026-12-21T05:26:37.553604+00:00",
+      "observed_until": "2026-12-21T06:55:08.841996+00:00",
+      "request_snapshot": "flow/pnr/records/2026-12-21-sdf-zosgg075/top_le1m_tx/request.json",
+      "oracle_sha256": "b660a0f96ac7c0b9911a2d8d535dcacd8d462ecbb8d9f42b3adb1fb1dd67d537",
+      "oracle_verified": false,
+      "build_icarus.log": {
+        "path": "flow/pnr/records/2026-12-21-sdf-zosgg075/top_le1m_tx/build_icarus.log.gz",
+        "sha256": "2d7af89686b4e1cf7e2ad58115aed837214cc1f0d6b48684b2a03ecb52fccaca"
+      },
+      "test_icarus.log": {
+        "path": "flow/pnr/records/2026-12-21-sdf-zosgg075/top_le1m_tx/test_icarus.log.gz",
+        "sha256": "d44028e801bd30490f82668e3f437c1f184e61b304e020907592c662862b9a33"
+      },
+      "vpi_errors": 3,
+      "vpi_diagnostics": [
+        {
+          "message": "Could not insert intermodpath!",
+          "port1": "Y",
+          "port2": "B1",
+          "count": 1
+        },
+        {
+          "message": "Could not insert intermodpath!",
+          "port1": "Y",
+          "port2": "D",
+          "count": 2
+        }
+      ],
+      "last_line": "\tport2 = D, port2_has_index = 0, port2_bit_index = 0",
+      "klt_generated": {
+        "klt_sdf_interconnect_only.sdf": {
+          "bytes": 57774349,
+          "sha256": "a6e6b5dc8a71f3291603c9822e1feb19b992179682629bfe5249df2f1067cf13",
+          "interconnect": 310447
+        },
+        "klt_sdf_safe.sdf": {
+          "bytes": 57508384,
+          "sha256": "3a506c5de4336b037b4923ada3ccf86947cfd6e49ec92112316da23be3e74445",
+          "interconnect": 307530
+        },
+        "klt_sdf_deferred_bus_ports.sdf": {
+          "bytes": 285279,
+          "sha256": "12079f03c84a9b9b01e2671f234c23873ab6c4630d00139fc91368db6deb1597",
+          "interconnect": 2899
+        },
+        "klt_sdf_annotate.v": {
+          "bytes": 686,
+          "sha256": "bd5932d53ad6d6cc4dd8aff66ce03ece5de318d57c31abd713bd382ab17609da",
+          "path": "flow/pnr/records/2026-12-21-sdf-zosgg075/top_le1m_tx/klt_sdf_annotate.v"
+        },
+        "klt_sdf_dut_wrapper.v": {
+          "bytes": 1609,
+          "sha256": "1cd98d9d2c4d47612ceededff780455aa0535df5719e8ff3c386b3f81335ffef",
+          "path": "flow/pnr/records/2026-12-21-sdf-zosgg075/top_le1m_tx/klt_sdf_dut_wrapper.v"
+        }
+      },
+      "pilot": {
+        "path": "flow/pnr/records/2026-12-21-sdf-zosgg075/top_le1m_tx/pilot.json",
+        "sha256": "e3c7922403ce6019fdeff94bde55f368c0c40de94d10c17809d948a3742916dd",
+        "schema": "sky130-ble-baseband.post_layout_pilot/1",
+        "issue": 44,
+        "request": "manifests/requests/post-layout/top_le1m_tx.json",
+        "request_sha256": "9174584580826408e39397a9b3674c21f610ad4fa59ae502c0e3c00947b149c0",
+        "budget_s": 3600,
+        "outcome": "timeout",
+        "exit_code": null,
+        "tools": {
+          "klt": "klt 0.10.0",
+          "icarus": "Icarus Verilog version 13.0 (stable) (v13_0)",
+          "cocotb": "2.0.1",
+          "numpy": "1.26.4"
+        },
+        "inputs": {
+          "netlist_sha256": "11953b6029b9454f81386f546f5be4b225e026460eaee8613b36325431af905e",
+          "cell_models_sha256": [
+            "7d4b1441d06b0f2b9662befa675a0484d77149e04eb42a5f1fa2d4cfded7b2ce",
+            "4a183a476baef9abb68d82808d24d8f2907ed7b6cdebff8d03002f45b12e7833"
+          ],
+          "sdf": {
+            "path": "flow/build/post-layout/baseband_top.sdf",
+            "sha256": "320667cb64e9cee0a4a9c459456936a479edd8277bf7043b840fce7784037a75",
+            "bytes": 78843939,
+            "interconnect": {
+              "total": 310447,
+              "nonzero_typ": 146855
+            },
+            "sha256_without_date": "115a195c54373c648ef5fcdb84d9cceba0bc200c72edeccc19448f2a2799c43e"
+          },
+          "export_receipt_sha256": "ab712050692b6015e84ad0d0392d7090dddff6b40b0c3ae91febf0d181ec4b5e"
+        },
+        "stages": {
+          "started": "2026-12-21T05:26:37+00:00",
+          "build_first_seen": "2026-12-21T05:29:25+00:00",
+          "simulator_first_seen": "2026-12-21T05:30:25+00:00",
+          "ended": "2026-12-21T06:30:44+00:00",
+          "to_build_s": 168,
+          "build_s": 60,
+          "simulator_s": 3619
+        },
+        "simulator_samples": [
+          {
+            "at": "2026-12-21T05:30:25+00:00",
+            "cpu_time": "00:00:03",
+            "rss_kb": 282144
+          },
+          {
+            "at": "2026-12-21T05:31:26+00:00",
+            "cpu_time": "00:00:50",
+            "rss_kb": 1663672
+          },
+          {
+            "at": "2026-12-21T05:32:27+00:00",
+            "cpu_time": "00:01:41",
+            "rss_kb": 1663672
+          },
+          {
+            "at": "2026-12-21T05:33:27+00:00",
+            "cpu_time": "00:02:28",
+            "rss_kb": 1663672
+          },
+          {
+            "at": "2026-12-21T05:34:28+00:00",
+            "cpu_time": "00:03:24",
+            "rss_kb": 1663672
+          },
+          {
+            "at": "2026-12-21T05:35:28+00:00",
+            "cpu_time": "00:04:22",
+            "rss_kb": 1663672
+          },
+          {
+            "at": "2026-12-21T05:36:29+00:00",
+            "cpu_time": "00:05:21",
+            "rss_kb": 1663608
+          },
+          {
+            "at": "2026-12-21T05:37:29+00:00",
+            "cpu_time": "00:06:19",
+            "rss_kb": 1663380
+          },
+          {
+            "at": "2026-12-21T05:38:29+00:00",
+            "cpu_time": "00:07:19",
+            "rss_kb": 1663380
+          },
+          {
+            "at": "2026-12-21T05:39:30+00:00",
+            "cpu_time": "00:08:14",
+            "rss_kb": 1663092
+          },
+          {
+            "at": "2026-12-21T05:40:30+00:00",
+            "cpu_time": "00:09:10",
+            "rss_kb": 1663092
+          },
+          {
+            "at": "2026-12-21T05:41:31+00:00",
+            "cpu_time": "00:10:05",
+            "rss_kb": 1663092
+          },
+          {
+            "at": "2026-12-21T05:42:31+00:00",
+            "cpu_time": "00:10:55",
+            "rss_kb": 1663092
+          },
+          {
+            "at": "2026-12-21T05:43:32+00:00",
+            "cpu_time": "00:11:41",
+            "rss_kb": 1663092
+          },
+          {
+            "at": "2026-12-21T05:44:33+00:00",
+            "cpu_time": "00:12:29",
+            "rss_kb": 1663060
+          },
+          {
+            "at": "2026-12-21T05:45:33+00:00",
+            "cpu_time": "00:13:28",
+            "rss_kb": 1659860
+          },
+          {
+            "at": "2026-12-21T05:46:34+00:00",
+            "cpu_time": "00:14:28",
+            "rss_kb": 1659860
+          },
+          {
+            "at": "2026-12-21T05:47:34+00:00",
+            "cpu_time": "00:15:28",
+            "rss_kb": 1659860
+          },
+          {
+            "at": "2026-12-21T05:48:34+00:00",
+            "cpu_time": "00:16:28",
+            "rss_kb": 1659844
+          },
+          {
+            "at": "2026-12-21T05:49:35+00:00",
+            "cpu_time": "00:17:27",
+            "rss_kb": 1659728
+          },
+          {
+            "at": "2026-12-21T05:50:35+00:00",
+            "cpu_time": "00:18:26",
+            "rss_kb": 1659728
+          },
+          {
+            "at": "2026-12-21T05:51:35+00:00",
+            "cpu_time": "00:19:26",
+            "rss_kb": 1659728
+          },
+          {
+            "at": "2026-12-21T05:52:36+00:00",
+            "cpu_time": "00:20:25",
+            "rss_kb": 1659724
+          },
+          {
+            "at": "2026-12-21T05:53:36+00:00",
+            "cpu_time": "00:21:24",
+            "rss_kb": 1659724
+          },
+          {
+            "at": "2026-12-21T05:54:36+00:00",
+            "cpu_time": "00:22:24",
+            "rss_kb": 1659724
+          },
+          {
+            "at": "2026-12-21T05:55:37+00:00",
+            "cpu_time": "00:23:23",
+            "rss_kb": 1659724
+          },
+          {
+            "at": "2026-12-21T05:56:37+00:00",
+            "cpu_time": "00:24:23",
+            "rss_kb": 1659724
+          },
+          {
+            "at": "2026-12-21T05:57:37+00:00",
+            "cpu_time": "00:25:23",
+            "rss_kb": 1652284
+          },
+          {
+            "at": "2026-12-21T05:58:38+00:00",
+            "cpu_time": "00:26:21",
+            "rss_kb": 1650104
+          },
+          {
+            "at": "2026-12-21T05:59:38+00:00",
+            "cpu_time": "00:27:21",
+            "rss_kb": 1644696
+          },
+          {
+            "at": "2026-12-21T06:00:39+00:00",
+            "cpu_time": "00:28:21",
+            "rss_kb": 1644696
+          },
+          {
+            "at": "2026-12-21T06:01:39+00:00",
+            "cpu_time": "00:29:21",
+            "rss_kb": 1644256
+          },
+          {
+            "at": "2026-12-21T06:02:40+00:00",
+            "cpu_time": "00:30:21",
+            "rss_kb": 1644256
+          },
+          {
+            "at": "2026-12-21T06:03:40+00:00",
+            "cpu_time": "00:31:21",
+            "rss_kb": 1644256
+          },
+          {
+            "at": "2026-12-21T06:04:40+00:00",
+            "cpu_time": "00:32:20",
+            "rss_kb": 1644256
+          },
+          {
+            "at": "2026-12-21T06:05:40+00:00",
+            "cpu_time": "00:33:21",
+            "rss_kb": 1644256
+          },
+          {
+            "at": "2026-12-21T06:06:41+00:00",
+            "cpu_time": "00:34:20",
+            "rss_kb": 1644256
+          },
+          {
+            "at": "2026-12-21T06:07:41+00:00",
+            "cpu_time": "00:35:20",
+            "rss_kb": 1644256
+          },
+          {
+            "at": "2026-12-21T06:08:42+00:00",
+            "cpu_time": "00:36:19",
+            "rss_kb": 1644256
+          },
+          {
+            "at": "2026-12-21T06:09:42+00:00",
+            "cpu_time": "00:37:18",
+            "rss_kb": 1644256
+          },
+          {
+            "at": "2026-12-21T06:10:42+00:00",
+            "cpu_time": "00:38:18",
+            "rss_kb": 1645392
+          },
+          {
+            "at": "2026-12-21T06:11:43+00:00",
+            "cpu_time": "00:39:18",
+            "rss_kb": 1645392
+          },
+          {
+            "at": "2026-12-21T06:12:43+00:00",
+            "cpu_time": "00:40:16",
+            "rss_kb": 1645392
+          },
+          {
+            "at": "2026-12-21T06:13:44+00:00",
+            "cpu_time": "00:41:14",
+            "rss_kb": 1645392
+          },
+          {
+            "at": "2026-12-21T06:14:44+00:00",
+            "cpu_time": "00:42:14",
+            "rss_kb": 1645456
+          },
+          {
+            "at": "2026-12-21T06:15:44+00:00",
+            "cpu_time": "00:43:13",
+            "rss_kb": 1645656
+          },
+          {
+            "at": "2026-12-21T06:16:45+00:00",
+            "cpu_time": "00:44:12",
+            "rss_kb": 1645868
+          },
+          {
+            "at": "2026-12-21T06:17:45+00:00",
+            "cpu_time": "00:45:12",
+            "rss_kb": 1646084
+          },
+          {
+            "at": "2026-12-21T06:18:45+00:00",
+            "cpu_time": "00:46:11",
+            "rss_kb": 1646312
+          },
+          {
+            "at": "2026-12-21T06:19:46+00:00",
+            "cpu_time": "00:47:11",
+            "rss_kb": 1646560
+          },
+          {
+            "at": "2026-12-21T06:20:46+00:00",
+            "cpu_time": "00:48:11",
+            "rss_kb": 1646772
+          },
+          {
+            "at": "2026-12-21T06:21:46+00:00",
+            "cpu_time": "00:49:11",
+            "rss_kb": 1647000
+          },
+          {
+            "at": "2026-12-21T06:22:47+00:00",
+            "cpu_time": "00:50:09",
+            "rss_kb": 1648220
+          },
+          {
+            "at": "2026-12-21T06:23:47+00:00",
+            "cpu_time": "00:51:09",
+            "rss_kb": 1648424
+          },
+          {
+            "at": "2026-12-21T06:24:47+00:00",
+            "cpu_time": "00:52:09",
+            "rss_kb": 1648620
+          },
+          {
+            "at": "2026-12-21T06:25:48+00:00",
+            "cpu_time": "00:53:08",
+            "rss_kb": 1648736
+          },
+          {
+            "at": "2026-12-21T06:26:48+00:00",
+            "cpu_time": "00:54:07",
+            "rss_kb": 1648932
+          },
+          {
+            "at": "2026-12-21T06:27:48+00:00",
+            "cpu_time": "00:55:07",
+            "rss_kb": 1649176
+          },
+          {
+            "at": "2026-12-21T06:28:49+00:00",
+            "cpu_time": "00:56:07",
+            "rss_kb": 1649392
+          },
+          {
+            "at": "2026-12-21T06:29:49+00:00",
+            "cpu_time": "00:57:07",
+            "rss_kb": 1649664
+          }
+        ]
+      },
+      "test": "top_le1m_tx",
+      "negative": false
+    },
+    "top_oqpsk_tx": {
+      "request": "manifests/requests/post-layout/top_oqpsk_tx.json",
+      "status": "not_started",
+      "test": "top_oqpsk_tx",
+      "negative": false
+    },
+    "top_oqpsk_tx_underflow": {
+      "request": "manifests/requests/post-layout/top_oqpsk_tx_underflow.json",
+      "status": "not_started",
+      "test": "top_oqpsk_tx_underflow",
+      "negative": false
+    },
+    "top_le1m_rx": {
+      "request": "manifests/requests/post-layout/top_le1m_rx.json",
+      "status": "not_started",
+      "test": "top_le1m_rx",
+      "negative": false
+    },
+    "top_oqpsk_rx": {
+      "request": "manifests/requests/post-layout/top_oqpsk_rx.json",
+      "status": "not_started",
+      "test": "top_oqpsk_rx",
+      "negative": false
+    },
+    "top_rx_phy_switch": {
+      "request": "manifests/requests/post-layout/top_rx_phy_switch.json",
+      "status": "not_started",
+      "test": "top_rx_phy_switch",
+      "negative": false
+    },
+    "top_oqpsk_auto_ack": {
+      "request": "manifests/requests/post-layout/top_oqpsk_auto_ack.json",
+      "status": "not_started",
+      "test": "top_oqpsk_auto_ack",
+      "negative": false
+    },
+    "top_oqpsk_filter_reject_dropped": {
+      "request": "manifests/requests/post-layout/top_oqpsk_filter_reject_dropped.json",
+      "status": "not_started",
+      "test": "top_oqpsk_filter_reject_dropped",
+      "negative": false
+    },
+    "top_le1m_addr_filter": {
+      "request": "manifests/requests/post-layout/top_le1m_addr_filter.json",
+      "status": "not_started",
+      "test": "top_le1m_addr_filter",
+      "negative": false
+    },
+    "top_le1m_response": {
+      "request": "manifests/requests/post-layout/top_le1m_response.json",
+      "status": "not_started",
+      "test": "top_le1m_response",
+      "negative": false
+    },
+    "top_le1m_tx.negative": {
+      "request": "manifests/requests/post-layout/top_le1m_tx.negative.json",
+      "status": "not_started",
+      "test": "top_le1m_tx",
+      "negative": true
+    },
+    "top_le1m_rx.negative": {
+      "request": "manifests/requests/post-layout/top_le1m_rx.negative.json",
+      "status": "not_started",
+      "test": "top_le1m_rx",
+      "negative": true
+    },
+    "top_oqpsk_tx.negative": {
+      "request": "manifests/requests/post-layout/top_oqpsk_tx.negative.json",
+      "status": "not_started",
+      "test": "top_oqpsk_tx",
+      "negative": true
+    },
+    "top_oqpsk_rx.negative": {
+      "request": "manifests/requests/post-layout/top_oqpsk_rx.negative.json",
+      "status": "not_started",
+      "test": "top_oqpsk_rx",
+      "negative": true
+    }
+  },
+  "zero_delay_controls": [
+    {
+      "request": "flow/build/post-layout/control.zHJ0X7Hq/requests/top_le1m_tx.json",
+      "status": "not_started",
+      "test": "top_le1m_tx",
+      "oracle_match": {
+        "top_le1m_tx": "unknown",
+        "top_le1m_tx.negative": "unknown"
+      }
+    },
+    {
+      "request": "flow/build/post-layout/control.zHJ0X7Hq/requests/top_oqpsk_tx.json",
+      "status": "not_started",
+      "test": "top_oqpsk_tx",
+      "oracle_match": {
+        "top_oqpsk_tx": "unknown",
+        "top_oqpsk_tx.negative": "unknown"
+      }
+    },
+    {
+      "request": "flow/build/post-layout/control.zHJ0X7Hq/requests/top_oqpsk_tx_underflow.json",
+      "status": "not_started",
+      "test": "top_oqpsk_tx_underflow",
+      "oracle_match": {
+        "top_oqpsk_tx_underflow": "unknown"
+      }
+    },
+    {
+      "request": "flow/build/post-layout/control.zHJ0X7Hq/requests/top_le1m_rx.json",
+      "status": "not_started",
+      "test": "top_le1m_rx",
+      "oracle_match": {
+        "top_le1m_rx": "unknown",
+        "top_le1m_rx.negative": "unknown"
+      }
+    },
+    {
+      "request": "flow/build/post-layout/control.zHJ0X7Hq/requests/top_oqpsk_rx.json",
+      "status": "not_started",
+      "test": "top_oqpsk_rx",
+      "oracle_match": {
+        "top_oqpsk_rx": "unknown",
+        "top_oqpsk_rx.negative": "unknown"
+      }
+    },
+    {
+      "request": "flow/build/post-layout/control.zHJ0X7Hq/requests/top_rx_phy_switch.json",
+      "status": "not_started",
+      "test": "top_rx_phy_switch",
+      "oracle_match": {
+        "top_rx_phy_switch": "unknown"
+      }
+    },
+    {
+      "request": "flow/build/post-layout/control.zHJ0X7Hq/requests/top_oqpsk_auto_ack.json",
+      "status": "not_started",
+      "test": "top_oqpsk_auto_ack",
+      "oracle_match": {
+        "top_oqpsk_auto_ack": "unknown"
+      }
+    },
+    {
+      "request": "flow/build/post-layout/control.zHJ0X7Hq/requests/top_oqpsk_filter_reject_dropped.json",
+      "status": "incomplete",
+      "request_sha256": "ef34a9f79b2aeb07026f90664fc5ce745279b23255c7f75cdbe90d519ad17fbd",
+      "started_at": "2026-12-21T05:28:54.879735+00:00",
+      "observed_until": "2026-12-21T06:55:09.384999+00:00",
+      "request_snapshot": "flow/pnr/records/2026-12-21-sdf-zosgg075/zero_delay/top_oqpsk_filter_reject_dropped/request.json",
+      "oracle_sha256": "b660a0f96ac7c0b9911a2d8d535dcacd8d462ecbb8d9f42b3adb1fb1dd67d537",
+      "oracle_verified": false,
+      "build_icarus.log": {
+        "path": "flow/pnr/records/2026-12-21-sdf-zosgg075/zero_delay/top_oqpsk_filter_reject_dropped/build_icarus.log.gz",
+        "sha256": "832f0d56a495c6d638df33e353eb9fb2dd695d3c773cf7152804706aaefb9d4e"
+      },
+      "test_icarus.log": {
+        "path": "flow/pnr/records/2026-12-21-sdf-zosgg075/zero_delay/top_oqpsk_filter_reject_dropped/test_icarus.log.gz",
+        "sha256": "c21d3d903b192c84bdbbf8df1581f565be75ae5ac6d002d29b8bc20dfee4f950"
+      },
+      "vpi_errors": 0,
+      "vpi_diagnostics": [],
+      "last_line": "                                                         **************************************************************************************************",
+      "test": "top_oqpsk_filter_reject_dropped",
+      "oracle_match": {
+        "top_oqpsk_filter_reject_dropped": "unknown"
+      }
+    },
+    {
+      "request": "flow/build/post-layout/control.zHJ0X7Hq/requests/top_le1m_addr_filter.json",
+      "status": "incomplete",
+      "request_sha256": "91e5f1b57aebd5bcf3899f5e65660aab68444af60d9a9c9d1537209cff1a5931",
+      "started_at": "2026-12-21T05:28:54.879735+00:00",
+      "observed_until": "2026-12-21T06:55:09.388043+00:00",
+      "request_snapshot": "flow/pnr/records/2026-12-21-sdf-zosgg075/zero_delay/top_le1m_addr_filter/request.json",
+      "oracle_sha256": "b660a0f96ac7c0b9911a2d8d535dcacd8d462ecbb8d9f42b3adb1fb1dd67d537",
+      "oracle_verified": false,
+      "build_icarus.log": {
+        "path": "flow/pnr/records/2026-12-21-sdf-zosgg075/zero_delay/top_le1m_addr_filter/build_icarus.log.gz",
+        "sha256": "832f0d56a495c6d638df33e353eb9fb2dd695d3c773cf7152804706aaefb9d4e"
+      },
+      "test_icarus.log": {
+        "path": "flow/pnr/records/2026-12-21-sdf-zosgg075/zero_delay/top_le1m_addr_filter/test_icarus.log.gz",
+        "sha256": "b0a38f2fe8e1864fa7ec5fddc0f54e980ef2da25cfcf0b9996fd9485f2b596b2"
+      },
+      "vpi_errors": 0,
+      "vpi_diagnostics": [],
+      "last_line": "                                                         ***************************************************************************************",
+      "test": "top_le1m_addr_filter",
+      "oracle_match": {
+        "top_le1m_addr_filter": "unknown"
+      }
+    },
+    {
+      "request": "flow/build/post-layout/control.zHJ0X7Hq/requests/top_le1m_response.json",
+      "status": "not_started",
+      "test": "top_le1m_response",
+      "oracle_match": {
+        "top_le1m_response": "unknown"
+      }
+    }
+  ],
+  "invocation": "flow/build/post-layout/run.zbACXJ0l",
+  "control_invocation": "flow/build/post-layout/control.zHJ0X7Hq"
+}

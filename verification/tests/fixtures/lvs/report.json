@@ -1,0 +1,572 @@
+{
+  "schema_version": 3,
+  "engine": "klayout",
+  "layout": {
+    "path": "layout/baseband_top.oas",
+    "scope": "repo"
+  },
+  "abstract_cells": [
+    "sky130_fd_sc_hd__*"
+  ],
+  "abstract_cell_lef": [
+    "../build/lvs/sky130_fd_sc_hd.lef"
+  ],
+  "abstracted_cells": [
+    {
+      "cell": "sky130_fd_sc_hd__dfxtp_1",
+      "instance_count": 1,
+      "pin_count": 7,
+      "resolution_source": "in_cell_labels",
+      "lef_path": {
+        "path": "flow/build/lvs/sky130_fd_sc_hd.lef",
+        "scope": "repo"
+      },
+      "nwell_body_pins": [
+        "VPB"
+      ]
+    },
+    {
+      "cell": "sky130_fd_sc_hd__inv_1",
+      "instance_count": 1,
+      "pin_count": 6,
+      "resolution_source": "in_cell_labels",
+      "lef_path": {
+        "path": "flow/build/lvs/sky130_fd_sc_hd.lef",
+        "scope": "repo"
+      },
+      "nwell_body_pins": [
+        "VPB"
+      ]
+    },
+    {
+      "cell": "sky130_fd_sc_hd__tapvpwrvgnd_1",
+      "instance_count": 1,
+      "pin_count": 2,
+      "resolution_source": "in_cell_labels",
+      "lef_path": null
+    }
+  ],
+  "reference": {
+    "path": "flow/build/pnr/out/baseband_top.v",
+    "scope": "repo"
+  },
+  "top": "baseband_top",
+  "reference_top": "BASEBAND_TOP",
+  "reference_conversion": {
+    "form": "gate-level-verilog",
+    "library": "sky130_fd_sc_hd",
+    "pdk": "sky130A",
+    "pdk_root": null,
+    "pin_order_files": null
+  },
+  "parameter_tolerance": null,
+  "options": {
+    "combine_devices": false,
+    "combine_devices_per_circuit": null,
+    "combine_devices_max_attempts": 5,
+    "flatten_layout": false,
+    "flatten_reference": false,
+    "netgen_setup": null,
+    "parameter_tolerance": null,
+    "compare_parameters": null,
+    "power_connectivity": {
+      "expected_nets": {
+        "VPWR": "VDD",
+        "VGND": "VSS",
+        "VPB": "VDD",
+        "VNB": "VGND,VSS"
+      }
+    },
+    "anchor_top_level_pins": null,
+    "strict_top_level_pin_count": false,
+    "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
+    "supply_nets": [
+      "GND",
+      "VCC",
+      "VDD",
+      "VGND",
+      "VPWR",
+      "VSS"
+    ],
+    "finfet_bulk": null,
+    "normalize_stacks": false
+  },
+  "hints_applied": null,
+  "constant_nets_applied": null,
+  "status": "match",
+  "power_connectivity": {
+    "status": "match",
+    "reason": null,
+    "power_pins": [
+      "VGND",
+      "VNB",
+      "VPB",
+      "VPWR"
+    ],
+    "power_pins_derivation": {
+      "rule": "declared-by-every-instantiated-master",
+      "masters": [
+        "SKY130_FD_SC_HD__DFXTP_1",
+        "SKY130_FD_SC_HD__INV_1"
+      ],
+      "master_count": 2,
+      "corroborated": true,
+      "reason": null
+    },
+    "instance_count": 3,
+    "expected_nets": {
+      "VGND": "VSS",
+      "VNB": "VGND,VSS",
+      "VPB": "VDD",
+      "VPWR": "VDD"
+    },
+    "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "well_pin_method": {
+      "method": "abstract-well-conductor",
+      "pins": [
+        "VPB"
+      ]
+    },
+    "findings": [],
+    "finding_count": 0,
+    "substrate_pin_method": {
+      "method": "flat-device-bulk",
+      "pins": [
+        "VNB"
+      ]
+    }
+  },
+  "body_verification": {
+    "status": "unchecked",
+    "reason": "no MOS device was eligible for the body check: the layout's top circuit extracted no 'nfet' or 'pfet' device, under either the deck's generic class names or their compare_mos_flavour-suffixed variants (e.g. 'nfet__<flavour>'), so there was no body terminal to inspect and this run verified nothing about the device bodies",
+    "device_classes": [],
+    "device_count": 0,
+    "inspected_count": 0,
+    "findings": [],
+    "finding_count": 0
+  },
+  "top_level_pin_anchoring": {
+    "enabled": true,
+    "anchored_pin_count": 5
+  },
+  "device_parameter_coverage": [],
+  "mismatches_omitted": false,
+  "mismatch_count": 5,
+  "error_count": 0,
+  "category_counts": {
+    "topology": 3,
+    "topology.power_only_pruned": 1,
+    "topology.top_level_pins_anchored": 1
+  },
+  "category_error_counts": {},
+  "counts": {
+    "nets": {
+      "layout": 8,
+      "reference": 5,
+      "matched": 21
+    },
+    "devices": {
+      "layout": 0,
+      "reference": 0,
+      "matched": 0
+    },
+    "pins": {
+      "layout": 8,
+      "reference": 5,
+      "matched": 21
+    }
+  },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [
+      "vsubs"
+    ],
+    "layout_only_pins": [
+      "VDD",
+      "VSS"
+    ],
+    "layout_only_pins_count": 2,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [
+    {
+      "layer": 64,
+      "datatype": 16,
+      "shapes": 2
+    },
+    {
+      "layer": 64,
+      "datatype": 59,
+      "shapes": 2
+    },
+    {
+      "layer": 67,
+      "datatype": 16,
+      "shapes": 6
+    },
+    {
+      "layer": 68,
+      "datatype": 16,
+      "shapes": 6
+    },
+    {
+      "layer": 81,
+      "datatype": 4,
+      "shapes": 3
+    },
+    {
+      "layer": 83,
+      "datatype": 44,
+      "shapes": 3
+    },
+    {
+      "layer": 95,
+      "datatype": 20,
+      "shapes": 2
+    },
+    {
+      "layer": 122,
+      "datatype": 16,
+      "shapes": 2
+    },
+    {
+      "layer": 236,
+      "datatype": 0,
+      "shapes": 2
+    }
+  ],
+  "warnings": [],
+  "device_classes": [
+    "nfet",
+    "pfet",
+    "pnp",
+    "sky130_fd_pr__model__cap_mim",
+    "sky130_fd_pr__model__cap_mim_m4",
+    "resistor",
+    "diode_pw2nd_05v5",
+    "diode_pw2nd_05v5_lvt",
+    "diode_pw2nd_05v5_nvt",
+    "diode_pw2nd_11v0",
+    "diode_pd2nw_05v5",
+    "diode_pd2nw_05v5_lvt",
+    "diode_pd2nw_05v5_hvt",
+    "diode_pd2nw_11v0"
+  ],
+  "environment": {
+    "engine": "klayout",
+    "engine_version": "0.30.14",
+    "netgen_binary": null,
+    "layout_sha256": "12f0aba6e0536b66353c171474a747f3f4216e3d2612c341d0c86cd96510bf2d",
+    "reference_sha256": "2dec11e38925d584495996893186975affb99046653824fd85e92a8628109315",
+    "extracted_netlist": null
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "PDK_ROOT environment variable",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "ambiguous_sources": [
+        "search root: ~/.ciel"
+      ],
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:48:26Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sky130",
+      "content_hash": "sha256:325e3e3961a67f0ea98be5aa5157fff686d63cad5943c2c18bcc8ac5d0f2f1fc",
+      "released": true
+    },
+    "input": {
+      "content_hash": "sha256:12f0aba6e0536b66353c171474a747f3f4216e3d2612c341d0c86cd96510bf2d",
+      "role": "layout"
+    },
+    "klayout_version_mismatch": true,
+    "pin_order_sources": [
+      {
+        "library": "sky130_fd_sc_hd",
+        "path": "$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cells": 437,
+        "sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3"
+      }
+    ]
+  },
+  "mismatches": [
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch: 'nfet'",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "nfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch: 'pfet'",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "pfet"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch: 'pnp'",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "pnp"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology.power_only_pruned",
+      "severity": "warning",
+      "description": "removed layout-side circuit(s) whose every declared pin is a power/ground pin of the reference library (a pin the library declares but the gate-level-Verilog reference never carries), and every instance of them, before comparing -- 1 circuit(s): sky130_fd_sc_hd__tapvpwrvgnd_1 (see docs/cli/lvs.md, \"topology.power_only_pruned\")",
+      "side": "layout",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology.top_level_pins_anchored",
+      "severity": "warning",
+      "description": "5 top-level pin name(s) declared on both sides were anchored by name before comparing (options.anchor_top_level_pins): each one's layout net is asserted to match the reference net of the same-named pin, which the comparer's own topology-only net pairing does not otherwise require. Without it, two boundary nets with identical topology (e.g. two bits of a black-box macro's bus) are interchangeable and a swap between them compares clean -- see docs/cli/lvs.md, \"Top-level pin anchoring\"",
+      "side": "both",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": {
+        "pins": [
+          "A",
+          "CLK",
+          "D",
+          "Q",
+          "Y"
+        ],
+        "pin_count": 5,
+        "pins_truncated": false,
+        "layout_only_pins": [
+          "VDD",
+          "VSS",
+          "VSUBS"
+        ],
+        "layout_only_pin_count": 3,
+        "layout_only_pins_truncated": false
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    }
+  ],
+  "net_correspondence": [
+    {
+      "layout": "VDD",
+      "layout_id": 19,
+      "reference": null,
+      "reference_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VGND",
+      "layout_id": 3,
+      "reference": null,
+      "reference_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VGND",
+      "layout_id": 8,
+      "reference": null,
+      "reference_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VNB",
+      "layout_id": 4,
+      "reference": null,
+      "reference_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VNB",
+      "layout_id": 9,
+      "reference": null,
+      "reference_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VPB",
+      "layout_id": 5,
+      "reference": null,
+      "reference_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VPB",
+      "layout_id": 10,
+      "reference": null,
+      "reference_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VPWR",
+      "layout_id": 6,
+      "reference": null,
+      "reference_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VPWR",
+      "layout_id": 11,
+      "reference": null,
+      "reference_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 13,
+      "reference": null,
+      "reference_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "vsubs",
+      "layout_id": 20,
+      "reference": null,
+      "reference_id": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "A",
+      "layout_id": 7,
+      "reference": "A",
+      "reference_id": 3,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "a",
+      "layout_id": 16,
+      "reference": "A",
+      "reference_id": 5,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "CLK",
+      "layout_id": 0,
+      "reference": "CLK",
+      "reference_id": 0,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "clk",
+      "layout_id": 17,
+      "reference": "CLK",
+      "reference_id": 7,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "D",
+      "layout_id": 1,
+      "reference": "D",
+      "reference_id": 1,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "d",
+      "layout_id": 18,
+      "reference": "D",
+      "reference_id": 6,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Q",
+      "layout_id": 2,
+      "reference": "Q",
+      "reference_id": 2,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "q",
+      "layout_id": 15,
+      "reference": "Q",
+      "reference_id": 9,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Y",
+      "layout_id": 12,
+      "reference": "Y",
+      "reference_id": 4,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "y",
+      "layout_id": 14,
+      "reference": "Y",
+      "reference_id": 8,
+      "pin": true,
+      "heuristic": false
+    }
+  ]
+}

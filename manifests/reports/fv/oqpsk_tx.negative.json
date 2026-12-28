@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 4,
   "engine": "icarus",
   "hdl_toplevel": "oqpsk_tx",
   "testbench": "bench_oqpsk_tx",
@@ -13,7 +13,7 @@
       "name": "replay_matches_model",
       "status": "failed",
       "sim_time_ns": 82270.0,
-      "real_time_s": 0.5516045093536377,
+      "real_time_s": 0.6761860847473145,
       "error_type": "AssertionError",
       "error_message": "payload0: first mismatch at record group 1 (sample 0, field txdev): rtl=['0'] expected=['40'] (rtl 2054 records, model 2054)"
     },
@@ -21,7 +21,7 @@
       "name": "refuses_bad_start",
       "status": "passed",
       "sim_time_ns": 184780.0,
-      "real_time_s": 1.237034559249878
+      "real_time_s": 1.5394957065582275
     }
   ],
   "coverage": null,
@@ -34,12 +34,12 @@
     "results_xml": {
       "path": "flow/build/fv/oqpsk_tx.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:8893202690368248aefdb0bce8253f5c151d9a2e2c9d53daa429622917e85d27"
+      "sha256": "sha256:63fb2440815782808244d5138a8e4e49bddf227becb80a0a8403fd92156f94c8"
     },
     "test_log": {
       "path": "flow/build/fv/oqpsk_tx.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:513fd8657393dacb6eeeaeca9201fefc6fdf28b370f1def96cb76a52afdcce5b"
+      "sha256": "sha256:a22b400782de37d43a6511adba91bb6d0768d9c92a0bfea2cc23634e55d06be2"
     },
     "build_log": {
       "path": "flow/build/fv/oqpsk_tx.negative/build_icarus.log",
@@ -47,11 +47,33 @@
       "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "random_seed": 202,
-    "source_defines": {},
+    "source_defines": [],
     "env": {
       "OQPSK_NEGATIVE": "1"
     },
+    "parameters": {},
+    "plusargs": [],
     "initial_state": null,
-    "sdf": null
+    "sdf": null,
+    "sources": [
+      {
+        "path": "rtl/oqpsk/oqpsk_tx.v",
+        "scope": "repo",
+        "sha256": "79e3cc9a4194e39c169cad349e1a27385087c90d128a01a082990c630cb7839d"
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "role": "source",
+      "content_hash": "sha256:79e3cc9a4194e39c169cad349e1a27385087c90d128a01a082990c630cb7839d"
+    },
+    "request_sha256": "923db61a424366c23d7eec28ce8436ef7e325a496207569cc86ce66d0f43b542"
   }
 }

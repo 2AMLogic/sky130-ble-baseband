@@ -17,14 +17,14 @@
         "role": "hygiene",
         "path": ".github/workflows/flow.yml",
         "passed": true,
-        "content_hash": "sha256:af87c5cb5453a50623d7a116dd577335db18ab42c195d08b07ae1fb2cd4b6c9b"
+        "content_hash": "sha256:b8ef3243e07b920ba9adce321778279f45b25b3ef2ab3b3b8248a10b548d21d9"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": ".github/workflows/signoff.yml",
         "passed": true,
-        "content_hash": "sha256:c1fcde3ee478806171bc71e5c8999f16ab212a3ee55206cf2b82e4d281034de9"
+        "content_hash": "sha256:12c95ff688477ab3f96b142d76749e46cc2a21cbfccae165f1b3e43fcb1acbc9"
       },
       {
         "check": "present",
@@ -45,28 +45,28 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:6e90d0f963c60cffd7ca01ea8c867809f9b0f393883f49f6add3ff16bf2e7a48"
+        "content_hash": "sha256:e8458277c23af1524d765dc5c10c10e663956b90cfe43b2890e278c6c8360127"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "manifests/README.md",
         "passed": true,
-        "content_hash": "sha256:f973a69669e0e17e8edd9c01d14bd69a968a3a9441449732c62cd8357e371596"
+        "content_hash": "sha256:e9ea99bc7d47bbe93526fbc24cbea0ee1b6edd9d530ca501d842f5441a5c1501"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "sim/README.md",
         "passed": true,
-        "content_hash": "sha256:502c12fdb151eebc235af6476650bec15dcde7ad66c8b701c672fe923dedb6f3"
+        "content_hash": "sha256:0f378c47536026fc0a85b13209848d9334775e0fb479dbf360ec325f016a992b"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "verification/README.md",
         "passed": true,
-        "content_hash": "sha256:df0e65ff2209c991d51a4ede21d43b1fa4a95546927405060328be56f85c7b77"
+        "content_hash": "sha256:0dab7b59a0bd105b150d32bf2e52fc01d306756c773a19e314d3511a2af30fe7"
       },
       {
         "check": "command",
@@ -95,11 +95,14 @@
         "passed": true,
         "local_only": true
       }
-    ]
+    ],
+    "description": "Repo hygiene: README, license, CI workflows, and the cheap deterministic commands those workflows run."
   },
   "provenance": {
-    "klt_version": "0.9.2",
-    "klayout_version": null,
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
     "input": {

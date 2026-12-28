@@ -30,7 +30,8 @@ verified fact, and this record says which is which.
    an editorial amendment (below); it cannot change a requirement value.
 3. **Liberty corner list is unverified against the pin** until #3 pins the PDK
    (timing-and-area §1). The binding corner is a priori until an STA report
-   exists.
+   exists. (The binding corner was replaced from the STA record on
+   2026-12-20; see the changelog.)
 4. **LE timed response, SN/NESN** (0006, R1): whether hardware patches the
    preloaded header is undecided. Either outcome is additive to the ratified
    requirements, so it is not a blocker; it needs its own decision record before
@@ -76,6 +77,7 @@ Newest last. One line per amendment: date, kind, files, issue/PR.
 - 2026-11-15 — substantive (meaning only; no value moves): `timing-and-area.md` §3 and `frontend-interface.md` §5.1 — `L_tx` reference point named as the TX-command strobe, programmed turnaround excluded from `L_dig`, jitter column named as spread(`L_dig`) (record [0010](0010-digital-latency-reference-points.md); issue #146).
 - 2026-11-16 — editorial (wording only; no value moves): `decisions/0010-digital-latency-reference-points.md` — the subadditivity paragraph's comparative aside replaced by the comparison to §3's ratified 1 µs jitter bound (issue #164, PR #168). No decision, enforcement choice or number changes.
 - 2026-11-18 — substantive: `target-spec.md` Demodulator performance LE 1M row and Statistics pass rule — the row passes only if the BER upper bound and the worst graded packet loss ≤ 1e-2 (provisional) both hold; the ratified criteria previously placed no bound on packet delivery (issue #156, [0011](0011-le-packet-loss-bound.md)).
+- 2026-12-20 — editorial: `timing-and-area.md` §1 and §2, and a wording note on open item 3 of this record — the binding corners replaced by the corners the STA record shows: `ss_n40C_1v60` for setup, as declared, and `ff_n40C_1v95` for hold, replacing `ff_100C_1v95` (issue #42; evidence in [flow/sta/README.md](../../flow/sta/README.md)). The Used corner set and every Target / Fallback / Stretch value are unchanged. The same record shows the 32 MHz row missed at both slow corners; that miss is recorded there and in the issue that owns the response (#373), not amended here.
 
 ## Rejected
 

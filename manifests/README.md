@@ -7,12 +7,17 @@ rather than from prose.
 ## Files
 
 - **`sky130-ble-baseband.json`** — the block manifest: `block`,
-  `kind: digital`, and an `evidence` map. It cites evidence for item 1 (design sources and the mapped netlist), item 5 (the
-  functional half: `klt functional-verification` reports, see
-  `requests/fv/` below), item 9 (the testbench attestation) and item 10 (the
+  `kind: digital`, and an `evidence` map. It cites evidence for item 1 (design sources and the mapped netlist), item 2 (the
+  routed stream's attestation), item 5 (the functional half: `klt
+  functional-verification` reports, see `requests/fv/` below, and the timing
+  half: a `klt sta` report, see `reports/sta/` below), item 9 (the testbench
+  attestation) and item 10 (the
   hygiene attestation). Item 6 declares seven statistical rows under
-  `spec_rows."6"`. Each ID is the row key in its committed sweep. The
-  measurements and the limits of the pinned grader are recorded in the
+  `spec_rows."6"` and cites one `klt yield` count-entry report per row
+  (`reports/yield/`). Each ID is the row key in its committed sweep. These
+  reports are built with the pins in `../sim/yield/pins.json`, not the grading
+  pin; rebuild with `sim/yield/build_reports.sh`. The
+  measurements and the limits of the grader are recorded in the
   [item-6 evidence notes](../sim/README.md#item-6-statistical-evidence).
 - **`item1-inventory.json`** and **`item1-attestation.json`** bind the RTL
   inputs, synthesis recipe, liberty record and the artifact-store receipt for
@@ -42,18 +47,44 @@ rather than from prose.
   `<name>.negative.json`). Every positive report is `status: "pass"` with
   zero failed and zero skipped tests; every negative is `status: "fail"`
   with a failure whose `error_message` carries the same right-reason
-  pattern the Makefile's own negative targets grep for. `make fv-check`
-  (part of `make lint`) re-validates all of that, plus that no report
-  contains an absolute host path. Regenerate everything with
-  `make fv-reports`.
+  pattern the Makefile's own negative targets grep for. Since the 0.10.0
+  bump each report carries the `provenance` block: the klt build, the
+  request's digest and the RTL digest of the sources it ran. The manifest's
+  citation pins both the RTL digest (`content_hash`) and the SHA-256 of the
+  report's exact bytes (`report_hash`). The signoff gate checks both pins.
+  `make fv-check` (part of `make lint`) re-validates the report shapes and
+  outcomes and checks that no report contains an absolute host path.
+  Regenerate everything with `make fv-reports`.
+- **`reports/sta/routed.json`** — the committed item-5 timing evidence: a
+  `klt sta` report of the routed DEF at the six Used corners under the
+  section-2 constraints (`geometry_source: routed`: the routed geometry with
+  its clock tree, no SPEF). It records setup failures at both slow corners.
+  The request is `flow/sta/request.json`, the run record
+  `flow/sta/records/routed/`, and the [STA record](../flow/sta/README.md) has
+  the result. `make sta-check` (part of `make lint`; `flow/sta/run.sh check`
+  in CI) re-reads the cited report against its request, the route-outputs
+  receipt, the Liberty record, the citation and the record's digest of the
+  report's own bytes, and refuses a request that drops a corner or relaxes a
+  constraint. Regenerate with `make sta` and `make sta-record STEM=routed`.
+  **`reports/sta/estimate.json`** is the netlist estimate of the as-built
+  netlist (`geometry_source: netlist_estimate`), the cited evidence until the
+  routed report was recorded and since then a reference that `make sta-check`
+  still validates against `flow/sta/estimate.json`. To refresh both reports,
+  publish the estimate first and the routed report last, as described under
+  [The item-5 STA evidence changed](#the-item-5-sta-evidence-changed).
 - **`sky130-ble-baseband.signoff.json`** — the **verdict of record**:
   committed output of the command below. Never hand-edit it. Today item 5
-  reads `unmet` / `partial_coverage` (the functional half is cited; the
-  grader's `detail.missing_kinds` names `sta`, which stays open in #42
-  until the routed netlist exists). Item 6 reads `unmet` / `partial_coverage`
-  with all seven rows in `detail.declared_gaps`. Items 1, 9 and 10 read `met`.
+  reads `unmet` / `check_failed`: the 22 functional reports are cited and
+  pass, and the cited `klt sta` report fails setup at both slow corners
+  (#42, #373). Item 6
+  reads `unmet` / `check_failed` with the three 802.15.4 rows in
+  `detail.failed_rows`. Items 1, 2, 9 and 10 read `met`.
   Every other T1 item reads `unmet` / `no_evidence`. The three rows beyond T1 read
   `unmet` / `tier_not_supported`.
+- **`requests/post-layout/`** and **`reports/post-layout/`** — T1 item 7
+  (issue #44): the integrated top bench re-run on the item-2 routed
+  gate-level netlist with the exported SDF back-annotated. See "Post-layout
+  functional verification" below.
 - **`testbench-inventory.json`** — the item-9 attestation inventory. Its
   listing rule: every tracked file under `verification/` other than that
   directory's own README (an item-10 hygiene artifact) that the targets in
@@ -66,7 +97,7 @@ rather than from prose.
   carries the one `cold_start` invocation that runs them all from a clean
   checkout, and the `pins` block (PDK revision and tool versions) item 9
   requires. The cold start is marked `local_only` — it needs Icarus,
-  Verilator, Yosys and the cocotb venv, so `--attest` runs it and `--check`
+  Verilator and the cocotb venv, so `--attest` runs it and `--check`
   carries its committed outcome. The cold start runs the bench targets
   only. Item 10 covers `lint`, item 1 covers `synth`, and the `sim/`
   reference-model, channel-model
@@ -145,30 +176,58 @@ place.
 
 ## Pinned tool
 
-`klayout-tools==0.9.2`. Bumped from 0.8.0 (the first release with `--attest`,
-needed for items 9 and 10) because item 5's functional evidence needs
-request-level `env` for the cocotb benches (2AMLogic/klayout-tools#4338,
-first released in 0.9.0) and the evidence-file `content_hash` basis that lets
-a manifest pin a `functional-verification` citation
-(2AMLogic/klayout-tools#4893). CI and the committed record use the same pin.
-`make lint` checks these literals against CI's pin
+`klayout-tools==0.10.0`. Bumped from 0.9.2 in #372: at 0.9.2 the routed-DEF
+`klt sta` run stops on the max-slew violator table
+(2AMLogic/klayout-tools#10054); the routed STA baseline in #42 needs the pin
+that fixes it, and the reporter's single-corner probe at 0.10.0 completed
+(the six-corner run is #42's, not this bump's). 0.9.2 had been bumped from 0.8.0 (the first
+release with `--attest`, needed for items 9 and 10) because item 5's
+functional evidence needs request-level `env` for the cocotb benches
+(2AMLogic/klayout-tools#4338, first released in 0.9.0) and the evidence-file
+`content_hash` basis that lets a manifest pin a `functional-verification`
+citation (2AMLogic/klayout-tools#4893). CI and the committed record use the
+same pin. `make lint` checks these literals against CI's pin
 (`verification/tool_pins.py`, #171), so a bump changes `signoff.yml` and
-every command block here in the same commit.
+every command block here in the same commit. The P&R run records under
+`flow/pnr/records/` and the committed P&R report's `klt_reinstall_spec` are
+not pins: they name the build that made evidence already committed, the
+checker never compares them with the pin, and a bump leaves them as the run
+wrote them. The routed layout, its report and its stream are that earlier
+run's, made at 0.9.2 and retained at this pin; the
+[layout record](../layout/README.md#running-it) says how `check` verifies
+them and what `reproduce` does across the two builds.
 
 The T1-T4 checklist the grader parses is **not vendored in this repo**: it
 is the `docs/design-evidence-tiers.md` bundled inside the pinned
-`klayout-tools==0.9.2` wheel —
-[`2AMLogic/klayout-tools@v0.9.2`](https://github.com/2AMLogic/klayout-tools/blob/v0.9.2/docs/design-evidence-tiers.md)
+`klayout-tools==0.10.0` wheel —
+[`2AMLogic/klayout-tools@v0.10.0`](https://github.com/2AMLogic/klayout-tools/blob/v0.10.0/docs/design-evidence-tiers.md)
 — so the pin alone selects it (decision
 [0012](../spec/decisions/0012-drop-vendored-tiers-doc.md); the earlier
 vendored copy was removed by the operator ruling of 2026-11-23). A pin bump
 can change the bundled checklist — and with it the record's item texts —
 which is one reason it regenerates the record in the same PR.
 
+**What the 0.9.2 → 0.10.0 bump changed in the record.** No item's status or
+reason changed: items 1, 2, 9 and 10 stay `met`, item 5 stays `unmet` /
+`check_failed` on the timing estimate, and item 6 stays `unmet` /
+`partial_coverage`. Every other T1 item remains `unmet` / `no_evidence`. The
+checklist's content hash and the `build` block changed, and with them the
+text of items 3, 4, 6 and 11 (opt-in coverage-disclosure grading, the
+FinFET supply-connectivity derivation, `spec_rows."6.digital"` partitioning,
+and declared gaps keeping T1 blocked) and the notes of items 6 and 11. Item
+5's `citations_graded` entries now also carry the citation's `content_hash`
+and `input_verified` (null for these FV reports). Klt compares the recorded
+RTL digest with the citation, and the signoff envelope checker independently
+re-hashes each cited report's bytes. The citations of
+items 1, 9 and 10 echo their inventory's description, and item 9 reports 63
+checks where 0.9.2's attestation ran 33: `--attest 9` at 0.10.0 adds one
+dependency-binding check per bench beside each file-presence check, all of
+them passing.
+
 ## Regenerate
 
 ```console
-uvx --from "klayout-tools==0.9.2" klt signoff \
+uvx --from "klayout-tools==0.10.0" klt signoff \
     --manifest manifests/sky130-ble-baseband.json \
     --format json > manifests/sky130-ble-baseband.signoff.json
 ```
@@ -179,6 +238,12 @@ run) and `0` when every item is `met`. Any change that affects the verdict
 checklist bundled in the wheel) — regenerates and commits the record in the
 same PR.
 
+Run it where `flow/build/` holds no routed DEF or as-built netlist, or use
+`flow/sta/run.sh verdict`, which stages exactly such a tree. With
+`flow/build/pnr/out/baseband_top.v` present the grader can re-hash it for
+the STA citation; CI holds no such file, and the committed record is the one
+CI can reproduce byte for byte.
+
 ### The item-1 synthesis inputs or stored netlist changed
 
 Publish the regenerated netlist as described in the [synthesis
@@ -187,9 +252,9 @@ order emitted by `python3 verification/rtl_sources.py --all`. With the pinned
 Yosys and PDK installed, mint and check the envelope from the repo root:
 
 ```sh
-uvx --from "klayout-tools==0.9.2" klt signoff --attest 1 \
+uvx --from "klayout-tools==0.10.0" klt signoff --attest 1 \
     --inventory manifests/item1-inventory.json -o manifests/item1-attestation.json
-uvx --from "klayout-tools==0.9.2" klt signoff --attest 1 \
+uvx --from "klayout-tools==0.10.0" klt signoff --attest 1 \
     --inventory manifests/item1-inventory.json --check manifests/item1-attestation.json
 ```
 
@@ -200,8 +265,8 @@ whole input set. Regenerate the verdict of record with the command above.
 ### The item-5 functional evidence changed
 
 Regenerate the reports (and their negative controls) from the requests, then
-re-pin the citations' `content_hash` values and regenerate the record, all in
-the same PR:
+re-pin the citations' `content_hash` and `report_hash` values and regenerate
+the record, all in the same PR:
 
 ```console
 make fv-reports     # runs every request; regenerates manifests/reports/fv/
@@ -209,11 +274,19 @@ make fv-reports     # runs every request; regenerates manifests/reports/fv/
 import hashlib, json, sys
 sys.path[:0] = ["verification/fv"]
 import suite
-cites = [{"file": (f := suite.REPORTS_DIR / f"{b['name']}.json").relative_to(suite.ROOT).as_posix(),
-          "content_hash": "sha256:" + hashlib.sha256(f.read_bytes()).hexdigest()}
-         for b in suite.POSITIVE]
+cites = []
+for b in sorted(suite.POSITIVE, key=lambda bench: bench["name"]):
+    f = suite.REPORTS_DIR / f"{b['name']}.json"
+    report_bytes = f.read_bytes()
+    cites.append({
+        "file": f.relative_to(suite.ROOT).as_posix(),
+        "content_hash": json.loads(report_bytes)["provenance"]["input"]["content_hash"],
+        "report_hash": "sha256:" + hashlib.sha256(report_bytes).hexdigest(),
+    })
 manifest = json.load(open("manifests/sky130-ble-baseband.json"))
-manifest["evidence"]["5"] = cites
+other = [entry for entry in manifest["evidence"]["5"]
+         if not entry["file"].startswith("manifests/reports/fv/")]
+manifest["evidence"]["5"] = cites + other
 with open("manifests/sky130-ble-baseband.json", "w") as fh:
     json.dump(manifest, fh, indent=2); fh.write("\n")
 PY
@@ -224,24 +297,264 @@ negative fails for the right reason, no absolute host paths); `make
 fv-check` re-validates the committed set without running anything, and is
 part of `make lint`.
 
-**How stale item-5 evidence is caught.** Each citation's `content_hash`
-pins the report file's own bytes (`content_hash_basis: "evidence_file"`,
-2AMLogic/klayout-tools#4893 — this verb's envelope carries no input-hash
-`provenance` at the pinned release), so a re-run or hand-edit of a
-committed report makes `klt signoff` grade it `stale_evidence`, and the
-byte-compare step in `signoff.yml` fails on the changed verdict. Editing a
-bench under `verification/` is caught by the item-9 `--check` step (the
-envelope records every inventoried file's sha256). An edit to an RTL source
-under `rtl/` that leaves the committed reports untouched is **not**
-detected by `klt signoff` at any released klt: that is the gap
-2AMLogic/klayout-tools#5550 tracked, and its fix (a `provenance` block that
-pins citations to the RTL digest, upstream commit `74a3512b`) is not in a
-release at this pin. When a release carries it, bump the pin, regenerate
-the reports (they will carry provenance), re-pin the citations, and this
-caveat goes away. Until then CI's flow job — which re-runs the benches
-themselves on every PR — is what turns a behavioural RTL break red; no
-repo-local hash checker is added to substitute for the missing verb
-capability.
+**How stale item-5 evidence is caught.** Since the 0.10.0 bump (#372) a
+`klt functional-verification` report carries the shared `provenance` block
+(2AMLogic/klayout-tools#5550): the klt build, the request's digest and the
+RTL digest of the sources it ran, `provenance.input.content_hash`. Klt grades
+the citation's `content_hash` against that RTL digest. The signoff gate also
+requires a `report_hash` in every FV citation, in `sha256:<hex>` form.
+`verification/fv/envelope_check.py` re-hashes the cited file's exact bytes,
+so replacing the depth-5, 16-clock/µs host report with the depth-288,
+32-clock/µs report fails CI even though their RTL digests agree. Report
+edits, missing byte pins and off-pin provenance also fail this check.
+
+The grader compares the RTL pin with the digest recorded by the report.
+An RTL source edit with the reports untouched is caught by item 1, whose
+attestation re-hashes every inventoried input, including the RTL sources.
+Editing an inventoried bench under `verification/` is caught by the
+item-9 `--check` step, which checks each file's SHA-256. `make fv-check`
+validates report shapes, outcomes, right-reason failures and host paths.
+CI's flow job re-runs the benches themselves on every PR.
+
+### The item-5 STA evidence changed
+
+If you also need to refresh the optional netlist estimate, do that first.
+`make sta-estimate` alone leaves the result in scratch. Publishing it
+replaces the item-5 STA citation with the estimate until the routed report
+is published again.
+
+```console
+make sta-estimate
+make sta-record STEM=estimate
+```
+
+For signoff, run STA on the routed DEF with the pinned OpenROAD and publish
+the completed run. This leaves item 5 citing `reports/sta/routed.json`.
+
+```console
+make sta
+make sta-record STEM=routed
+```
+
+`make sta-record` runs `flow/sta/publish.py`, which validates the scratch
+report with `flow/sta/sta_check.py`, copies it to `manifests/reports/sta/`
+as klt wrote it, writes `flow/sta/records/<STEM>/record.json` with every
+corner's Tcl and transcript, pins the citation's `content_hash` to the
+artifact digest the route-outputs receipt gives (`provenance.input.content_hash`
+is what the grader compares for a `klt sta` citation), and regenerates the
+verdict of record from a stage without `flow/build/`. The recorded report
+becomes the citation under item 5 in place of the other geometry's. The
+publisher refuses an estimate that closes timing. `make sta-check` validates
+the cited report and its run record, and checks each other committed STA
+report against its request.
+
+If the routed run fails after starting the engine, archive the failure
+under a new record name. This preserves the last published citation.
+
+```console
+flow/sta/run.sh record routed --failed NAME
+```
+
+The [STA record](../flow/sta/README.md) describes both requests.
+
+### Post-layout functional verification (item 7)
+
+The deliverable is the pre-layout `top` bench's ten tests passing on the
+item-2 routed gate-level netlist with the SDF of the routed parasitics
+back-annotated: `klt functional-verification` reports with
+`environment.sdf.annotated: true`, one per test, plus a negative control per
+PHY and direction. The driver is `verification/fv/run_post_layout.sh`
+(`make fv-post-layout-inputs`, `-sdf`, `-run`, `-record`, `-check`), the
+suite is declared in `verification/fv/suite.py` (`POST_LAYOUT`,
+`POST_LAYOUT_NEGATIVE`), and the committed requests under
+`requests/post-layout/` are generated from it like the pre-layout ones.
+
+```console
+make fv-post-layout-inputs   # netlist + routed ODB from the artifact store against the route-outputs receipt,
+                             # the pinned PDK's two Verilog cell models, the OpenRCX rules
+make fv-post-layout-sdf      # OpenROAD: OpenRCX SPEF of the routed database -> read_spef -> write_sdf
+make fv-post-layout-run      # one klt functional-verification process per request, 10 at a time
+make fv-post-layout-pilot    # one annotated request (POST_LAYOUT_PILOT, default top_le1m_tx), one worker in a session
+                             # of its own, stopped POST_LAYOUT_PILOT_BUDGET s (default 3600) after the simulator launches;
+                             # <invocation>/reports/<request>.pilot.json keeps the stage marks and simulator samples
+make fv-post-layout-record   # validate, publish reports + record under reports/post-layout/, cite item 7
+flow/sta/run.sh verdict      # regenerate the verdict of record (git add the new files first)
+make fv-post-layout-check    # the committed evidence; pure Python
+```
+
+The zero-delay control of the named top tests, or of all of them, is
+`verification/fv/run_post_layout.sh control [NAME…]`, `POST_LAYOUT_JOBS` at a
+time; `record --attempt` archives what started of an incomplete run or
+control, with the pilot record of each request beside its logs, and cites
+nothing.
+
+`run` checks the Icarus pin before it starts and digests the bench wrapper,
+the integrated-top bench and harness, and the model and channel modules that
+produce the trace oracles when each simulation starts and again when it ends.
+`record` refuses a run whose digest is not the current files', and the record
+stores it, so `check` refuses reports that predate an edit to any of them. The
+check also requires each report's Icarus, cocotb and klt versions to be the
+repository pins (`flow/versions.mk`, `requirements.txt`, the `KLT_PIN` of
+`run_post_layout.sh`), positives and negative controls alike.
+
+**The SDF** (`flow/pnr/sdf_export.tcl`, transcript under
+`flow/pnr/records/2026-12-20-sdf/`) is written by the pinned OpenROAD from
+the item-2 routed database (`flow/build/pnr/out/baseband_top_route.odb`,
+`0aa39025…`): `extract_parasitics` with the OpenRCX rules of the ORFS
+sky130hd platform (`flow/pnr/rcx_patterns.rules`, committed for the record),
+`write_spef`, `read_spef`, then `write_sdf -divider . -include_typ` in the
+same session, at `tt_025C_1v80`, 31.25 ns on `clk`, 0.25 ns setup
+uncertainty, propagated clock. It holds 303,378 `IOPATH`, 310,447
+`INTERCONNECT` and 21,035 `TIMINGCHECK` entries over 130,421 cells. The
+record binds it by digest to the netlist, the database, the Liberty
+(`flow/sta/liberties.json`), the rules, the PDK revision and the OpenROAD
+build, and keeps the STA basis of the same session: **setup WNS −2.86 ns,
+TNS −75.5 ns, 48 violators; hold WNS +0.20 ns, none** — with the routed clock
+tree propagated and the extracted wire RC, the nominal corner misses setup
+at 32 MHz. At the same corner the routed-DEF report cited under item 5
+uses a propagated clock without wire RC and reports +11.88 ns setup slack. The worst setup path ends in the 802.15.4 correlator
+(`u_oq_be/u_corr`), as in every item-5 measurement. Item 5 remains the
+place that miss is graded; this record only discloses the basis the SDF was
+written on.
+
+**The annotation mode.** The requests select `options.sdf.entries:
+"interconnect"` (the `typ` member): the back-annotated timing is the
+detailed-route net delay, and every `IOPATH` entry is set aside and counted
+(`environment.sdf.dropped.iopath_interconnect_only`). That is the population
+klt documents as the supported one for a sky130 design — Icarus, which drops
+every `TIMINGCHECK`, annotates `IOPATH` module paths onto the specify-branch
+cell models as a constant-zero failure at any clock period
+(2AMLogic/klayout-tools#2364) — so a cell's delay in the run is the model's
+own zero and the run is no evidence of timing closure. Icarus also reports
+`VPI error: Could not insert intermodpath!` at annotation on this netlist, a
+diagnostic klt 0.10.0's transcript gate does not scan (klayout-tools#10083
+fails such a run from the next release on); each run's reports are in the
+record, by message and pin pair, and must be explained before a passing run is
+recorded as evidence.
+
+**The harness.** Synthesis flattened the hierarchy, so the bench reads its
+internal probes through `top_env.sig()`, a map from the RTL hierarchical name
+to the flat netlist's net (`u_rxa.ev_end` → `ev_end`, `u_txp.oq_done` →
+`u_txp/oq_done`, `ack_tx_req` → `ack_sent_ev`, …); `TOP_GATE_LEVEL=1` selects
+the map, `TOP_CLK_NS=31.25` the real clock, and under `options.sdf` the
+netlist is klt's wrapper's child. The RTL requests carry neither variable, so
+the pre-layout benches and reports are unchanged in behaviour (the four `top`
+reports were regenerated from the edited bench and byte-compared equal in
+content).
+
+**Coverage mapping.** Only the integrated `top` bench applies to the routed
+top, whose single elaboration is `baseband_top` at 32 MHz with `FIFO_DEPTH`
+288: `test_top.py`'s ten tests (LE 1M and O-QPSK TX and RX through APB, FIFOs,
+descriptors and interrupts, the PHY switch, auto-ACK at 192 µs, the LE
+T_IFS response, the address filters, the TX underflow) each run as their own
+request through `verification/fv/bench_top_one.py`. The pre-layout rows that
+have no counterpart in the physical design are the per-block unit benches
+(`host_top` at `d5_c16`, every `mac_*` module at the 16 MHz fallback counts,
+the standalone `le1m_*` and `oqpsk_*` blocks) and `top_latency`, a
+cycle-count measurement bench rather than a functional trace; their evidence
+stays the pre-layout set under item 5.
+
+**Status (2026-12-21).** Item 7 reads `unmet` / `no_evidence`: no annotated
+run has completed, so nothing is cited and `make fv-post-layout-check` is not
+yet in `make lint` or the signoff job.
+
+**The first attempt (2026-12-20, klt 0.9.2; the driver now uses the
+repository pin, klt 0.10.0).** What is committed is the reproducible
+pipeline and the record of the attempt,
+`flow/pnr/records/2026-12-20-sdf/attempt.json` with the OpenROAD transcript
+and the Tcl it ran: every input digest, the STA basis, the SDF entry counts,
+the SDF-processing artifacts klt generated, and per request what finished.
+Measured on a 32-vCPU worker with one process per request: klt's SDF passes
+about 2 min, the Icarus build about 1 min, `vvp` load and elaboration about
+1.5 min; then `$sdf_annotate` of the 310k `INTERCONNECT` entries and the
+simulation did not return -- a 200-clock test that applies no stimulus had
+not finished after 20 minutes and the 5,000-clock `top_le1m_tx` not after
+95, while the same netlist, models and bench without `options.sdf` pass that
+test in about 70 seconds. The zero-delay controls beside the record
+(`zero_delay/<test>.json`, one per test through the same `bench_top_one`
+harness at 31.25 ns) are what the routed netlist did complete: klt marks
+them `environment.sdf: null`, so they are a control, not item-7 evidence.
+The record lists which of the ten had finished when it was written; the rest
+were still running. The gate-level netlist simulates at tens of clock cycles
+per second in Icarus during a receive (the per-test real times are in the
+record), which is also why the controls ran one test per process. The tool gaps are filed
+as 2AMLogic/klayout-tools#10067. The way to a `met` item 7 is the same
+commands on a host or fleet that can carry the annotated runs to completion
+(`make fv-post-layout-run` then `make fv-post-layout-record`, which cites the
+reports and requires every test passed and every control failed); if the
+annotation cost turns out to be the simulator's, that is a klt/Icarus
+limitation to resolve there first.
+
+**The bounded pilot (2026-12-21).** One request first, as the revised scope
+asks: `make fv-post-layout-pilot` ran `top_le1m_tx` on the receipt-bound
+netlist and a fresh export of the same routed database with the repository
+pins (klt 0.10.0, Icarus 13.0, cocotb 2.0.1), one worker. The record is
+`flow/pnr/records/2026-12-21-sdf-zosgg075` (`attempt.json`; `diagnostics/`
+beside it holds the reproducer, the bisection, annotation-prefix and
+host-load logs). The export repeated the first attempt's byte counts,
+entry counts and STA basis to the last digit; its bytes differ only by the
+`(DATE …)` and `*DATE` headers the tools stamp, so the pilot record also
+carries a date-stripped digest of the SDF (`115a195c…`) for the next
+comparison. What the pilot saw:
+
+- **Stages.** klt's SDF passes 168 s, the Icarus build 60 s, `vvp` launched
+  at 05:30:25Z. It then took 81–96 % of one core in every one-minute sample
+  after the first two, held 1.64–1.66 GB after elaboration (0.28 GB at
+  launch), and was stopped after 3,619 s, including the original driver's
+  deadline polling and shutdown grace. No report was produced. The host's
+  one-minute load average was 13.7 / 21.1 / 67.8
+  (min / median / max). The same test's zero-delay control passed in 166 s on
+  the first attempt's host, so the annotated run took more than twenty times
+  that. On the same compiled design, the prefix runs covered 65,536,
+  131,072, 262,144 and 310,429 entries. The last count includes 307,530
+  safe and 2,899 deferred entries. The first VPI diagnostic was visible
+  30–40 s after launch in each run. The probe measures when the diagnostic
+  appeared in the transcript.
+- **Annotation diagnostics.** Three `VPI error: Could not insert
+  intermodpath!` reports in the transcript and no
+  `SDF ERROR` or `SDF WARNING`. Bisection tied the first (`Y` → `B1`) to
+  annotation. Two `Y` → `D` messages became visible at 06:10:33Z. Both
+  `$sdf_annotate` calls are in the same initial block, and the simulator's
+  output is buffered, so the phase of these two messages is unresolved.
+  klt 0.10.0 would mark a completed report `annotated: true` despite the
+  confirmed insertion failure. klayout-tools#10083, merged after v0.10.9,
+  rejects runs with this diagnostic.
+- **The first entry, by bisection.** Fourteen halvings of the 17,354
+  `Y`→`B1` entries name `(INTERCONNECT u_host\/_6_.Y u_host\/u_irq\/_093_.B1
+  (0.008:0.008:0.008) (0.008:0.008:0.008))`: a `sky130_fd_sc_hd__nand3_1`
+  output that drives, and through `.B1` of a `sky130_fd_sc_hd__a21o_2` is
+  the only load of, bit 3 of `wire [3:0] \u_host/ev`, no other bit
+  connected. `diagnostics/repro/` is a PDK-free three-file reproducer: with
+  `wire [3:0] ev` the same two cells give the VPI error and `SDF ERROR: …
+  Could not find intermodpath!`; a scalar net, a `[0:0]` vector or a second
+  driven bit of the vector annotate cleanly. The routed netlist holds 162
+  other one-load, non-zero-delay interconnects whose source drives the only
+  driven bit of a multi-bit vector, and they annotate, so that shape is
+  sufficient to reproduce the failure in the reduced case.
+- **No supported correction was found.** klt's drop classes remove only
+  all-zero-delay entries of these shapes and leave a non-zero one to fail,
+  and the run does not finish whether or not they are annotated.
+
+**The controls.** The `top_le1m_addr_filter` and
+`top_oqpsk_filter_reject_dropped` transcripts each end with
+`TESTS=1 PASS=0 FAIL=1 SKIP=0` after about 5,009 s. The cause of the failure
+summaries is unresolved and may include termination. Both rows are
+`incomplete` in the attempt record and have request snapshots,
+start-of-run oracle digests and transcripts under `zero_delay/`.
+`top_oqpsk_tx_underflow` and `top_rx_phy_switch` are `not_started`, with
+no transcript or oracle digest. The underflow rerun after the probe
+correction and the PHY-switch control are deferred to a separate #44
+increment. Run each independently with
+`verification/fv/run_post_layout.sh control NAME`, with probe logging and
+a declared budget. The filter failures also need independent diagnosis.
+
+**What remains for item 7.** A klt pin past the release that carries
+klayout-tools#10083, so an unapplied entry fails the run instead of reading
+as annotated; a resolution of the insertion failure above in Icarus or a klt
+class for it, for which `diagnostics/repro/` is ready; an annotated run that
+completes inside a declared budget, which this pilot did not approach; the
+four zero-delay controls above; then the full matrix, the negative pilots and
+the publication steps above.
 
 ### A hygiene artifact changed
 
@@ -269,7 +582,7 @@ rebased tree — never by hand-merging the JSON.
 Item 10 (run `make venv` first so its `local_only` checks can run):
 
 ```console
-uvx --from "klayout-tools==0.9.2" klt signoff --attest 10 \
+uvx --from "klayout-tools==0.10.0" klt signoff --attest 10 \
     --inventory manifests/hygiene-inventory.json \
     -o manifests/item10-attestation.json
 ```
@@ -278,7 +591,7 @@ Item 9 (its `cold_start` runs `make venv` itself, then every bench; allow
 ~10 minutes with the pinned tools on `PATH`):
 
 ```console
-uvx --from "klayout-tools==0.9.2" klt signoff --attest 9 \
+uvx --from "klayout-tools==0.10.0" klt signoff --attest 9 \
     --inventory manifests/testbench-inventory.json \
     -o manifests/item9-attestation.json
 ```
@@ -292,7 +605,7 @@ PR, in addition to the re-attest. Item 9 (its `cold_start` runs `make venv`
 itself, then every bench; allow ~10 minutes with the pinned tools on `PATH`):
 
 ```console
-uvx --from "klayout-tools==0.9.2" klt signoff --attest 9 \
+uvx --from "klayout-tools==0.10.0" klt signoff --attest 9 \
     --inventory manifests/testbench-inventory.json \
     -o manifests/item9-attestation.json
 ```
@@ -300,7 +613,7 @@ uvx --from "klayout-tools==0.9.2" klt signoff --attest 9 \
 Item 10 (run `make venv` first so its `local_only` checks can run):
 
 ```console
-uvx --from "klayout-tools==0.9.2" klt signoff --attest 10 \
+uvx --from "klayout-tools==0.10.0" klt signoff --attest 10 \
     --inventory manifests/hygiene-inventory.json \
     -o manifests/item10-attestation.json
 ```
@@ -313,6 +626,16 @@ envelope.
 
 `.github/workflows/signoff.yml` re-runs the grader on every push to `main`
 and every pull request, accepts exit codes 0 and 3, and fails when the
-fresh output differs byte-for-byte from the committed record. It also re-runs
-both attestations with `--check`, so a bench or hygiene artifact that is
-deleted or renamed without re-attesting fails CI rather than passing quietly.
+fresh output differs byte-for-byte from the committed record. Its envelope
+checker verifies each FV citation's report-byte pin against the cited file,
+and each yield report's build pins, report bytes and count document.
+`sim/yield/count_docs.py --check` compares the yield documents and reports
+with the sweep results.
+It also re-runs both attestations with `--check`, so a bench or hygiene
+artifact that is deleted or renamed without re-attesting fails CI.
+The routed stream is held the same way: `flow/pnr/evidence_check.py` re-hashes
+`layout/baseband_top.oas` on every run against the item-2 envelope, the
+manifest citation and the portable P&R response's conversion record, so an
+edited stream fails CI although the grader itself reads the envelope, not the
+bytes. The STA evidence is held by `flow/sta/run.sh check`: an edited report,
+request or run record fails the same job.

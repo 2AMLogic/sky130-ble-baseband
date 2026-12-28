@@ -9,8 +9,10 @@ __pycache__/
 !flow/*/records/**/*.log
 # Gate netlist bytes live in the artifact store (flow/synth/netlist-artifact.json).
 /flow/synth/baseband_top_netlist.v
-# synthesis / P&R scratch
+# synthesis / P&R / STA scratch
 flow/build/
+# klt's per-request run tree (generated Tcl, OpenROAD transcripts)
+/flow/sta/.klt/
 # cocotb/Icarus build + result artifacts (verification/)
 sim_build/
 results.xml

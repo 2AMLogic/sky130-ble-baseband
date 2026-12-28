@@ -1,0 +1,17 @@
+item-1 netlist: flow/build/pnr/item1/baseband_top_netlist.v (cached, matches the receipt)
+route input: flow/build/pnr/route_input/baseband_top_route_input.v
+  sha256 ed3df08fed5eab40ca8a25516f026f7cff499f1e36df597a014705038ed28d4b, 14604657 bytes
+report: flow/build/pnr/pnr.json
+status: match
+  [OK] provenance.input.content_hash
+  [OK] provenance.deck.content_hash
+attest: T1 item 2  status: pass
+checks: 3/3 passed
+stream: layout/baseband_top.oas (sha256:c7b36194fb0b4bc006973468ff45a7d20a6fe61651d3019958672e6972788988)
+manifest entry: {file: manifests/item2-attestation.json, content_hash: sha256:c7b36194fb0b4bc006973468ff45a7d20a6fe61651d3019958672e6972788988}
+
+[PASS] layout stream readable (sha256:c7b36194fb0b4bc006973468ff45a7d20a6fe61651d3019958672e6972788988)
+[PASS] non-empty top cell(s): baseband_top
+[PASS] dbu on grid (0.001)
+layout evidence OK: layout/baseband_top.oas sha256 c7b36194fb0b4bc006973468ff45a7d20a6fe61651d3019958672e6972788988 is bound by manifests/item2-attestation.json and cited in manifests/sky130-ble-baseband.json
+verdict of record regenerated (klt signoff exit 3)

@@ -9,6 +9,51 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-26
+- **PR #405**: chore(pnr): remove the one-off TritonRoute DRC report readers
+- **PR #404**: chore(loom): resync installed Loom to v0.20.187
+- **Issue #398** (closed): Remove the one-off TritonRoute DRC report readers (flow/pnr/drc_fanout.py, drc_summary.py)
+- **PR #402**: chore(loom): resync installed Loom to v0.20.186
+
+### 2026-12-25
+- **PR #401**: chore(loom): resync installed Loom to v0.20.184
+- **PR #397**: Grade the seven item 6 rows with klt yield count entries
+- **Issue #395** (closed): Grade the seven item 6 rows with klt yield count entries now that klayout-tools#9989 is closed
+
+### 2026-12-24
+- **PR #392**: chore(loom): resync installed Loom to v0.20.176
+
+### 2026-12-23
+- **PR #390**: refactor(fv): remove unused zero-delay control and reports dir
+- **Issue #389** (closed): Remove the unused zero_delay_control_request and POST_LAYOUT_REPORTS_DIR from verification/fv/suite.py
+
+### 2026-12-22
+- **PR #387**: chore(loom): resync installed Loom to v0.20.165
+- **PR #385**: chore(loom): resync installed Loom to v0.20.164
+
+### 2026-12-21
+- **PR #383**: docs: refresh the roadmap to 2026-12-21
+- **PR #382**: docs(lvs): record the klt 0.10.0 signoff run and its measured stages
+- **PR #381**: feat(fv): add a bounded single-request pilot to the post-layout flow
+- **PR #380**: refactor: share signoff staging and grading between STA and LVS
+- **PR #377**: feat(fv): add the post-layout SDF flow and the gate-level top harness
+- **PR #378**: feat(lvs): add the item-4 LVS driver, request and evidence checker
+- **PR #376**: feat(sta): publish and cite the routed-DEF six-corner STA report
+- **Issue #379** (closed): Share signoff staging and grading between STA and LVS publishers
+
+### 2026-12-20
+- **PR #375**: chore(signoff): bump the klayout-tools pin to 0.10.0 and refresh its evidence
+- **PR #374**: feat(sta): add multi-corner STA flow and cite the six-corner estimate
+- **PR #370**: feat(pnr): commit the routed baseband_top as OASIS with the item-2 evidence
+- **PR #369**: docs(pnr): record the first completed full-top route
+- **PR #368**: fix(pnr): hand the OpenROAD shim's hook to the engine on standard input
+- **PR #367**: feat(pnr): apply the platform's global-route settings through the OpenROAD shim
+- **PR #366**: chore: drop the Yosys prerequisite from RTL test and lint targets
+- **PR #364**: feat(pnr): add place-and-route driver and route-attempt evidence
+- **Issue #372** (closed): Bump the klayout-tools pin to 0.10.0 so the routed-DEF klt sta signoff run completes
+- **Issue #39** (closed): T1 item 2 (layout): committed OpenROAD place-and-route flow and routed GDS of the baseband top
+- **Issue #365** (closed): Remove the Yosys prerequisite from RTL test and lint CI
+
 ### 2026-12-19
 - **PR #360**: feat: declare item 6 coverage gaps for BER and PER sweeps
 - **Issue #37** (closed): T1 item 1 (design sources): baseband RTL (LE 1M TX/RX first, then 802.15.4, framing, timers, host interface) and its synthesized sky130_fd_sc_hd netlist
@@ -310,52 +355,3 @@ triage role. Newest first.
 - **PR #90**: feat(host): drop address-filter-rejected RX packets via FIFO rollback
 - **Issue #73** (closed): Spec decision: RX packets rejected by the address filter cannot be dropped from the FIFO
 
-### 2026-10-27
-
-- **PR #88**: refactor: share vector materialisation and noise-only stimulus across the RX case modules
-- **Issue #87** (closed): Dedupe write_vectors and noise-only stimulus across LE 1M and O-QPSK cases.py
-- **PR #86**: refactor: share the cocotb build/run/verdict sequence across verification runners
-- **Issue #85** (closed): Simplify: share cocotb runner boilerplate across verification run_*.py
-- **PR #84**: refactor: share the cocotb RX stimulus driver between LE 1M and O-QPSK benches
-- **Issue #80** (closed): Dedupe the cocotb RX Harness shared by LE 1M and O-QPSK replay testbenches
-- **PR #79**: refactor: share the ideal O-QPSK modulator via sim/model/oqpsk_tx
-- **Issue #77** (closed): Dedupe the ideal-modulator stimulus generator shared by O-QPSK model tests and RTL replay
-- **PR #78**: refactor: share cocotb trace compare and RX load_case in traces.py
-- **Issue #71** (closed): Dedupe cocotb trace compare across replay testbenches
-- **PR #74**: feat(top): baseband_top integration, glue and top-level bench
-- **PR #68**: ci: run LE 1M TX replay and negative control in flow.yml
-- **Issue #67** (closed): ci: run test-le1m-tx and its negative control in flow.yml
-- **PR #66**: feat: 802.15.4 O-QPSK TX and RX RTL with bit-exact trace replay
-- **Issue #54** (closed): T1 item 1c: 802.15.4 O-QPSK TX/RX RTL (spread, shape, despread, SFD, FCS) bit-exact with the model
-- **PR #63**: feat(rtl): add APB host interface with FIFOs, interrupts and timestamps
-- **Issue #50** (closed): T1 item 1d: host interface RTL (APB4 register map, TX/RX FIFOs, descriptor FIFO, interrupts, timestamp)
-- **PR #64**: feat(rtl): bit-exact LE 1M TX path with cocotb trace replay
-- **Issue #48** (closed): T1 item 1a: LE 1M TX RTL (whitening, CRC-24, framing, Gaussian shaping to tx_dev) bit-exact with le1m_tx.py
-- **PR #62**: docs: refresh README status, add reproduce section, attest repo hygiene
-- **Issue #46** (closed): T1 item 10 (repo hygiene): README status, reproduction steps for every result, hygiene inventory attested with klt signoff --attest 10
-- **PR #61**: feat(rtl): LE 1M RX path bit-exact with the integer reference receiver
-- **Issue #53** (closed): T1 item 1b: LE 1M RX RTL (non-coherent demod, AA correlation, de-whitening, CRC-24 check) bit-exact with le1m_rx.py
-- **PR #59**: feat(sim): integer 802.15.4 O-QPSK TX/RX reference models and golden traces
-- **Issue #49** (closed): sim: fixed-point 802.15.4 O-QPSK TX/RX reference model, golden traces and loopback tests
-- **PR #58**: feat(mac): add lower-MAC timers, trigger, auto-ACK and address filters
-- **Issue #51** (closed): T1 item 1e: hardware timers (T_IFS, 15.4 turnaround/ACK-wait), timed trigger, auto-ACK and address filtering RTL
-
-### 2026-10-23
-
-- **PR #32**: feat(sim): integer LE 1M TX reference model, trace format, model-test
-- **Issue #30** (closed): sim: fixed-point LE 1M TX reference model (PDU to whitened, CRC'd, Gaussian-shaped tx_dev words) and the golden-trace file format of decision 0007
-- **PR #33**: feat(sim): CM-A channel, integer LE 1M receiver and seeded BER sweep
-- **Issue #31** (closed): sim: CM-A channel model and a fixed-point non-coherent LE 1M receiver with a seeded BER sweep harness (Clopper-Pearson stop rule)
-
-### 2026-10-21
-
-- **PR #27**: Bump Repo Skills 0.24.3 -> 0.24.7
-- **PR #13**: ci: add T1 block manifest and klt signoff freshness workflow
-- **Issue #4** (closed): Commit a T1 block manifest and a klt signoff CI job (T1 item 10)
-
-### 2026-10-20
-
-- **PR #26**: build: point package.json test/lint/check scripts at Makefile targets
-- **Issue #22** (closed): Make package.json placeholder scripts honest: test/lint/check:ci always exit 0
-- **PR #17**: feat(flow): pinned cocotb, lint and Yosys smoke flow on a placeholder LFSR
-- **Issue #3** (closed): Bring up the digital flow on a placeholder: cocotb + Icarus, lint, Yosys to sky130_fd_sc_hd (T1 item 9 groundwork)

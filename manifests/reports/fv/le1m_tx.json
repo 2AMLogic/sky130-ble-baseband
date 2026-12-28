@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 4,
   "engine": "icarus",
   "hdl_toplevel": "le1m_tx",
   "testbench": "bench_le1m_tx",
@@ -13,49 +13,49 @@
       "name": "replay/case=0",
       "status": "passed",
       "sim_time_ns": 157796.875,
-      "real_time_s": 0.36176085472106934
+      "real_time_s": 0.3146827220916748
     },
     {
       "name": "replay/case=1",
       "status": "passed",
       "sim_time_ns": 213796.875,
-      "real_time_s": 0.57143235206604
+      "real_time_s": 0.4294853210449219
     },
     {
       "name": "replay/case=2",
       "status": "passed",
       "sim_time_ns": 285796.875,
-      "real_time_s": 0.6980669498443604
+      "real_time_s": 0.598888635635376
     },
     {
       "name": "replay/case=3",
       "status": "passed",
       "sim_time_ns": 85796.875,
-      "real_time_s": 0.22642946243286133
+      "real_time_s": 0.17088842391967773
     },
     {
       "name": "replay/case=4",
       "status": "passed",
       "sim_time_ns": 69796.875,
-      "real_time_s": 0.17256975173950195
+      "real_time_s": 0.14761805534362793
     },
     {
       "name": "replay/case=5",
       "status": "passed",
       "sim_time_ns": 2125796.875,
-      "real_time_s": 4.945402145385742
+      "real_time_s": 4.442348957061768
     },
     {
       "name": "replay/case=6",
       "status": "passed",
       "sim_time_ns": 133796.875,
-      "real_time_s": 0.2760016918182373
+      "real_time_s": 0.2620985507965088
     },
     {
       "name": "replay/case=7",
       "status": "passed",
       "sim_time_ns": 125796.875,
-      "real_time_s": 0.27962493896484375
+      "real_time_s": 0.25420236587524414
     }
   ],
   "coverage": null,
@@ -68,12 +68,12 @@
     "results_xml": {
       "path": "flow/build/fv/le1m_tx/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:12a8bdc1b4584646fdb34a5eeb8dd10da0d4f4707a58e1318472818078034d31"
+      "sha256": "sha256:7a6ce481ea1f644cbc7c520c2dc19b7fbe2fca77149a1248653dd07e440cdc5d"
     },
     "test_log": {
       "path": "flow/build/fv/le1m_tx/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:e108e943a40c838b6de2ef53bc9bb8e21002c82abdac8dc37ff3e3162f8e486a"
+      "sha256": "sha256:a83b37396f40cdf1993b08fe9f7a35df0bb7314730005f777d90056e411b529a"
     },
     "build_log": {
       "path": "flow/build/fv/le1m_tx/build_icarus.log",
@@ -81,9 +81,51 @@
       "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "random_seed": 202,
-    "source_defines": {},
+    "source_defines": [],
     "env": {},
+    "parameters": {},
+    "plusargs": [],
     "initial_state": null,
-    "sdf": null
+    "sdf": null,
+    "sources": [
+      {
+        "path": "rtl/le1m_tx/le1m_whiten.v",
+        "scope": "repo",
+        "sha256": "3da7c91ebb3ff7080984855384090967f1206d254baeacf799f6560a94846c0d"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_crc24.v",
+        "scope": "repo",
+        "sha256": "23fe7e8c5fe07a32ae3fb6d3b6e74e69c422e47c2a41d9eb40b7ad041bd36bd0"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_frame.v",
+        "scope": "repo",
+        "sha256": "b7fe374fe96f4f25b2e7ec297e92a381beecc2b1f157adc4d1571bd947ec8b31"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_gauss.v",
+        "scope": "repo",
+        "sha256": "a27939ac78ff973b10a8c9453fc9c33b31b2a44b71ada9bf5fb9a44a48947e7a"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_tx.v",
+        "scope": "repo",
+        "sha256": "7f137b1080796ff7c4a5195f43379fc516087228e1bcc42f508ffa0b97954880"
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "role": "source",
+      "content_hash": "sha256:9f7e73c909c00eebef22d2ba484b552c99ca6c83ba5ae6b3219100e50d56220b"
+    },
+    "request_sha256": "dbe06bdfa6df719792cea19d66af6eb279425188cf16a9cab6344bc1da10b960"
   }
 }

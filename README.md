@@ -14,6 +14,8 @@ and packet-loss targets at 16 dB Eb/N0. The 802.15.4 receiver misses the
 PER target at 5 dB SNR.** The full sweeps are recorded in the
 [LE 1M results](sim/results/2026-11-15-8bdc8843f6f8/ber.json) and the
 [802.15.4 results](sim/results/2026-11-14-1564a0ec0cfb/per.json).
+**The routed top misses the 32 MHz setup target at both slow corners.**
+The multi-corner STA is recorded in the [STA record](flow/sta/README.md).
 
 **Built agent-native.** Every specification, decision record, testbench, and
 line of documentation here is produced by AI agents working from a ratified
@@ -77,9 +79,14 @@ shuttle seat → measured silicon.
 The integrated RTL passes the modem trace-replay benches and the MAC, host
 interface and top-level cocotb benches. The turnaround bench records
 digital latency in simulated clock cycles at 32 MHz. Hierarchical synthesis produces the mapped
-top-level netlist for layout and physical timing analysis.
-See the [latency record](verification/top/latency_record.md) and
-[synthesis status](flow/synth/README.md).
+top-level netlist for layout and physical timing analysis, and the full top
+is placed and routed. Static timing analysis of the routed design at the
+six Used corners (simulated) passes at the four typical and fast corners and
+misses setup at `ss_n40C_1v60` and `ss_100C_1v60`, on the 802.15.4
+correlator path; timing is not closed across corners.
+See the [latency record](verification/top/latency_record.md),
+[synthesis status](flow/synth/README.md), the
+[layout record](layout/README.md) and the [STA record](flow/sta/README.md).
 
 ## Repo layout
 
@@ -90,7 +97,7 @@ verification/  cocotb testbenches; RTL vs. reference bit-exactness
 sim/           link-level reference model, channel model, BER/PER sweeps
 layout/        GDS + DRC/LVS reports (klayout-tools driven)
 measurements/  silicon characterization (empty until tape-out)
-flow/          synthesis scripts and tool/PDK version pins
+flow/          synthesis, place-and-route and STA scripts; tool/PDK version pins
 manifests/     block manifest, tier-verdict record, hygiene attestation
 ```
 
@@ -106,6 +113,7 @@ Yosys on `PATH`; details and pinned versions in
 | Top-level integration bench and its negative control | `make test-top test-top-negative` | [verification/README.md](verification/README.md) |
 | Measured L_rx / L_tx / L_dig and spread vs timing-and-area section 3 (simulated, RTL, 32 MHz, cycle counts) | `make test-top-latency test-top-latency-negative` | [verification/top/latency_record.md](verification/top/latency_record.md) |
 | Synthesis and stored netlist freshness check | `make synth`, `make synth-check` | [flow/synth/README.md](flow/synth/README.md) |
+| Multi-corner STA at the six Used corners and the section-2 constraints (simulated) | `make sta-estimate`; `make sta` on the routed DEF | [flow/sta/README.md](flow/sta/README.md) |
 | Reference-model tests (channel, LE 1M RX, LE 1M TX) | `make sim-test` | [sim/README.md](sim/README.md) |
 | TX model tests with CRC negative control | `make model-test` | [sim/README.md](sim/README.md) |
 | BER and PER sweep harnesses, quick checks | `make sim-quick` | [sim/README.md](sim/README.md) |

@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 4,
   "engine": "icarus",
   "hdl_toplevel": "host_top",
   "testbench": "test_host",
@@ -13,67 +13,67 @@
       "name": "reset_and_id",
       "status": "passed",
       "sim_time_ns": 471.0,
-      "real_time_s": 0.0070858001708984375
+      "real_time_s": 0.005276679992675781
     },
     {
       "name": "pslverr_and_strobes",
       "status": "passed",
       "sim_time_ns": 981.0,
-      "real_time_s": 0.011354207992553711
+      "real_time_s": 0.008724689483642578
     },
     {
       "name": "config_registers",
       "status": "passed",
       "sim_time_ns": 441.0,
-      "real_time_s": 0.00585484504699707
+      "real_time_s": 0.004147768020629883
     },
     {
       "name": "command_pulses",
       "status": "passed",
       "sim_time_ns": 160.00000000000023,
-      "real_time_s": 0.0017278194427490234
+      "real_time_s": 0.0011968612670898438
     },
     {
       "name": "tx_fifo",
       "status": "passed",
       "sim_time_ns": 701.0,
-      "real_time_s": 0.008481264114379883
+      "real_time_s": 0.0061109066009521484
     },
     {
       "name": "rx_fifo_and_overflow",
       "status": "passed",
       "sim_time_ns": 771.0,
-      "real_time_s": 0.011748790740966797
+      "real_time_s": 0.0065271854400634766
     },
     {
       "name": "rx_fifo_rollback",
       "status": "passed",
       "sim_time_ns": 381.0,
-      "real_time_s": 0.005639791488647461
+      "real_time_s": 0.0036897659301757812
     },
     {
       "name": "rx_fifo_rollback_near_full",
       "status": "passed",
       "sim_time_ns": 610.9999999999995,
-      "real_time_s": 0.011716604232788086
+      "real_time_s": 0.006007671356201172
     },
     {
       "name": "descriptor_fifo",
       "status": "passed",
       "sim_time_ns": 1271.0,
-      "real_time_s": 0.017980337142944336
+      "real_time_s": 0.01026773452758789
     },
     {
       "name": "interrupts",
       "status": "passed",
       "sim_time_ns": 1431.0,
-      "real_time_s": 0.017514705657958984
+      "real_time_s": 0.011009454727172852
     },
     {
       "name": "timestamps",
       "status": "passed",
       "sim_time_ns": 3131.0,
-      "real_time_s": 0.023012399673461914
+      "real_time_s": 0.01708674430847168
     }
   ],
   "coverage": null,
@@ -86,12 +86,12 @@
     "results_xml": {
       "path": "flow/build/fv/host_d5_c16/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:a6a366fdcca178c1bc01ed70e84771925d178b155759387abfbb827ff4a2eb7f"
+      "sha256": "sha256:ad8dfbb2faca585a1e39f7a4de65848bf7aacd15323bdc8a59c067865e552393"
     },
     "test_log": {
       "path": "flow/build/fv/host_d5_c16/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:81ede150a2115d14b03a9a5b4377f73c2c5b243c7713220c0a344c08b2d01dc7"
+      "sha256": "sha256:08cb1011ce0d11e3ad563b03a312637d64b338755fefb214cfd9c7bc11d2addb"
     },
     "build_log": {
       "path": "flow/build/fv/host_d5_c16/build_icarus.log",
@@ -99,12 +99,62 @@
       "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "random_seed": 202,
-    "source_defines": {},
+    "source_defines": [],
     "env": {
       "HOST_FIFO_DEPTH": "5",
       "HOST_CLK_PER_US": "16"
     },
+    "parameters": {
+      "FIFO_DEPTH": 5,
+      "CLK_PER_US": 16
+    },
+    "plusargs": [],
     "initial_state": null,
-    "sdf": null
+    "sdf": null,
+    "sources": [
+      {
+        "path": "rtl/host/host_fifo.v",
+        "scope": "repo",
+        "sha256": "c0ece463b18c1291d3bd3ebd62788f4c07c56b3a710757a3f09cbd8fb780950e"
+      },
+      {
+        "path": "rtl/host/host_desc_fifo.v",
+        "scope": "repo",
+        "sha256": "18eb9dc9f62f6e26a7259df062bbf531c2ff7ae7d585a6ffbf75bc988cd14d73"
+      },
+      {
+        "path": "rtl/host/host_irq.v",
+        "scope": "repo",
+        "sha256": "c3a8342b418b7b20373399929df39e8fbc24e41e169421d847f8c0c21cbc7142"
+      },
+      {
+        "path": "rtl/host/host_timestamp.v",
+        "scope": "repo",
+        "sha256": "27b700ea89b142d216ee694a61f35f8a6b545659b2a8e43fd8caa42f1e815a78"
+      },
+      {
+        "path": "rtl/host/host_regs.v",
+        "scope": "repo",
+        "sha256": "fc03802e4e3c79d8d5a6764d6086bec4c7baf4431b98130347acea7e655a31a8"
+      },
+      {
+        "path": "rtl/host/host_top.v",
+        "scope": "repo",
+        "sha256": "e4ee49237b45462c16dab45352c52f42e3313c5d5b7e93fe2afab50d4707466d"
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "role": "source",
+      "content_hash": "sha256:0be261f1423607add43916d4fffbee2782560111eb8a045ce109eba5a3ac2032"
+    },
+    "request_sha256": "15d472a1ae6aaabdd1977751aa72699510bba341d02881bf5275e86c96a0fcfc"
   }
 }

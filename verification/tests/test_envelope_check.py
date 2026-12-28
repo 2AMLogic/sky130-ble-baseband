@@ -24,9 +24,13 @@ GitHub-Actions `::error file=<f>::...` diagnostics:
 - manifest-level failures are loud, never a vacuous pass: unreadable JSON,
   non-object top level, missing/empty evidence map, entry without a `file`
   string, and an envelope file that is not JSON
+- every FV citation requires the SHA-256 of the exact report bytes;
+  missing or wrong hashes, a byte-only edit, and a host configuration
+  substitution with the same RTL digest fail the signoff gate
 - multiple offending envelopes are all reported before the non-zero exit
 - the repo's committed manifests/sky130-ble-baseband.json passes whole
-  (25 envelopes, 22 functional-verification) against the recorded pin
+  (34 envelopes, including 22 FV reports, one STA report and seven yield
+  count-entry reports) at the pin; a wrong pin flags all but the yield seven
 - usage errors exit 2; check_reports.py shares the shape and host-path
   validators (no second copy of the regex, the walker or either shape table),
   suite.py shares the runner tables (run_host.CONFIGS, rtl_sources), and
@@ -36,6 +40,7 @@ Pure Python: no simulator, no PDK, no cocotb. Carried by `make parser-test`.
 """
 
 import ast
+import hashlib
 import json
 import subprocess
 import sys
@@ -49,7 +54,7 @@ import envelope_check  # noqa: E402
 SCRIPT = Path(envelope_check.__file__).resolve()
 REPO_ROOT = Path(__file__).resolve().parents[2]
 COMMITTED_MANIFEST = "manifests/sky130-ble-baseband.json"
-PIN = "0.9.2"
+PIN = "0.10.0"
 
 
 def fv_envelope(**over):
@@ -90,7 +95,10 @@ def write_manifest(tmp_path, entries):
             p = tmp_path / rel
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(json.dumps(d))
-            evidence[item].append({"file": rel})
+            citation = {"file": rel}
+            if envelope_check.is_fv_envelope(d):
+                citation["report_hash"] = "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest()
+            evidence[item].append(citation)
     m = tmp_path / "manifests" / "block.json"
     m.parent.mkdir(parents=True, exist_ok=True)
     m.write_text(json.dumps({"kind": "block", "evidence": evidence}))
@@ -405,27 +413,101 @@ def test_committed_manifest_passes_at_the_pin(monkeypatch):
     problems, total, fv = envelope_check.check_manifest(
         COMMITTED_MANIFEST, PIN)
     assert problems == []
-    assert (total, fv) == (25, 22)
+    assert (total, fv) == (34, 22)
     # The one real CLI run, through the script's own `__main__` entry point.
     rc = subprocess.run(
         [sys.executable, str(SCRIPT), "--manifest", COMMITTED_MANIFEST,
          "--want-klt", PIN],
         capture_output=True, text=True, cwd=REPO_ROOT)
     assert rc.returncode == 0
-    assert "envelope-check OK: 25 envelope(s)" in rc.stdout
-    assert "(22 functional-verification, 3 provenance-pinned)" in rc.stdout
+    assert "envelope-check OK: 34 envelope(s)" in rc.stdout
+    assert "(22 functional-verification, 5 provenance-pinned)" in rc.stdout
+    assert "7 yield count-entry report(s)" in rc.stdout
+
+
+FV_PROVENANCE = "0.10.0"  # the release whose klt functional-verification writes the block (#5550)
+
+
+def test_host_report_substitution_fails_byte_pin(tmp_path, monkeypatch, capsys):
+    # Both authentic reports record the same RTL digest, but exercise distinct
+    # configurations. The signoff gate must check the bytes of each citation.
+    manifest = json.loads((REPO_ROOT / COMMITTED_MANIFEST).read_text())
+    citations = [e for e in manifest["evidence"]["5"]
+                 if Path(e["file"]).name in ("host_d288_c32.json", "host_d5_c16.json")]
+    assert len(citations) == 2
+    assert citations[0]["content_hash"] == citations[1]["content_hash"]
+    for citation in citations:
+        path = Path(citation["file"])
+        copy = tmp_path / path
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        copy.write_bytes((REPO_ROOT / path).read_bytes())
+    m = tmp_path / "block.json"
+    m.write_text(json.dumps({"evidence": {"5": citations}}))
+    rc = run_cli(capsys, monkeypatch, m, cwd=tmp_path)
+    assert rc.returncode == 0
+
+    reports = tmp_path / "manifests/reports/fv"
+    (reports / "host_d5_c16.json").write_bytes(
+        (reports / "host_d288_c32.json").read_bytes())
+    rc = run_cli(capsys, monkeypatch, m, cwd=tmp_path)
+    assert rc.returncode == 1
+    assert "::error file=manifests/reports/fv/host_d5_c16.json::" in rc.stdout
+    assert "report_hash" in rc.stdout
+
+
+@pytest.mark.parametrize("bad_hash", [None, "", "sha256:" + "0" * 64])
+def test_fv_citation_rejects_missing_or_wrong_report_hash(tmp_path, monkeypatch,
+                                                         bad_hash):
+    monkeypatch.chdir(tmp_path)
+    report = fv_envelope(provenance={"klt_version": PIN})
+    m = write_manifest(tmp_path, {"5": [("envs/fv.json", report)]})
+    manifest = json.loads(m.read_text())
+    citation = manifest["evidence"]["5"][0]
+    if bad_hash is None:
+        del citation["report_hash"]
+    else:
+        citation["report_hash"] = bad_hash
+    m.write_text(json.dumps(manifest))
+    problems, total, fv = envelope_check.check_manifest(m, PIN)
+    assert (total, fv) == (1, 1)
+    assert len(problems) == 1
+    assert problems[0][0] == "envs/fv.json"
+    assert "report_hash" in problems[0][1]
+
+
+def test_fv_citation_hashes_exact_report_bytes(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    m = write_manifest(tmp_path, {"5": [("envs/fv.json", fv_envelope())]})
+    report = tmp_path / "envs/fv.json"
+    report.write_bytes(report.read_bytes() + b"\n")
+    problems, _, _ = envelope_check.check_manifest(m, PIN)
+    assert len(problems) == 1
+    assert "report_hash" in problems[0][1]
 
 
 def test_committed_manifest_rejects_wrong_pin(monkeypatch):
     monkeypatch.chdir(REPO_ROOT)
     problems, total, _ = envelope_check.check_manifest(
         COMMITTED_MANIFEST, "0.8.0")
-    assert total == 25
+    assert total == 34
+    manifest = json.loads(Path(COMMITTED_MANIFEST).read_text())
+    item5 = {c["file"] for c in manifest["evidence"]["5"]}
+    assert len(item5) == 23
     assert {p[0] for p in problems} == {
         "manifests/item1-attestation.json",
+        "manifests/item2-attestation.json",
         "manifests/item9-attestation.json",
         "manifests/item10-attestation.json",
-    }
+    } | item5
+
+
+def test_committed_fv_reports_carry_the_pinned_provenance(monkeypatch):
+    manifest = json.loads((REPO_ROOT / COMMITTED_MANIFEST).read_text())
+    fv = [c["file"] for c in manifest["evidence"]["5"]
+          if c["file"].startswith("manifests/reports/fv/")]
+    assert len(fv) == 22
+    for f in fv:
+        assert json.loads((REPO_ROOT / f).read_text())["provenance"]["klt_version"] == FV_PROVENANCE, f
 
 
 # -------------------------------------------------------------------- CLI
@@ -538,3 +620,51 @@ def test_envelope_check_stays_cocotb_free():
         elif isinstance(node, ast.ImportFrom) and node.module:
             modules.add(node.module.split(".")[0])
     assert not (modules & {"suite", "check_reports", "cocotb", "numpy"})
+
+
+# -- klt yield count-entry reports (issue #395) -------------------------------
+
+YIELD_REPORT = "manifests/reports/yield/per_snr.json"
+
+
+def yield_citation():
+    manifest = json.loads((REPO_ROOT / COMMITTED_MANIFEST).read_text())
+    return next(e for e in manifest["evidence"]["6"] if e["file"] == YIELD_REPORT)
+
+
+def run_yield(tmp_path, monkeypatch, edit=lambda d: None, **cite):
+    """check_manifest over a copy of one committed report and its document."""
+    d = json.loads((REPO_ROOT / YIELD_REPORT).read_text())
+    edit(d)
+    for rel, text in ((YIELD_REPORT, json.dumps(d)),
+                      (d["samples"], (REPO_ROOT / d["samples"]).read_text())):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text)
+    good = "sha256:" + hashlib.sha256(
+        (tmp_path / YIELD_REPORT).read_bytes()).hexdigest()
+    entry = {**yield_citation(), "report_hash": good, **cite}
+    (tmp_path / "block.json").write_text(json.dumps({"evidence": {"6": [entry]}}))
+    monkeypatch.chdir(tmp_path)
+    return [m for _, m in envelope_check.check_manifest("block.json", PIN)[0]]
+
+
+def test_yield_count_report_passes_without_provenance(tmp_path, monkeypatch):
+    assert run_yield(tmp_path, monkeypatch) == []
+
+
+@pytest.mark.parametrize("edit, cite, needle", [
+    (lambda d: d["source"]["provenance"]["builder"].update(
+        yield_source_commit="0" * 40), {}, "source.provenance.builder"),
+    (lambda d: d["source"].update(provenance=None), {}, "source.provenance.builder"),
+    (lambda d: d.update(limits="/home/u/limits.json"), {}, "absolute host path"),
+    (lambda d: d.update(status="error"), {}, "status is"),
+    (lambda d: None, {"content_hash": "sha256:0"}, "content_hash"),
+    (lambda d: None, {"report_hash": "sha256:0"}, "report_hash"),
+    # A sample-measurement report is not exempt from the provenance block.
+    (lambda d: d.update(measurement_count=1), {}, "provenance.klt_version"),
+    # Nor is a count report once it carries a provenance block off the pin.
+    (lambda d: d.update(provenance={"klt_version": "0.0.0"}), {}, "re-attest"),
+])
+def test_yield_count_report_rejections(tmp_path, monkeypatch, edit, cite, needle):
+    problems = run_yield(tmp_path, monkeypatch, edit, **cite)
+    assert any(needle in m for m in problems), problems

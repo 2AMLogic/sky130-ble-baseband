@@ -1,0 +1,40 @@
+{
+  "schema": "sky130-ble-baseband.sta.record/1",
+  "recorded_utc": "2026-12-20T20:08:39Z",
+  "outcome": "klt sta did not complete; no report was written",
+  "request": {
+    "path": "flow/sta/request.json",
+    "sha256": "f7631fdd33ab863ef2c25bdaeaed356a4bbbcc4d4abe366814cac9b821217872"
+  },
+  "tools": {
+    "klt": "0.9.2",
+    "openroad": "26Q3-1510-g6cb3f2b704"
+  },
+  "error_message": "ValueError: could not convert string to float: '1..47380'",
+  "sessions": [
+    {
+      "corner": "ss_n40C_1v60",
+      "invocation_id": "524de87c45fe4754a90bd4bb9b632ddc",
+      "returncode": 0,
+      "violator_rows": {
+        "total": 14862,
+        "well_formed": 14585,
+        "malformed": 277
+      },
+      "script": {
+        "path": "flow/sta/records/2026-12-20-routed-klt-0.9.2/ss_n40C_1v60.tcl",
+        "sha256": "aca345d4541a3ae03f25a2c87b82f9665ab68a9f3daf450a6f3fa529fafc842c"
+      },
+      "stdout": {
+        "path": "flow/sta/records/2026-12-20-routed-klt-0.9.2/ss_n40C_1v60.stdout.log.gz",
+        "sha256": "c3ab9a1f400b85d11d1726f604e575e5a7d5e53063433e9c8b583b78687f8d5e",
+        "bytes": 103963
+      },
+      "stderr": {
+        "path": "flow/sta/records/2026-12-20-routed-klt-0.9.2/ss_n40C_1v60.stderr.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+Traceback (most recent call last):
+  File "/home/ubuntu/.loom/opt/opencode-1.19.6/xdg/cache/uv/archive-v0/eZtxeu48kLp24vHc/bin/klt", line 12, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/ubuntu/.loom/opt/opencode-1.19.6/xdg/cache/uv/archive-v0/eZtxeu48kLp24vHc/lib/python3.13/site-packages/klayout_tools/cli/__init__.py", line 32, in main
+    return args.func(args)
+           ~~~~~~~~~^^^^^^
+  File "/home/ubuntu/.loom/opt/opencode-1.19.6/xdg/cache/uv/archive-v0/eZtxeu48kLp24vHc/lib/python3.13/site-packages/klayout_tools/cli/sta_cmd.py", line 27, in run
+    report = run_sta(args.request, pdk_variant=args.pdk, pdk_root=args.pdk_root)
+  File "/home/ubuntu/.loom/opt/opencode-1.19.6/xdg/cache/uv/archive-v0/eZtxeu48kLp24vHc/lib/python3.13/site-packages/klayout_tools/post_route_sta.py", line 762, in run_sta
+    response = _dispatch_sta(
+        requested_corner=requested_corner,
+    ...<33 lines>...
+        basename=basename,
+    )
+  File "/home/ubuntu/.loom/opt/opencode-1.19.6/xdg/cache/uv/archive-v0/eZtxeu48kLp24vHc/lib/python3.13/site-packages/klayout_tools/post_route_sta.py", line 989, in _dispatch_sta
+    return _run_multi_corner(
+        requested_corners if requested_corners is not None else [requested_corner],
+    ...<32 lines>...
+        report_paths=report_paths,
+    )
+  File "/home/ubuntu/.loom/opt/opencode-1.19.6/xdg/cache/uv/archive-v0/eZtxeu48kLp24vHc/lib/python3.13/site-packages/klayout_tools/post_route_sta.py", line 1547, in _run_multi_corner
+    corner_fields, resolution = _run_corner_session(
+                                ~~~~~~~~~~~~~~~~~~~^
+        corner_name=corner_name,
+        ^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<30 lines>...
+        report_paths=report_paths,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/ubuntu/.loom/opt/opencode-1.19.6/xdg/cache/uv/archive-v0/eZtxeu48kLp24vHc/lib/python3.13/site-packages/klayout_tools/post_route_sta.py", line 1433, in _run_corner_session
+    _electrical_checks_block(completed.stdout or "", spef_path is not None)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ubuntu/.loom/opt/opencode-1.19.6/xdg/cache/uv/archive-v0/eZtxeu48kLp24vHc/lib/python3.13/site-packages/klayout_tools/post_route_sta.py", line 4354, in _electrical_checks_block
+    "max_transition": _parse_electrical_check(
+                      ~~~~~~~~~~~~~~~~~~~~~~~^
+        stdout, _MAX_SLEW_BEGIN, _MAX_SLEW_END, "ns"
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ),
+    ^
+  File "/home/ubuntu/.loom/opt/opencode-1.19.6/xdg/cache/uv/archive-v0/eZtxeu48kLp24vHc/lib/python3.13/site-packages/klayout_tools/post_route_sta_electrical.py", line 149, in _parse_electrical_check
+    excess = float(match.group("value")) - float(match.group("limit"))
+                                           ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+ValueError: could not convert string to float: '1..47380'

@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 4,
   "engine": "icarus",
   "hdl_toplevel": "mac_ack_ctrl",
   "testbench": "test_mac_ack_ctrl",
@@ -13,37 +13,37 @@
       "name": "turnaround_lands_on_deadline",
       "status": "passed",
       "sim_time_ns": 339505.0,
-      "real_time_s": 1.031707763671875
+      "real_time_s": 1.241304636001587
     },
     {
       "name": "ack_suppressed_cases",
       "status": "passed",
       "sim_time_ns": 156195.0,
-      "real_time_s": 0.4974799156188965
+      "real_time_s": 0.5705299377441406
     },
     {
       "name": "frame_pending_from_register",
       "status": "passed",
       "sim_time_ns": 77025.0,
-      "real_time_s": 0.23604512214660645
+      "real_time_s": 0.2716028690338135
     },
     {
       "name": "abort_during_turnaround",
       "status": "passed",
       "sim_time_ns": 46645.0,
-      "real_time_s": 0.17206954956054688
+      "real_time_s": 0.16203093528747559
     },
     {
       "name": "ack_enable_cleared_during_turnaround",
       "status": "passed",
       "sim_time_ns": 32275.0,
-      "real_time_s": 0.10254693031311035
+      "real_time_s": 0.11619710922241211
     },
     {
       "name": "back_to_back_frames",
       "status": "passed",
       "sim_time_ns": 167995.0,
-      "real_time_s": 0.487637996673584
+      "real_time_s": 0.5953755378723145
     }
   ],
   "coverage": null,
@@ -56,12 +56,12 @@
     "results_xml": {
       "path": "flow/build/fv/mac_mac_ack_ctrl_16mhz/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:41a49b095c98bcdc7920418d219cdef4dc6717f1caadc56d7b1f4de21e25aa67"
+      "sha256": "sha256:4db9e7b9e07bc1818674d7ba5ba7f0b72fbcf516b0558465aac3e741b8339836"
     },
     "test_log": {
       "path": "flow/build/fv/mac_mac_ack_ctrl_16mhz/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:0680ba08f7d75be44229b76c4536ff4cb30b2e0991dad2e30a5573b8d704c0e8"
+      "sha256": "sha256:eb32c01025ac8b75602501fb21ced2d7e285f177319c764c0690eb6f53c31c3f"
     },
     "build_log": {
       "path": "flow/build/fv/mac_mac_ack_ctrl_16mhz/build_icarus.log",
@@ -69,11 +69,66 @@
       "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "random_seed": 202,
-    "source_defines": {},
+    "source_defines": [],
     "env": {
       "MAC_CLK_MHZ": "16"
     },
+    "parameters": {
+      "TURNAROUND_CYCLES": 3072,
+      "L_DIG_CYCLES": 512
+    },
+    "plusargs": [],
     "initial_state": null,
-    "sdf": null
+    "sdf": null,
+    "sources": [
+      {
+        "path": "rtl/mac/mac_timer.v",
+        "scope": "repo",
+        "sha256": "f5672c5a6632d79b042a7e57f83112a6a9af68c87c0204a5a1032646b71551d4"
+      },
+      {
+        "path": "rtl/mac/mac_trigger.v",
+        "scope": "repo",
+        "sha256": "32b76219721bafdea720bf68e98bdc1fa4d6fc31ac5e74969749305d5a44a555"
+      },
+      {
+        "path": "rtl/mac/mac_ack_ctrl.v",
+        "scope": "repo",
+        "sha256": "84765d8fab3d3befbaf91ba0842b94550367a2889398d62a27925c2d360a0467"
+      },
+      {
+        "path": "rtl/mac/mac_ackwait.v",
+        "scope": "repo",
+        "sha256": "ca79c9e082ca6941f4c00bbb6495ec9f55d4bb51a37b1d0ef841ab15ef53c119"
+      },
+      {
+        "path": "rtl/mac/mac_le_resp.v",
+        "scope": "repo",
+        "sha256": "564ce6634de5f2077efacc4f3d84cd36e7d08a9cb14dc7bdf4c2041fac727674"
+      },
+      {
+        "path": "rtl/mac/mac_addr_filter_154.v",
+        "scope": "repo",
+        "sha256": "bdf86008477181874f886d3d390a129f1ad8618daad486cf4251c36f54a975ad"
+      },
+      {
+        "path": "rtl/mac/mac_le_filter.v",
+        "scope": "repo",
+        "sha256": "6d0b5b492b82eb3649148fadab2a247b22600bf1e9cd0927ed9ac86f9d70428b"
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "role": "source",
+      "content_hash": "sha256:a8e6c3b77e4dc641324ae27cbbbbe6744fa8fc4c5ae28862769bc886f7d98af4"
+    },
+    "request_sha256": "7f8cfbbde7c8fe3c5eb42063a7d2cd02f0988d415005992362a6b69730fc5071"
   }
 }

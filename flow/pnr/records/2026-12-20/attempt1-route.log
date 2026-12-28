@@ -1,0 +1,474 @@
+OpenROAD 26Q3-1510-g6cb3f2b704 
+Features included (+) or not (-): +GPU +GUI +Python
+This program is licensed under the BSD-3 license. See the LICENSE file for details.
+Components of this program may be licensed under more restrictive licenses which must be honored.
+[INFO ORD-0030] Using 8 thread(s).
+[INFO GRT-0020] Min routing layer: met1
+[INFO GRT-0021] Max routing layer: met5
+[INFO GRT-0022] Global adjustment: 0%
+[INFO GRT-0023] Grid origin: (0, 0)
+[INFO GRT-0088] Layer li1     Track-Pitch = 0.4600  line-2-Via Pitch: 0.3400
+[INFO GRT-0088] Layer met1    Track-Pitch = 0.3400  line-2-Via Pitch: 0.3400
+[INFO GRT-0088] Layer met2    Track-Pitch = 0.4600  line-2-Via Pitch: 0.3500
+[INFO GRT-0088] Layer met3    Track-Pitch = 0.6800  line-2-Via Pitch: 0.6150
+[INFO GRT-0088] Layer met4    Track-Pitch = 0.9200  line-2-Via Pitch: 1.0400
+[INFO GRT-0088] Layer met5    Track-Pitch = 3.4000  line-2-Via Pitch: 3.1100
+[INFO GRT-0003] Macros: 0
+[INFO GRT-0004] Blockages: 458975
+[INFO GRT-0019] Found 3244 clock nets.
+[INFO GRT-0001] Minimum degree: 2
+[INFO GRT-0002] Maximum degree: 295
+
+[INFO GRT-0053] Routing resources analysis:
+          Routing      Original      Derated      Resource
+Layer     Direction    Resources     Resources    Reduction (%)
+---------------------------------------------------------------
+li1        Vertical            0             0          0.00%
+met1       Horizontal     965978        965978          0.00%
+met2       Vertical       825320        825320          0.00%
+met3       Horizontal     615259        615259          0.00%
+met4       Vertical       408518        408518          0.00%
+met5       Horizontal      89948         89948          0.00%
+---------------------------------------------------------------
+
+[INFO GRT-0101] Running extra iterations to remove congestion.
+[INFO GRT-0102] Start extra iteration 1/50
+[INFO GRT-0102] Start extra iteration 2/50
+[INFO GRT-0102] Start extra iteration 3/50
+[INFO GRT-0102] Start extra iteration 4/50
+[INFO GRT-0197] Via related to pin nodes: 730524
+[INFO GRT-0198] Via related Steiner nodes: 14293
+[INFO GRT-0199] Via filling finished.
+[INFO GRT-0111] Final number of vias: 917321
+[INFO GRT-0112] Final usage 3D: 3373276
+
+[INFO GRT-0096] Final congestion report:
+Layer         Resource        Demand        Usage (%)    Max H / Max V / Total Congestion
+---------------------------------------------------------------------------------------
+li1                  0             0            0.00%             0 /  0 /  0
+met1            965978        301157           31.18%             0 /  0 /  0
+met2            825320        290822           35.24%             0 /  0 /  0
+met3            615259          6473            1.05%             0 /  0 /  0
+met4            408518         22861            5.60%             0 /  0 /  0
+met5             89948             0            0.00%             0 /  0 /  0
+---------------------------------------------------------------------------------------
+Total          2905023        621313           21.39%             0 /  0 /  0
+
+[INFO GRT-0018] Total wirelength: 6315218 um
+[INFO GRT-0014] Routed nets: 127941
+[INFO GRT-0303] Global routing runtime = 00:00:17
+[INFO DRT-0149] Reading tech and libs.
+[WARNING DRT-0349] LEF58_ENCLOSURE with no CUTCLASS is not supported. Skipping for layer mcon
+[WARNING DRT-0349] LEF58_ENCLOSURE with no CUTCLASS is not supported. Skipping for layer mcon
+[WARNING DRT-0349] LEF58_ENCLOSURE with no CUTCLASS is not supported. Skipping for layer via
+[WARNING DRT-0349] LEF58_ENCLOSURE with no CUTCLASS is not supported. Skipping for layer via
+[WARNING DRT-0349] LEF58_ENCLOSURE with no CUTCLASS is not supported. Skipping for layer via2
+[WARNING DRT-0349] LEF58_ENCLOSURE with no CUTCLASS is not supported. Skipping for layer via2
+[WARNING DRT-0349] LEF58_ENCLOSURE with no CUTCLASS is not supported. Skipping for layer via3
+[WARNING DRT-0349] LEF58_ENCLOSURE with no CUTCLASS is not supported. Skipping for layer via3
+[WARNING DRT-0349] LEF58_ENCLOSURE with no CUTCLASS is not supported. Skipping for layer via4
+[WARNING DRT-0349] LEF58_ENCLOSURE with no CUTCLASS is not supported. Skipping for layer via4
+
+Units:                1000
+Number of layers:     13
+Number of macros:     437
+Number of vias:       29
+Number of viarulegen: 25
+
+[INFO DRT-0150] Reading design.
+[WARNING DRT-0120] Large net PSTRB[0] has 103 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net PWDATA[0] has 295 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net PWDATA[1] has 295 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net PWDATA[2] has 292 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net PWDATA[3] has 291 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net PWDATA[4] has 291 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net PWDATA[5] has 291 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net PWDATA[6] has 291 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net PWDATA[7] has 291 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_host/u_tx_fifo/_00394_ has 153 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_le_be/u_sync/_10902_ has 173 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_le_be/u_sync/_10908_ has 147 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_le_be/u_sync/_15463_ has 137 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/_19897_ has 184 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/_19903_ has 139 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_sync/_0856_ has 208 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_host/u_tx_fifo/net2146 has 208 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_host/u_regs/net2190 has 132 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_host/u_regs/net2189 has 162 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2239 has 221 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_rxa/net2232 has 102 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_host/u_tx_fifo/net2370 has 203 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_le_be/u_sync/net2409 has 153 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_host/u_rx_fifo/net2437 has 113 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_host/u_tx_fifo/net2435 has 105 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_host/u_rx_fifo/net2454 has 215 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_host/u_rx_fifo/net2456 has 114 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_host/u_rx_fifo/net2466 has 106 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2539 has 104 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2538 has 105 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2546 has 108 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net net2549 has 206 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_le_be/u_sync/net2560 has 112 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2563 has 217 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_le_be/u_sync/net2566 has 109 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_le_be/u_sync/net2565 has 111 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_le_be/u_sync/net2574 has 219 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_le_be/u_sync/net2573 has 103 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2571 has 136 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2570 has 113 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_le_be/u_sync/net2579 has 231 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2577 has 117 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2584 has 123 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2594 has 101 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2593 has 129 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_le_be/u_sync/net2607 has 111 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2602 has 125 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_le_be/u_sync/net2715 has 155 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_sync/net2669 has 282 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2695 has 181 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2685 has 101 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2684 has 173 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2694 has 172 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_le_be/u_sync/net2720 has 201 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_le_be/u_sync/net2727 has 206 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_host/net2789 has 209 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_le_be/u_pkt/net1610 has 115 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net net2543 has 168 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_rx_integ/net2666 has 112 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_le_be/u_sync/net2194 has 186 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2207 has 133 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2240 has 101 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_le_be/u_pkt/net2324 has 101 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2402 has 206 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_host/u_rx_fifo/net2467 has 108 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_rx_hist/net2484 has 102 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_rx_hist/net2494 has 103 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_rx_hist/net2497 has 102 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_rx_hist/net2501 has 203 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_rx_hist/net2502 has 220 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_rx_hist/net2504 has 110 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_rx_hist/net2505 has 102 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_rx_hist/net2507 has 222 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_rx_hist/net2509 has 102 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_rx_hist/net2516 has 104 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_rx_hist/net2518 has 101 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_rx_hist/net2519 has 103 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_rx_hist/net2528 has 176 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_oq_be/u_corr/net2690 has 101 pins which may impact routing performance. Consider optimization.
+[WARNING DRT-0120] Large net u_le_be/u_sync/net2732 has 176 pins which may impact routing performance. Consider optimization.
+
+Design:                   baseband_top
+Die area:                 ( 0 0 ) ( 1746510 1746510 )
+Number of track patterns: 12
+Number of DEF vias:       0
+Number of components:     170254
+Number of terminals:      148
+Number of snets:          2
+Number of nets:           128110
+
+[INFO DRT-0167] List of default vias:
+  Layer via
+    default via: M1M2_PR
+  Layer via2
+    default via: M2M3_PR
+  Layer via3
+    default via: M3M4_PR
+  Layer via4
+    default via: M4M5_PR
+[INFO DRT-0162] Library cell analysis.
+[INFO DRT-0163] Instance analysis.
+  Complete 100000 instances.
+[INFO DRT-0164] Number of unique instances = 216.
+[INFO DRT-0168] Init region query.
+[INFO DRT-0018]   Complete 100000 insts.
+[INFO DRT-0024]   Complete FR_MASTERSLICE.
+[INFO DRT-0024]   Complete licon.
+[INFO DRT-0024]   Complete li1.
+[INFO DRT-0024]   Complete mcon.
+[INFO DRT-0024]   Complete met1.
+[INFO DRT-0024]   Complete via.
+[INFO DRT-0024]   Complete met2.
+[INFO DRT-0024]   Complete via2.
+[INFO DRT-0024]   Complete met3.
+[INFO DRT-0024]   Complete via3.
+[INFO DRT-0024]   Complete met4.
+[INFO DRT-0024]   Complete via4.
+[INFO DRT-0024]   Complete met5.
+[INFO DRT-0033] FR_MASTERSLICE shape region query size = 0.
+[INFO DRT-0033] licon shape region query size = 0.
+[INFO DRT-0033] li1 shape region query size = 3513326.
+[INFO DRT-0033] mcon shape region query size = 0.
+[INFO DRT-0033] met1 shape region query size = 673652.
+[INFO DRT-0033] via shape region query size = 201615.
+[INFO DRT-0033] met2 shape region query size = 121115.
+[INFO DRT-0033] via2 shape region query size = 161292.
+[INFO DRT-0033] met3 shape region query size = 120969.
+[INFO DRT-0033] via3 shape region query size = 161292.
+[INFO DRT-0033] met4 shape region query size = 48451.
+[INFO DRT-0033] via4 shape region query size = 8001.
+[INFO DRT-0033] met5 shape region query size = 8253.
+[INFO DRT-0165] Start pin access.
+[INFO DRT-0076]   Complete 1000 pins.
+[INFO DRT-0078]   Complete 1723 pins.
+[INFO DRT-0079]   Complete 100 unique inst patterns.
+[INFO DRT-0079]   Complete 200 unique inst patterns.
+[INFO DRT-0081]   Complete 216 unique inst patterns.
+[INFO DRT-0082]   Complete 10000 groups.
+[INFO DRT-0082]   Complete 20000 groups.
+[INFO DRT-0082]   Complete 30000 groups.
+[INFO DRT-0082]   Complete 40000 groups.
+[INFO DRT-0082]   Complete 50000 groups.
+[INFO DRT-0082]   Complete 60000 groups.
+[INFO DRT-0082]   Complete 70000 groups.
+[INFO DRT-0082]   Complete 80000 groups.
+[INFO DRT-0082]   Complete 90000 groups.
+[INFO DRT-0084]   Complete 95703 groups.
+#scanned instances     = 170254
+#unique  instances     = 216
+#stdCellGenAp          = 6315
+#stdCellValidPlanarAp  = 71
+#stdCellValidViaAp     = 4935
+#stdCellPinNoAp        = 0
+#stdCellPinCnt         = 437932
+#instTermValidViaApCnt = 0
+#macroGenAp            = 0
+#macroValidPlanarAp    = 0
+#macroValidViaAp       = 0
+#macroNoAp             = 0
+[INFO DRT-0166] Complete pin access.
+[INFO DRT-0267] cpu time = 00:16:54, elapsed time = 00:02:08, memory = 1936.64 (MB), peak = 2028.95 (MB)
+[INFO DRT-0156] guideIn read 100000 guides.
+[INFO DRT-0156] guideIn read 200000 guides.
+[INFO DRT-0156] guideIn read 300000 guides.
+[INFO DRT-0156] guideIn read 400000 guides.
+[INFO DRT-0156] guideIn read 500000 guides.
+[INFO DRT-0156] guideIn read 600000 guides.
+[INFO DRT-0156] guideIn read 700000 guides.
+[INFO DRT-0156] guideIn read 800000 guides.
+[INFO DRT-0156] guideIn read 900000 guides.
+
+[INFO DRT-0157] Number of guides:     959797
+
+[INFO DRT-0169] Post process guides.
+[INFO DRT-0176] GCELLGRID X 0 DO 253 STEP 6900 ;
+[INFO DRT-0177] GCELLGRID Y 0 DO 253 STEP 6900 ;
+[INFO DRT-0026]   Complete 100000 origin guides.
+[INFO DRT-0026]   Complete 200000 origin guides.
+[INFO DRT-0026]   Complete 300000 origin guides.
+[INFO DRT-0026]   Complete 400000 origin guides.
+[INFO DRT-0026]   Complete 500000 origin guides.
+[INFO DRT-0026]   Complete 600000 origin guides.
+[INFO DRT-0026]   Complete 700000 origin guides.
+[INFO DRT-0026]   Complete 800000 origin guides.
+[INFO DRT-0026]   Complete 900000 origin guides.
+[INFO DRT-0028]   Complete FR_MASTERSLICE.
+[INFO DRT-0028]   Complete licon.
+[INFO DRT-0028]   Complete li1.
+[INFO DRT-0028]   Complete mcon.
+[INFO DRT-0028]   Complete met1.
+[INFO DRT-0028]   Complete via.
+[INFO DRT-0028]   Complete met2.
+[INFO DRT-0028]   Complete via2.
+[INFO DRT-0028]   Complete met3.
+[INFO DRT-0028]   Complete via3.
+[INFO DRT-0028]   Complete met4.
+[INFO DRT-0028]   Complete via4.
+[INFO DRT-0028]   Complete met5.
+  complete 100000 nets.
+[INFO DRT-0178] Init guide query.
+[INFO DRT-0029]   Complete 100000 nets (guide).
+[INFO DRT-0035]   Complete FR_MASTERSLICE (guide).
+[INFO DRT-0035]   Complete licon (guide).
+[INFO DRT-0035]   Complete li1 (guide).
+[INFO DRT-0035]   Complete mcon (guide).
+[INFO DRT-0035]   Complete met1 (guide).
+[INFO DRT-0035]   Complete via (guide).
+[INFO DRT-0035]   Complete met2 (guide).
+[INFO DRT-0035]   Complete via2 (guide).
+[INFO DRT-0035]   Complete met3 (guide).
+[INFO DRT-0035]   Complete via3 (guide).
+[INFO DRT-0035]   Complete met4 (guide).
+[INFO DRT-0035]   Complete via4 (guide).
+[INFO DRT-0035]   Complete met5 (guide).
+[INFO DRT-0036] FR_MASTERSLICE guide region query size = 0.
+[INFO DRT-0036] licon guide region query size = 0.
+[INFO DRT-0036] li1 guide region query size = 348904.
+[INFO DRT-0036] mcon guide region query size = 0.
+[INFO DRT-0036] met1 guide region query size = 301717.
+[INFO DRT-0036] via guide region query size = 0.
+[INFO DRT-0036] met2 guide region query size = 152585.
+[INFO DRT-0036] via2 guide region query size = 0.
+[INFO DRT-0036] met3 guide region query size = 2711.
+[INFO DRT-0036] via3 guide region query size = 0.
+[INFO DRT-0036] met4 guide region query size = 1281.
+[INFO DRT-0036] via4 guide region query size = 0.
+[INFO DRT-0036] met5 guide region query size = 0.
+[INFO DRT-0179] Init gr pin query.
+[INFO DRT-0267] cpu time = 00:00:04, elapsed time = 00:00:02, memory = 2292.92 (MB), peak = 2291.20 (MB)
+[INFO DRT-0245] skipped writing guide updates to database.
+[INFO DRT-0181] Start track assignment.
+[INFO DRT-0184] Done with 502770 vertical wires in 6 frboxes and 304428 horizontal wires in 6 frboxes.
+[INFO DRT-0186] Done with 73093 vertical wires in 6 frboxes and 111093 horizontal wires in 6 frboxes.
+[INFO DRT-0182] Complete track assignment.
+[INFO DRT-0267] cpu time = 00:00:55, elapsed time = 00:00:15, memory = 3533.76 (MB), peak = 3753.73 (MB)
+[INFO DRT-0187] Start routing data preparation.
+[INFO DRT-0267] cpu time = 00:00:00, elapsed time = 00:00:00, memory = 3533.76 (MB), peak = 3753.73 (MB)
+[INFO DRT-0194] Start detail routing.
+[INFO DRT-0195] Start 0th optimization iteration.
+    Completing 10% with 0 violations.
+    elapsed time = 00:00:47, memory = 4215.73 (MB).
+    Completing 20% with 0 violations.
+    elapsed time = 00:02:24, memory = 5651.45 (MB).
+    Completing 30% with 35114 violations.
+    elapsed time = 00:02:59, memory = 5992.38 (MB).
+    Completing 40% with 35114 violations.
+    elapsed time = 00:05:01, memory = 6137.76 (MB).
+    Completing 50% with 35114 violations.
+    elapsed time = 00:06:08, memory = 6347.07 (MB).
+    Completing 60% with 71298 violations.
+    elapsed time = 00:07:06, memory = 6528.10 (MB).
+    Completing 70% with 71298 violations.
+    elapsed time = 00:08:53, memory = 6633.13 (MB).
+    Completing 80% with 106258 violations.
+    elapsed time = 00:09:38, memory = 6767.12 (MB).
+    Completing 90% with 106258 violations.
+    elapsed time = 00:11:36, memory = 6954.97 (MB).
+    Completing 100% with 142024 violations.
+    elapsed time = 00:13:10, memory = 6987.58 (MB).
+[INFO DRT-0199]   Number of violations = 154889.
+Viol/Layer         li1   mcon   met1    via   met2   via2   met3   met4
+Cut Spacing          0    337      0      8      0      3      0      0
+Metal Spacing        0      0  23609      0   7023      0    161      4
+Min Hole             0      0     30      0      8      0      0      0
+Recheck            128      0   8747      0   3736      0    127    127
+Short                0     30  94983    151  15527      5     42    103
+[INFO DRT-0267] cpu time = 01:41:12, elapsed time = 00:13:15, memory = 6994.48 (MB), peak = 7173.90 (MB)
+Total wire length = 4627195 um.
+Total wire length on LAYER li1 = 0 um.
+Total wire length on LAYER met1 = 2193070 um.
+Total wire length on LAYER met2 = 2094050 um.
+Total wire length on LAYER met3 = 172179 um.
+Total wire length on LAYER met4 = 167895 um.
+Total wire length on LAYER met5 = 0 um.
+Total number of vias = 1000343.
+Up-via summary (total 1000343):
+
+--------------------------
+ FR_MASTERSLICE          0
+            li1     441683
+           met1     526082
+           met2      28494
+           met3       4084
+           met4          0
+--------------------------
+               1000343
+
+
+[INFO DRT-0195] Start 1st optimization iteration.
+    Completing 10% with 154889 violations.
+    elapsed time = 00:01:08, memory = 7054.89 (MB).
+    Completing 20% with 154889 violations.
+    elapsed time = 00:03:34, memory = 7200.54 (MB).
+    Completing 30% with 141588 violations.
+    elapsed time = 00:04:11, memory = 7065.54 (MB).
+    Completing 40% with 141588 violations.
+    elapsed time = 00:05:52, memory = 7190.71 (MB).
+    Completing 50% with 141588 violations.
+    elapsed time = 00:07:15, memory = 7231.52 (MB).
+    Completing 60% with 126870 violations.
+    elapsed time = 00:08:10, memory = 7408.30 (MB).
+    Completing 70% with 126870 violations.
+    elapsed time = 00:11:03, memory = 7220.93 (MB).
+    Completing 80% with 112487 violations.
+    elapsed time = 00:12:08, memory = 7186.57 (MB).
+    Completing 90% with 112487 violations.
+    elapsed time = 00:14:06, memory = 7311.66 (MB).
+    Completing 100% with 97656 violations.
+    elapsed time = 00:15:40, memory = 7120.43 (MB).
+[INFO DRT-0199]   Number of violations = 97665.
+Viol/Layer        mcon   met1    via   met2   met3   met4
+Cut Spacing        405      0      5      0      0      0
+Metal Spacing        0  18049      0   4015     26      0
+Min Hole             0      7      0      2      0      0
+NS Metal             0      1      0      0      0      0
+Recheck              0      8      0      1      0      0
+Short                0  68280     20   6820     20      6
+[INFO DRT-0267] cpu time = 01:51:36, elapsed time = 00:15:46, memory = 7121.23 (MB), peak = 7451.50 (MB)
+Total wire length = 4585291 um.
+Total wire length on LAYER li1 = 0 um.
+Total wire length on LAYER met1 = 2145765 um.
+Total wire length on LAYER met2 = 2073771 um.
+Total wire length on LAYER met3 = 195951 um.
+Total wire length on LAYER met4 = 169803 um.
+Total wire length on LAYER met5 = 0 um.
+Total number of vias = 985198.
+Up-via summary (total 985198):
+
+-------------------------
+ FR_MASTERSLICE         0
+            li1    441310
+           met1    513313
+           met2     26609
+           met3      3966
+           met4         0
+-------------------------
+               985198
+
+
+[INFO DRT-0195] Start 2nd optimization iteration.
+    Completing 10% with 97665 violations.
+    elapsed time = 00:00:55, memory = 7164.80 (MB).
+    Completing 20% with 97665 violations.
+    elapsed time = 00:02:45, memory = 7169.13 (MB).
+    Completing 30% with 96544 violations.
+    elapsed time = 00:03:31, memory = 7210.96 (MB).
+    Completing 40% with 96544 violations.
+    elapsed time = 00:05:21, memory = 7179.80 (MB).
+    Completing 50% with 96544 violations.
+    elapsed time = 00:07:10, memory = 7180.68 (MB).
+    Completing 60% with 94412 violations.
+    elapsed time = 00:08:04, memory = 7323.84 (MB).
+    Completing 70% with 94412 violations.
+    elapsed time = 00:09:44, memory = 7284.99 (MB).
+    Completing 80% with 92983 violations.
+    elapsed time = 00:10:20, memory = 7264.86 (MB).
+    Completing 90% with 92983 violations.
+    elapsed time = 00:11:54, memory = 7401.14 (MB).
+    Completing 100% with 91450 violations.
+    elapsed time = 00:13:06, memory = 7221.84 (MB).
+[INFO DRT-0199]   Number of violations = 91454.
+Viol/Layer        mcon   met1    via   met2   met3   met4
+Cut Spacing        374      0      0      0      0      0
+Metal Spacing        0  16895      0   3722     44      3
+Min Hole             0      1      0      2      0      0
+Recheck              0      4      0      0      0      0
+Short                0  63959      9   6398     33     10
+[INFO DRT-0267] cpu time = 01:37:58, elapsed time = 00:13:11, memory = 7221.90 (MB), peak = 7451.50 (MB)
+Total wire length = 4575512 um.
+Total wire length on LAYER li1 = 0 um.
+Total wire length on LAYER met1 = 2135523 um.
+Total wire length on LAYER met2 = 2070380 um.
+Total wire length on LAYER met3 = 199470 um.
+Total wire length on LAYER met4 = 170138 um.
+Total wire length on LAYER met5 = 0 um.
+Total number of vias = 980881.
+Up-via summary (total 980881):
+
+-------------------------
+ FR_MASTERSLICE         0
+            li1    441329
+           met1    509734
+           met2     25904
+           met3      3914
+           met4         0
+-------------------------
+               980881
+
+
+[INFO DRT-0195] Start 3rd optimization iteration.
+    Completing 10% with 91454 violations.
+    elapsed time = 00:00:51, memory = 7264.20 (MB).
+    Completing 20% with 91454 violations.
+    elapsed time = 00:02:50, memory = 7242.62 (MB).
+    Completing 30% with 73085 violations.
+    elapsed time = 00:03:16, memory = 7222.03 (MB).

@@ -1,0 +1,119 @@
+OpenROAD 26Q3-1510-g6cb3f2b704 
+Features included (+) or not (-): +GPU +GUI +Python
+This program is licensed under the BSD-3 license. See the LICENSE file for details.
+Components of this program may be licensed under more restrictive licenses which must be honored.
+[INFO ODB-0227] LEF file: /home/loom/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef, created 14 layers, 25 vias
+[WARNING ODB-0220] WARNING (LEFPARS-2008): NOWIREEXTENSIONATPIN statement is obsolete in version 5.6 or later.
+The NOWIREEXTENSIONATPIN statement will be ignored. See file /home/loom/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef at line 2.
+
+[INFO ODB-0227] LEF file: /home/loom/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef, created 437 library cells
+KLT_WIRE_LOAD_SESSION 26Q3-1510-g6cb3f2b704
+===KLT_STA_SETUP_VIOLATIONS_BEGIN===
+max_delay/setup group clk
+
+                                     Required  Actual
+Endpoint                               Delay   Delay   Slack
+------------------------------------------------------------
+u_oq_be/u_corr/_52609_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   40.85  -10.44 (VIOLATED)
+u_oq_be/u_corr/_52610_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   40.85  -10.44 (VIOLATED)
+u_oq_be/u_corr/_52611_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   40.85  -10.44 (VIOLATED)
+u_oq_be/u_corr/_52612_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   40.85  -10.44 (VIOLATED)
+u_oq_be/u_corr/_52613_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   40.85  -10.44 (VIOLATED)
+u_oq_be/u_corr/_52614_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   40.85  -10.44 (VIOLATED)
+u_oq_be/u_corr/_52615_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   40.85  -10.44 (VIOLATED)
+u_oq_be/u_corr/_52616_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   40.85  -10.44 (VIOLATED)
+u_oq_be/u_corr/_52617_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   40.85  -10.44 (VIOLATED)
+u_oq_be/u_corr/_52618_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   40.85  -10.44 (VIOLATED)
+u_oq_be/u_corr/_52619_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   40.85  -10.44 (VIOLATED)
+u_oq_be/u_corr/_52620_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   40.85  -10.44 (VIOLATED)
+u_oq_be/u_corr/_52621_/D (sky130_fd_sc_hd__edfxtp_1)   30.64   40.85  -10.21 (VIOLATED)
+u_oq_be/u_corr/_52622_/D (sky130_fd_sc_hd__edfxtp_1)   30.64   40.85  -10.21 (VIOLATED)
+u_oq_be/u_corr/_52623_/D (sky130_fd_sc_hd__edfxtp_1)   30.64   40.84  -10.19 (VIOLATED)
+u_oq_be/u_corr/_52601_/D (sky130_fd_sc_hd__edfxtp_1)   30.64   40.56   -9.92 (VIOLATED)
+u_oq_be/u_corr/_52602_/D (sky130_fd_sc_hd__edfxtp_1)   30.64   40.56   -9.92 (VIOLATED)
+u_oq_be/u_corr/_52603_/D (sky130_fd_sc_hd__edfxtp_1)   30.64   40.56   -9.92 (VIOLATED)
+u_oq_be/u_corr/_52604_/D (sky130_fd_sc_hd__edfxtp_1)   30.64   40.56   -9.92 (VIOLATED)
+u_oq_be/u_corr/_52605_/D (sky130_fd_sc_hd__edfxtp_1)   30.64   40.56   -9.92 (VIOLATED)
+u_oq_be/u_corr/_52606_/D (sky130_fd_sc_hd__edfxtp_1)   30.64   40.56   -9.92 (VIOLATED)
+u_oq_be/u_corr/_52607_/D (sky130_fd_sc_hd__edfxtp_1)   30.64   40.56   -9.92 (VIOLATED)
+u_oq_be/u_corr/_52608_/D (sky130_fd_sc_hd__edfxtp_1)   30.64   40.56   -9.92 (VIOLATED)
+u_oq_be/u_corr/_52825_/D (sky130_fd_sc_hd__edfxtp_1)   30.42   40.08   -9.65 (VIOLATED)
+u_oq_be/u_corr/_52826_/D (sky130_fd_sc_hd__edfxtp_1)   30.50   39.96   -9.46 (VIOLATED)
+u_oq_be/u_corr/_52827_/D (sky130_fd_sc_hd__edfxtp_1)   30.51   39.52   -9.01 (VIOLATED)
+u_oq_be/u_corr/_52583_/D (sky130_fd_sc_hd__edfxtp_1)   30.65   38.75   -8.10 (VIOLATED)
+u_oq_be/u_corr/_52597_/D (sky130_fd_sc_hd__edfxtp_1)   30.65   38.69   -8.04 (VIOLATED)
+u_oq_be/u_corr/_52581_/D (sky130_fd_sc_hd__edfxtp_1)   30.65   38.67   -8.02 (VIOLATED)
+u_oq_be/u_corr/_52584_/D (sky130_fd_sc_hd__edfxtp_1)   30.65   38.67   -8.02 (VIOLATED)
+u_oq_be/u_corr/_52585_/D (sky130_fd_sc_hd__edfxtp_1)   30.42   38.43   -8.01 (VIOLATED)
+u_oq_be/u_corr/_52582_/D (sky130_fd_sc_hd__edfxtp_1)   30.65   38.65   -8.01 (VIOLATED)
+u_oq_be/u_corr/_52595_/D (sky130_fd_sc_hd__edfxtp_1)   30.43   38.43   -8.00 (VIOLATED)
+u_oq_be/u_corr/_52580_/D (sky130_fd_sc_hd__edfxtp_1)   30.43   38.43   -8.00 (VIOLATED)
+u_oq_be/u_corr/_52579_/D (sky130_fd_sc_hd__edfxtp_1)   30.43   38.43   -8.00 (VIOLATED)
+u_oq_be/u_corr/_52596_/D (sky130_fd_sc_hd__edfxtp_1)   30.43   38.43   -8.00 (VIOLATED)
+u_oq_be/u_corr/_52594_/D (sky130_fd_sc_hd__edfxtp_1)   30.43   38.43   -8.00 (VIOLATED)
+u_oq_be/u_corr/_52598_/D (sky130_fd_sc_hd__edfxtp_1)   30.43   38.43   -8.00 (VIOLATED)
+u_oq_be/u_corr/_52599_/D (sky130_fd_sc_hd__edfxtp_1)   30.43   38.43   -8.00 (VIOLATED)
+u_oq_be/u_corr/_52828_/D (sky130_fd_sc_hd__edfxtp_1)   30.31   38.29   -7.98 (VIOLATED)
+u_oq_be/u_corr/_52593_/D (sky130_fd_sc_hd__edfxtp_1)   30.62   38.21   -7.58 (VIOLATED)
+u_oq_be/u_corr/_52588_/D (sky130_fd_sc_hd__edfxtp_1)   30.62   38.20   -7.58 (VIOLATED)
+u_oq_be/u_corr/_52590_/D (sky130_fd_sc_hd__edfxtp_1)   30.62   38.20   -7.58 (VIOLATED)
+u_oq_be/u_corr/_52587_/D (sky130_fd_sc_hd__edfxtp_1)   30.62   38.14   -7.52 (VIOLATED)
+u_oq_be/u_corr/_52591_/D (sky130_fd_sc_hd__edfxtp_1)   30.62   38.14   -7.51 (VIOLATED)
+u_oq_be/u_corr/_52586_/D (sky130_fd_sc_hd__edfxtp_1)   30.62   38.12   -7.50 (VIOLATED)
+u_oq_be/u_corr/_52589_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   37.82   -7.41 (VIOLATED)
+u_oq_be/u_corr/_52592_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   37.82   -7.41 (VIOLATED)
+u_oq_be/u_corr/_52600_/D (sky130_fd_sc_hd__edfxtp_1)   30.43   37.69   -7.27 (VIOLATED)
+u_oq_be/u_corr/_52578_/D (sky130_fd_sc_hd__edfxtp_1)   30.44   37.51   -7.07 (VIOLATED)
+u_oq_be/u_corr/_52829_/D (sky130_fd_sc_hd__edfxtp_1)   30.39   37.41   -7.02 (VIOLATED)
+u_le_be/u_pkt/_23030_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   31.82   -1.42 (VIOLATED)
+u_le_be/u_pkt/_23029_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   31.76   -1.35 (VIOLATED)
+u_le_be/u_pkt/_23031_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   31.56   -1.15 (VIOLATED)
+u_le_be/u_pkt/_23028_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   31.53   -1.12 (VIOLATED)
+u_le_be/u_pkt/_23033_/D (sky130_fd_sc_hd__edfxtp_1)   30.64   31.73   -1.09 (VIOLATED)
+u_le_be/u_pkt/_23036_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   31.48   -1.07 (VIOLATED)
+u_le_be/u_pkt/_23032_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   31.47   -1.06 (VIOLATED)
+u_le_be/u_pkt/_23035_/D (sky130_fd_sc_hd__edfxtp_1)   30.70   31.70   -1.01 (VIOLATED)
+u_le_be/u_pkt/_23034_/D (sky130_fd_sc_hd__edfxtp_1)   30.70   31.66   -0.96 (VIOLATED)
+u_le_be/u_pkt/_23027_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   31.17   -0.77 (VIOLATED)
+u_le_be/u_pkt/_23026_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   31.10   -0.69 (VIOLATED)
+u_le_be/u_pkt/_23025_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   31.01   -0.61 (VIOLATED)
+u_le_be/u_pkt/_23022_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   30.85   -0.44 (VIOLATED)
+u_le_be/u_pkt/_23023_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   30.84   -0.44 (VIOLATED)
+u_le_be/u_pkt/_23024_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   30.81   -0.41 (VIOLATED)
+u_le_be/u_pkt/_23021_/D (sky130_fd_sc_hd__edfxtp_1)   30.41   30.47   -0.06 (VIOLATED)
+
+===KLT_STA_SETUP_VIOLATIONS_END===
+===KLT_STA_HOLD_VIOLATIONS_BEGIN===
+No paths found.
+
+===KLT_STA_HOLD_VIOLATIONS_END===
+===KLT_STA_WORST_PATHS_BEGIN===
+PATH	max	recovery	2.6364668670453284e-8	u_host/_8_/Q	u_host/u_irq/_193_/RESET_B
+PATH	max	setup	-1.0442132492016754e-8	u_oq_be/u_corr/_52940_/Q	u_oq_be/u_corr/_52609_/D
+PATH	min	removal	2.985301450486588e-10	u_host/_8_/Q	u_host/u_irq/_186_/RESET_B
+PATH	min	hold	6.489461745751157e-10	u_rx_cordic/_10647_/Q	u_rx_cordic/_10644_/D
+===KLT_STA_WORST_PATHS_END===
+===KLT_STA_CONSTRAINT_COMPLETENESS_BEGIN===
+CHECK	unconstrained_endpoints	2376
+ITEM	unconstrained_endpoints	PRDATA[0]
+ITEM	unconstrained_endpoints	PRDATA[10]
+ITEM	unconstrained_endpoints	PRDATA[11]
+ITEM	unconstrained_endpoints	PRDATA[12]
+ITEM	unconstrained_endpoints	PRDATA[13]
+ITEM	unconstrained_endpoints	PRDATA[14]
+ITEM	unconstrained_endpoints	PRDATA[15]
+ITEM	unconstrained_endpoints	PRDATA[16]
+ITEM	unconstrained_endpoints	PRDATA[17]
+ITEM	unconstrained_endpoints	PRDATA[18]
+ITEM	unconstrained_endpoints	PRDATA[19]
+ITEM	unconstrained_endpoints	PRDATA[1]
+ITEM	unconstrained_endpoints	PRDATA[20]
+ITEM	unconstrained_endpoints	PRDATA[21]
+ITEM	unconstrained_endpoints	PRDATA[22]
+ITEM	unconstrained_endpoints	PRDATA[23]
+ITEM	unconstrained_endpoints	PRDATA[24]
+ITEM	unconstrained_endpoints	PRDATA[25]
+ITEM	unconstrained_endpoints	PRDATA[26]
+ITEM	unconstrained_endpoints	PRDATA[27]
+CHECK	unclocked_registers	0
+===KLT_STA_CONSTRAINT_COMPLETENESS_END===

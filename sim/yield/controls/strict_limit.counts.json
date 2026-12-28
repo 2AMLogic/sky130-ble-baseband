@@ -1,0 +1,45 @@
+{
+  "measurements": [
+    {
+      "name": "boundary",
+      "criteria": [
+        {
+          "name": "observed_at_strict_limit",
+          "unit": "packet",
+          "numerator": 1,
+          "denominator": 100,
+          "statistic": "observed",
+          "comparator": "<",
+          "threshold": 0.01
+        },
+        {
+          "name": "observed_at_inclusive_limit",
+          "unit": "packet",
+          "numerator": 1,
+          "denominator": 100,
+          "statistic": "observed",
+          "comparator": "<=",
+          "threshold": 0.01
+        },
+        {
+          "name": "upper_bound_at_strict_limit",
+          "unit": "packet",
+          "numerator": 0,
+          "denominator": 1000,
+          "statistic": "upper_bound",
+          "comparator": "<",
+          "threshold": 0.0036820838968658065
+        },
+        {
+          "name": "upper_bound_at_inclusive_limit",
+          "unit": "packet",
+          "numerator": 0,
+          "denominator": 1000,
+          "statistic": "upper_bound",
+          "comparator": "<=",
+          "threshold": 0.0036820838968658065
+        }
+      ]
+    }
+  ]
+}

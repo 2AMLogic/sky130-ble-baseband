@@ -1,0 +1,15 @@
+(DELAYFILE
+ (SDFVERSION "3.0")
+ (DESIGN "repro")
+ (DIVIDER .)
+ (TIMESCALE 1ns)
+ (CELL
+  (CELLTYPE "top")
+  (INSTANCE)
+  (DELAY
+   (ABSOLUTE
+    (INTERCONNECT u_host\/_6_.Y u_host\/u_irq\/_093_.B1 (0.008:0.008:0.008) (0.008:0.008:0.008))
+   )
+  )
+ )
+)

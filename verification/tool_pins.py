@@ -22,6 +22,15 @@ repo cannot edit them to satisfy the check, not because they happen to be
 clean today. Unpinned mentions are not
 pins and are never flagged: `pip install klayout-tools`,
 `klayout-tools[yield]`, `2AMLogic/klayout-tools@<sha>`.
+
+Recorded provenance is not a pin either (issue #372): the P&R run records
+under `flow/pnr/records/` and the committed P&R report's own
+`klt_reinstall_spec` name the klt build that made evidence already
+committed. A bump leaves them as the run wrote them -- rewriting them to the
+pin would falsify the provenance of a run another build made -- so they are
+never compared with the pin. The exemption is that directory and that one
+field, nothing wider: a stale literal in any other line of the same report
+still fails.
 """
 
 import fnmatch
@@ -53,11 +62,29 @@ _EXCLUDED_PREFIXES = (".loom/", ".claude/")
 _EXCLUDED_FILES = ("verification/tests/test_tool_pins.py",)
 _EXCLUDED_GLOBS = ("manifests/*.signoff.json",)
 
+# Recorded provenance of runs already committed: the P&R run records, and the
+# one field of the portable P&R report that names the build to reinstall. The
+# report is matched by field, not by path, so an active command pasted into
+# any other line of it is still held to the pin.
+_RECORDED_PREFIXES = ("flow/pnr/records/",)
+_RECORDED_FIELDS = {
+    "manifests/reports/pnr.json": re.compile(r'"klt_reinstall_spec"\s*:\s*"'),
+}
+
 
 def _excluded(rel):
     return (rel.startswith(_EXCLUDED_PREFIXES)
             or rel in _EXCLUDED_FILES
             or any(fnmatch.fnmatch(rel, g) for g in _EXCLUDED_GLOBS))
+
+
+def _recorded(rel, line, start):
+    """Whether the literal at `line[start:]` is recorded provenance, not a pin."""
+    if rel.startswith(_RECORDED_PREFIXES):
+        return True
+    field = _RECORDED_FIELDS.get(rel)
+    before = field.search(line) if field else None
+    return before is not None and before.end() == start
 
 
 def _tracked_files(root):
@@ -97,14 +124,15 @@ def _expected_pin(root):
 
 
 def _audit(root=ROOT):
-    """(pin, files scanned, sites checked, problems).
+    """(pin, files scanned, sites checked, recorded sites, problems).
 
     Every mismatching site is reported, not just the first: a pin bump that
     missed one copy of the runbook command must list every remaining stale
-    literal in a single run.
+    literal in a single run. Recorded-provenance sites are counted apart and
+    never compared with the pin.
     """
     pin = _expected_pin(root)
-    problems, scanned, sites = [], 0, 0
+    problems, scanned, sites, recorded = [], 0, 0, 0
     for rel in _tracked_files(root):
         if _excluded(rel):
             continue
@@ -115,17 +143,20 @@ def _audit(root=ROOT):
         scanned += 1
         for lineno, line in enumerate(lines, 1):
             for m in _SITE.finditer(line):
+                if _recorded(rel, line, m.start()):
+                    recorded += 1
+                    continue
                 sites += 1
                 if m.group(1) != pin:
                     problems.append(
                         f"{rel}:{lineno}: klayout-tools=={m.group(1)} but "
                         f"{SIGNOFF} installs {pin}")
-    return pin, scanned, sites, problems
+    return pin, scanned, sites, recorded, problems
 
 
 def check(root=ROOT):
     """Problems with the pin literals, as messages; empty means they all match."""
-    return _audit(root)[3]
+    return _audit(root)[4]
 
 
 def main(argv, root=ROOT):
@@ -135,7 +166,7 @@ def main(argv, root=ROOT):
         return _usage(f"unknown option {a}" if a.startswith("-")
                       else f"unexpected argument {a!r}")
     try:
-        pin, scanned, sites, problems = _audit(root)
+        pin, scanned, sites, recorded, problems = _audit(root)
     except ValueError as e:
         print(f"ERROR: {e.args[0]}", file=sys.stderr)
         return 1
@@ -144,7 +175,8 @@ def main(argv, root=ROOT):
     if problems:
         return 1
     print(f"tool-pins OK: klayout-tools=={pin}: {sites} sites in {scanned} "
-          f"tracked files, all match")
+          f"tracked files, all match"
+          + (f"; {recorded} recorded historical site(s) not compared" if recorded else ""))
     return 0
 
 

@@ -1,0 +1,40 @@
+{
+  "provenance": {
+    "seed": 1,
+    "rng": "PCG64 (numpy 1.26.4)",
+    "corner_matrix": [],
+    "label": "simulated, CM-A",
+    "result_file": "sim/results/2026-11-14-1564a0ec0cfb/per.json",
+    "builder": {
+      "klayout_tools": "0.10.10",
+      "yield_source_commit": "a798840becfaaf58afc60767ee10e6721539611d"
+    }
+  },
+  "measurements": [
+    {
+      "name": "per_snr/point003",
+      "seed": "2637543250379203555",
+      "stop": {
+        "outcome": "stopped",
+        "cap": 20000
+      },
+      "criteria": [
+        {
+          "name": "per",
+          "unit": "packet",
+          "numerator": 100,
+          "denominator": 229,
+          "statistic": "upper_bound",
+          "comparator": "<",
+          "threshold": 0.01
+        }
+      ],
+      "negative_control": {
+        "unit": "packet",
+        "numerator": 100,
+        "denominator": 100,
+        "description": "out-of-spec control, CFO 800 kHz, point_index 42"
+      }
+    }
+  ]
+}

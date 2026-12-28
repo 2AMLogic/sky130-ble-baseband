@@ -339,34 +339,61 @@ is ≈ 0.2 dB, and 8-bit quantization and clipping are measurably ~0 dB.
 
 ## Item 6 statistical evidence
 
-The block manifest declares the seven sweep row IDs above as gaps in
-`klt yield` 0.9.2. The source JSON files retain the base seed (1), each
-point's seed, counts, impairments, stop reason and control flags. Treating
-each grid point's rate as one sample would grade the fraction of operating
-conditions passing and discard the trial count at each condition.
+The block manifest declares the seven sweep row IDs above under
+`spec_rows."6"` and cites one `klt yield` report per row
+(`manifests/reports/yield/<row>.json`). Each report grades count entries
+([klayout-tools docs](https://github.com/2AMLogic/klayout-tools/blob/v0.10.10/docs/cli/yield.md#count-entries-per-operating-point-binary-counts)),
+one per grid point at the row's ratified operating point (16 dB Eb/N0 for
+LE 1M, 5 dB SNR for 802.15.4), excluding the negative control and
+out-of-spec points. The count documents are `yield/<row>.counts.json`,
+converted from the committed sweep files; the sweeps were not re-run.
 
-- **LE 1M.** The BER interval uses the recorded `errors` and `bits` under
-  decision 0009. Decision 0011 also grades the observed
-  `(sync_misses + undelivered_packets) / packets` at each point. A second
-  `target_yield` on intact packets would compare a confidence bound to 99%.
-  Feeding the observed loss fraction as a single sample instead is rejected
-  by klt's two-sample minimum. The out-of-spec control lost one packet
-  (336 scored bit errors), so it also falls below that minimum in packet units.
-- **802.15.4.** Expanding the packet counts into success/failure samples,
-  separately at each of the 13 graded points, reproduces the PER upper
-  bound as one minus the lower yield bound. With `target_yield: 0.99`, klt
-  accepts equality, which the ratified PER limit excludes. All 13 points
-  failed the diagnostic run. At each point, klt detected the separate
-  100-packet control and graded the sample size `insufficient` at the
-  default 0.01 target confidence interval half-width.
+| Rows | Criteria at each point |
+|---|---|
+| LE 1M (decisions 0009, 0011) | `errors / bits`: upper bound `<= 0.001`; `(sync_misses + undelivered_packets) / packets`: observed `<= 0.01` |
+| 802.15.4 | `errors / packets`: upper bound `< 0.01` |
 
-The pinned signoff therefore lists seven declared gaps under
-`unmet` / `partial_coverage`. Both campaigns simulate channel impairments
-on integer reference models. Combining those results with silicon process
-corners remains uncovered. The digital implementation's six-corner STA is
-tracked in [#42](https://github.com/2AMLogic/sky130-ble-baseband/issues/42).
-The rate-grading limitation is tracked in
-[klayout-tools#9989](https://github.com/2AMLogic/klayout-tools/issues/9989).
+| Row | Graded points | Largest upper bound | Report |
+|---|---:|---:|---|
+| `le1m_uniform` | 1 | 3.92e-5 | pass |
+| `le1m_cfo` | 7 | 5.10e-5 | pass |
+| `le1m_drift` | 12 | 2.94e-4 | pass |
+| `le1m_clock` | 3 | 3.85e-5 | pass |
+| `per_snr` | 1 | 50.36% | **fail** |
+| `per_cfo` | 9 | 82.79% | **fail** |
+| `per_clock` | 3 | 84.95% | **fail** |
+
+All figures are simulated, CM-A. The interval endpoints agree with the
+sweep's `cp_lower`, `cp_upper` and `worst_cp_upper` (relative tolerance 1e-8;
+the sweep files are rounded). Item 6 therefore reads `unmet` /
+`check_failed`: the three 802.15.4 rows miss their ratified ceiling.
+
+Each entry carries the run's negative control (800 kHz CFO) as a separate
+population: 336 of 336 bits (1 of 1 packets lost) for LE 1M, 100 of 100
+packets for 802.15.4. `klt signoff` does not grade controls or interval
+precision for count entries, and the row coverage is `asserted` by the
+manifest. `yield/controls/` records a `klt yield` run showing that a count
+exactly on a strict limit fails.
+
+Rebuild the documents and reports with one command (needs git, uv and cargo;
+the released yield extension cannot read count entries,
+[klayout-tools#11109](https://github.com/2AMLogic/klayout-tools/issues/11109)):
+
+```
+sim/yield/build_reports.sh
+```
+
+`yield/pins.json` fixes the klt release and the extension's source commit;
+each report records both (the extension itself reports version 0.1.0).
+Seeds are written as strings
+([klayout-tools#11110](https://github.com/2AMLogic/klayout-tools/issues/11110)).
+`python3 sim/yield/count_docs.py --check` (stdlib only) compares the committed documents and reports with the sweep files
+and runs in the signoff workflow.
+
+Both campaigns simulate channel impairments on integer reference models.
+Combining those results with silicon process corners remains uncovered. The
+digital implementation's six-corner STA is tracked in
+[#42](https://github.com/2AMLogic/sky130-ble-baseband/issues/42).
 
 ## Determinism
 

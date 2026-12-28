@@ -3,26 +3,38 @@
     python3 verification/fv/envelope_check.py \
         --manifest manifests/sky130-ble-baseband.json --want-klt <version>
 
-Every envelope the block manifest cites is one of two kinds:
+Every envelope the block manifest cites is one of three kinds:
 
 - a klt report with a `provenance` block, whose `klt_version` must equal the
   pinned release the caller installed (`--want-klt`), or the envelope was
   re-attested off-pin and the evidence provenance is broken;
 - a klt functional-verification report (`"tests" in d and "test_count" in d`,
-  the same classifier the gate always used), which carries NO provenance
-  block at the klayout-tools==0.9.2 pin -- its verdict depends on no PDK and
-  no rule deck (klt docs/cli/functional-verification.md at the pin; upstream
-  2AMLogic/klayout-tools#5550's fix is unreleased). Such an envelope is
-  instead shape-checked (status/counts/tests, the same envelope shape klt
-  signoff itself validates) and must contain no absolute host path -- the
-  same invariant `make fv-check` enforces on the reports directory, so
-  committed evidence cannot name the machine that produced it.
+  the same classifier the gate always used). Its verdict depends on no PDK
+  and no rule deck, and a report written before 2AMLogic/klayout-tools#5550
+  carries no provenance block at all. Such an envelope is shape-checked
+  (status/counts/tests, the same envelope shape klt signoff itself
+  validates) and must contain no absolute host path -- the same invariant
+  `make fv-check` enforces on the reports directory, so committed evidence
+  cannot name the machine that produced it. Each FV citation must include
+  a `report_hash` binding the SHA-256 of the report's exact bytes (with a
+  `sha256:` prefix). Klt 0.10.0 uses the RTL input digest for
+  `content_hash`, which can be shared by distinct bench configurations.
+
+- a `klt yield` report of count entries (item 6, issue #395). It has no
+  `provenance` block, and it is built with a newer klt than the grading pin
+  (the yield extension from source, `sim/yield/pins.json`). Instead of
+  `--want-klt`, its `source.provenance.builder` must equal those pins, it must
+  name no absolute host path, and its citation must bind both the report
+  bytes (`report_hash`) and the count document it graded (`content_hash`).
+  `sim/yield/count_docs.py --check` compares its numbers with the sweep
+  results. Like the FV one, the exemption ends if a `provenance` block
+  appears.
 
 The functional-verification provenance exemption is self-retiring, not
-lenient: it applies only while `provenance` is absent or null. The day a
-future klt release adds a provenance block to FV reports and this repo bumps
-its pin, the block is already held to the same `klt_version == want`
-assertion instead of being skipped silently while the gate stays green.
+lenient: it applies only while `provenance` is absent or null. At the
+klayout-tools==0.10.0 pin (#372) `klt functional-verification` writes the
+block, so every committed FV report is held to the same `klt_version == want`
+assertion as every other envelope; only a legacy report without one is exempt.
 
 Pure Python stdlib on purpose: `.github/workflows/signoff.yml` runs this on
 bare system Python with only klayout-tools installed (no `.venv`, no
@@ -35,6 +47,7 @@ invariant.
 Envelope paths in the manifest are repo-relative: run from the repo root.
 """
 
+import hashlib
 import json
 import re
 import sys
@@ -67,6 +80,32 @@ def is_fv_envelope(d):
     """The classifier the signoff gate always used: a klt functional-
     verification report carries `tests` plus `test_count`."""
     return isinstance(d, dict) and "tests" in d and "test_count" in d
+
+
+YIELD_PINS = Path(__file__).resolve().parents[2] / "sim/yield/pins.json"
+
+
+def is_yield_count_report(d):
+    """A `klt yield` report that graded count entries only. One that also
+    analysed sample measurements is not this kind."""
+    return (isinstance(d, dict) and isinstance(d.get("operating_points"), list)
+            and bool(d["operating_points"]) and d.get("measurement_count") == 0)
+
+
+def yield_count_problems(d):
+    """Messages naming every way a count-entry report is off its build pins."""
+    problems = []
+    if d.get("status") not in ("pass", "fail"):
+        problems.append(f"status is {d.get('status')!r}, expected 'pass' or 'fail'")
+    pins = json.loads(YIELD_PINS.read_text())
+    source = d.get("source")
+    prov = source.get("provenance") if isinstance(source, dict) else None
+    builder = prov.get("builder") if isinstance(prov, dict) else None
+    want = {k: pins[k] for k in ("klayout_tools", "yield_source_commit")}
+    if builder != want:
+        problems.append(f"source.provenance.builder is {builder!r}, expected "
+                        f"the pins in sim/yield/pins.json {want!r}")
+    return problems
 
 
 def is_count(v):
@@ -166,6 +205,9 @@ def check_envelope(f, d, want):
         # provenance block. A present one (dict or not) is held to it.
         if d.get("provenance") is not None:
             problems += _provenance_problems(f, d, want)
+    elif is_yield_count_report(d) and d.get("provenance") is None:
+        problems += [(f, m) for m in
+                     yield_count_problems(d) + host_path_problems(d)]
     else:
         problems += _provenance_problems(f, d, want)
     return problems
@@ -203,18 +245,46 @@ def check_manifest(manifest_path, want):
                 continue
             ef = e["file"]
             try:
-                with open(ef) as fh:
-                    d = json.load(fh)
+                report_bytes = Path(ef).read_bytes()
+                d = json.loads(report_bytes)
             except (OSError, ValueError) as e2:
                 problems.append((ef, f"unreadable as JSON ({e2})"))
                 continue
             envelope_count += 1
-            fv_count += 1 if is_fv_envelope(d) else 0
+            is_fv = is_fv_envelope(d)
+            fv_count += 1 if is_fv else 0
             problems += check_envelope(ef, d, want)
+            is_yield = is_yield_count_report(d)
+            if is_yield:
+                try:
+                    actual = "sha256:" + hashlib.sha256(
+                        Path(d["samples"]).read_bytes()).hexdigest()
+                except (KeyError, TypeError, OSError) as e3:
+                    problems.append((ef, f"count document unreadable ({e3})"))
+                else:
+                    if e.get("content_hash") != actual:
+                        problems.append((ef, f"citation content_hash is {e.get('content_hash')!r}, "
+                                             f"but the count document hashes to {actual}"))
+            if is_fv or is_yield or "report_hash" in e:
+                actual = "sha256:" + hashlib.sha256(report_bytes).hexdigest()
+                if e.get("report_hash") != actual:
+                    problems.append((ef, f"citation report_hash is {e.get('report_hash')!r}, "
+                                         f"but report bytes hash to {actual}"))
     if envelope_count == 0 and not problems:
         problems.append((f, "cites no evidence envelopes (every evidence "
                             "entry is an empty list)"))
     return problems, envelope_count, fv_count
+
+
+def yield_count_citations(manifest_path):
+    """How many citations of an already-checked manifest are count-entry
+    yield reports (those without provenance, so not held to `--want-klt`)."""
+    evidence = json.loads(Path(manifest_path).read_text())["evidence"]
+    reports = [json.loads(Path(e["file"]).read_bytes())
+               for entry in evidence.values()
+               for e in (entry if isinstance(entry, list) else [entry])]
+    return sum(is_yield_count_report(d) and d.get("provenance") is None
+               for d in reports)
 
 
 def main(argv):
@@ -242,9 +312,11 @@ def main(argv):
         print(f"envelope-check FAILED: {len(problems)} problem(s) across the "
               f"evidence cited by {manifest}", file=sys.stderr)
         return 1
+    counted = yield_count_citations(manifest)
     print(f"envelope-check OK: {total} envelope(s) cited by {manifest} "
-          f"({fv} functional-verification, {total - fv} provenance-pinned) "
-          f"match klt {want}")
+          f"({fv} functional-verification, {total - fv - counted} "
+          f"provenance-pinned) match klt {want}; {counted} yield count-entry "
+          f"report(s) match sim/yield/pins.json")
     return 0
 
 

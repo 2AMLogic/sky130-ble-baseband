@@ -17,7 +17,7 @@
         "role": "source",
         "path": "Makefile",
         "passed": true,
-        "content_hash": "sha256:72e6c7c1b156ec1589c9e2bd1626f3d24e70a4fd6324799f30e1929791ca6f07"
+        "content_hash": "sha256:e8a727bc9807bfb43b97d7085a2e7b900e57a6b126ea937156a4652976fe8e24"
       },
       {
         "check": "present",
@@ -348,11 +348,14 @@
         "passed": true,
         "local_only": true
       }
-    ]
+    ],
+    "description": "Hierarchical baseband_top gate netlist. Its derived artifact is represented in git by the fleet artifact store receipt. The local freshness check regenerates the netlist, verifies its size and SHA-256 against the receipt, and compares the liberty record."
   },
   "provenance": {
-    "klt_version": "0.9.2",
-    "klayout_version": null,
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
     "input": {
@@ -362,7 +365,7 @@
             "path": "Makefile",
             "scope": "repo"
           },
-          "content_hash": "sha256:72e6c7c1b156ec1589c9e2bd1626f3d24e70a4fd6324799f30e1929791ca6f07"
+          "content_hash": "sha256:e8a727bc9807bfb43b97d7085a2e7b900e57a6b126ea937156a4652976fe8e24"
         },
         {
           "path": {
@@ -687,7 +690,11 @@
           "content_hash": "sha256:314d5b36c3813391d81797e1b39b1d289342b6c437e50332b3982343e9ed8425"
         }
       ],
+<<<<<<< HEAD
       "content_hash": "sha256:e7f91607bb121b3744778c34096a010f2ead1245e6d0a615505145e9de0160d6"
+=======
+      "content_hash": "sha256:5df12f16499cad0d183498b6167a7e4da955cba9afc04914ac87839d69dacba9"
+>>>>>>> origin/main
     }
   }
 }
