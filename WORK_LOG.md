@@ -9,6 +9,18 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-28
+- **PR #411**: chore(loom): resync installed Loom to v0.20.196
+- **Issue #240** (closed): Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules
+- **PR #363**: refactor(rtl): share one RSSI window between both receivers
+- **PR #410**: lvs: record the heavylong batch timeout; park the compare on klayout-tools#11647
+
+### 2026-12-27
+- **PR #409**: flow(lvs): run the signoff compare on the batch fleet; record the first heavylong job
+- **PR #408**: chore: resync installed Loom surfaces to v0.20.193
+- **Issue #373** (closed): Timing closure: the routed top misses 32 MHz setup at both slow corners on the O-QPSK correlator path
+- **PR #407**: spec: decision 0013 — timing response to the 32 MHz setup miss (16 MHz fallback proposed)
+
 ### 2026-12-26
 - **PR #405**: chore(pnr): remove the one-off TritonRoute DRC report readers
 - **PR #404**: chore(loom): resync installed Loom to v0.20.187
