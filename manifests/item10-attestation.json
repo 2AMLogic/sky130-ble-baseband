@@ -17,7 +17,7 @@
         "role": "hygiene",
         "path": ".github/workflows/flow.yml",
         "passed": true,
-        "content_hash": "sha256:b8ef3243e07b920ba9adce321778279f45b25b3ef2ab3b3b8248a10b548d21d9"
+        "content_hash": "sha256:3ad2988a5a18b1ae96ee7aab7d5aa5fb5db0eea5ce89f3da037db7413c77cf71"
       },
       {
         "check": "present",
@@ -45,14 +45,14 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:e8458277c23af1524d765dc5c10c10e663956b90cfe43b2890e278c6c8360127"
+        "content_hash": "sha256:865a9d1f9af8d5a0dbbc3f5596e6ee395e653652221184a6ed12ee90b0181d1c"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "manifests/README.md",
         "passed": true,
-        "content_hash": "sha256:e9ea99bc7d47bbe93526fbc24cbea0ee1b6edd9d530ca501d842f5441a5c1501"
+        "content_hash": "sha256:23a04dadba34d783e24bcfa6b298f16d00dd795d2a378165ab77a229d8b566f3"
       },
       {
         "check": "present",
@@ -66,7 +66,7 @@
         "role": "hygiene",
         "path": "verification/README.md",
         "passed": true,
-        "content_hash": "sha256:0dab7b59a0bd105b150d32bf2e52fc01d306756c773a19e314d3511a2af30fe7"
+        "content_hash": "sha256:e54b00d2e5103f11a1f45612812aa6d4750c300c9e255eccc4fd190e0cffd3c9"
       },
       {
         "check": "command",

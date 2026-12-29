@@ -13,13 +13,13 @@
       "name": "truth_table",
       "status": "passed",
       "sim_time_ns": 198.0,
-      "real_time_s": 0.00926971435546875
+      "real_time_s": 0.008791685104370117
     },
     {
       "name": "spot_checks",
       "status": "passed",
       "sim_time_ns": 2.0,
-      "real_time_s": 0.00012612342834472656
+      "real_time_s": 0.00012445449829101562
     }
   ],
   "coverage": null,
@@ -32,12 +32,12 @@
     "results_xml": {
       "path": "flow/build/fv/mac_mac_addr_filter_154_16mhz/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:976062ae43ad2b37e64246fad5f065b408f9ca48f67463bb5b5ff6ccf25765a8"
+      "sha256": "sha256:ef74486e7c618d7c14e75217ead982de09909b77c0c481f898a89315c0081f6a"
     },
     "test_log": {
       "path": "flow/build/fv/mac_mac_addr_filter_154_16mhz/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:7241a70509f4ba3b78f19946ab29b6a95ccd9f2bf83b25d683e3b555c8e8eaab"
+      "sha256": "sha256:1bcbe1f75c9602172b5aa0e0624151324f4728851b73e0f937c9cb373199f195"
     },
     "build_log": {
       "path": "flow/build/fv/mac_mac_addr_filter_154_16mhz/build_icarus.log",

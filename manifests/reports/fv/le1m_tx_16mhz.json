@@ -1,0 +1,135 @@
+{
+  "schema_version": 4,
+  "engine": "icarus",
+  "hdl_toplevel": "le1m_tx",
+  "testbench": "bench_le1m_tx",
+  "status": "pass",
+  "test_count": 8,
+  "passed_count": 8,
+  "failed_count": 0,
+  "skipped_count": 0,
+  "tests": [
+    {
+      "name": "replay/case=0",
+      "status": "passed",
+      "sim_time_ns": 159468.75,
+      "real_time_s": 0.1617739200592041
+    },
+    {
+      "name": "replay/case=1",
+      "status": "passed",
+      "sim_time_ns": 215468.75,
+      "real_time_s": 0.22714996337890625
+    },
+    {
+      "name": "replay/case=2",
+      "status": "passed",
+      "sim_time_ns": 287468.75,
+      "real_time_s": 0.31638073921203613
+    },
+    {
+      "name": "replay/case=3",
+      "status": "passed",
+      "sim_time_ns": 87468.75,
+      "real_time_s": 0.09354066848754883
+    },
+    {
+      "name": "replay/case=4",
+      "status": "passed",
+      "sim_time_ns": 71468.75,
+      "real_time_s": 0.06554436683654785
+    },
+    {
+      "name": "replay/case=5",
+      "status": "passed",
+      "sim_time_ns": 2127468.75,
+      "real_time_s": 3.6732373237609863
+    },
+    {
+      "name": "replay/case=6",
+      "status": "passed",
+      "sim_time_ns": 135468.75,
+      "real_time_s": 0.30144548416137695
+    },
+    {
+      "name": "replay/case=7",
+      "status": "passed",
+      "sim_time_ns": 127468.75,
+      "real_time_s": 0.2919900417327881
+    }
+  ],
+  "coverage": null,
+  "trace": null,
+  "environment": {
+    "engine": "icarus",
+    "engine_version": "13.0",
+    "tools": [],
+    "cocotb_version": "2.0.1",
+    "results_xml": {
+      "path": "flow/build/fv/le1m_tx_16mhz/results_icarus.xml",
+      "scope": "repo",
+      "sha256": "sha256:37b360fdc0ef103d9c9763524913746fdae1a64e1421029b5b1d64941c553079"
+    },
+    "test_log": {
+      "path": "flow/build/fv/le1m_tx_16mhz/test_icarus.log",
+      "scope": "repo",
+      "sha256": "sha256:3fc4a9e05be5bec4d26cf6c2094acf08ff3cd410f952c412758101fb0cd77e84"
+    },
+    "build_log": {
+      "path": "flow/build/fv/le1m_tx_16mhz/build_icarus.log",
+      "scope": "repo",
+      "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "random_seed": 202,
+    "source_defines": [],
+    "env": {
+      "LE1M_TX_SAMPLE_CLKS": "2"
+    },
+    "parameters": {
+      "SAMPLE_CLKS": 2
+    },
+    "plusargs": [],
+    "initial_state": null,
+    "sdf": null,
+    "sources": [
+      {
+        "path": "rtl/le1m_tx/le1m_whiten.v",
+        "scope": "repo",
+        "sha256": "3da7c91ebb3ff7080984855384090967f1206d254baeacf799f6560a94846c0d"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_crc24.v",
+        "scope": "repo",
+        "sha256": "23fe7e8c5fe07a32ae3fb6d3b6e74e69c422e47c2a41d9eb40b7ad041bd36bd0"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_frame.v",
+        "scope": "repo",
+        "sha256": "b7fe374fe96f4f25b2e7ec297e92a381beecc2b1f157adc4d1571bd947ec8b31"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_gauss.v",
+        "scope": "repo",
+        "sha256": "a27939ac78ff973b10a8c9453fc9c33b31b2a44b71ada9bf5fb9a44a48947e7a"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_tx.v",
+        "scope": "repo",
+        "sha256": "63fecd94bc3a6d9258a79f26b852156ad3b0cd922ffa54ef6865cca34b827c3d"
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "role": "source",
+      "content_hash": "sha256:b3a0b003748e801827378031d3939c9b52f6f692b08ba4645f5ea83eb8852085"
+    },
+    "request_sha256": "cdea03b4456e3e9027f1cec08d1e9be95a8fed641dec88f5081adfd1273e421b"
+  }
+}

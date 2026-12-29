@@ -13,7 +13,7 @@
       "name": "latency_le1m",
       "status": "failed",
       "sim_time_ns": 1594585.0,
-      "real_time_s": 79.87864661216736,
+      "real_time_s": 61.72621512413025,
       "error_type": "AssertionError",
       "error_message": "le1m L_dig max: got=78 expected=<=68"
     },
@@ -21,7 +21,7 @@
       "name": "latency_oqpsk",
       "status": "passed",
       "sim_time_ns": 3701565.0,
-      "real_time_s": 138.0662395954132
+      "real_time_s": 149.073326587677
     }
   ],
   "coverage": null,
@@ -34,12 +34,12 @@
     "results_xml": {
       "path": "flow/build/fv/top_latency.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:46a91fbba708b0d8e15f0822e7c3c00bbc0b7eb744fcfdf1639d5493004b3b37"
+      "sha256": "sha256:ec91e91db7a4e42766c7506a16da09ccbc979bf00071dd5e43d9fea855657cae"
     },
     "test_log": {
       "path": "flow/build/fv/top_latency.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:2472e84fc43bd7a2695b26f169c0aeaebb7c8d78fc0d28f41f9046281d253784"
+      "sha256": "sha256:2cea0894a56e5b82f689694a9e46365ea511eaf8710c777e17ca104a6b36e4b3"
     },
     "build_log": {
       "path": "flow/build/fv/top_latency.negative/build_icarus.log",
@@ -110,7 +110,7 @@
       {
         "path": "rtl/le1m_tx/le1m_tx.v",
         "scope": "repo",
-        "sha256": "7f137b1080796ff7c4a5195f43379fc516087228e1bcc42f508ffa0b97954880"
+        "sha256": "63fecd94bc3a6d9258a79f26b852156ad3b0cd922ffa54ef6865cca34b827c3d"
       },
       {
         "path": "rtl/le1m_rx/rx_fir.v",
@@ -240,7 +240,7 @@
       {
         "path": "rtl/top/bb_tx_path.v",
         "scope": "repo",
-        "sha256": "314d5b36c3813391d81797e1b39b1d289342b6c437e50332b3982343e9ed8425"
+        "sha256": "20a2cfebfc9ea8d71e99ca902719caf2bdaa3843b72d70278f230c43226d4e94"
       },
       {
         "path": "rtl/top/bb_ctrl.v",
@@ -250,7 +250,7 @@
       {
         "path": "rtl/top/baseband_top.v",
         "scope": "repo",
-        "sha256": "31c7fa7adf4ef70562a7ffe9e8af8dee9980fa4e9645beef71051ad05cf0622e"
+        "sha256": "b6413ecbc489a3e38f06300db8321bb74dd9b9976017126b1773f010b2beaddb"
       }
     ]
   },
@@ -263,7 +263,7 @@
     "deck": null,
     "input": {
       "role": "source",
-      "content_hash": "sha256:6ead58d0dd5e8a1a9d64b12bf245a2fbebde7cd6b8ff8d1028b6b9540a2fba06"
+      "content_hash": "sha256:f5dfe9ba8728d9465c3bca98449eaf902a6504a21f739c843d0ac34e83e7d817"
     },
     "request_sha256": "8c3f83d1d45e2f2807e180abf66b64acbf2cf0383f41f435797e47c51c6a899a"
   }

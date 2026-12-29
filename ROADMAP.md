@@ -22,8 +22,8 @@ On the README's maturity ladder:
 |---|---|---|
 | Spec ratified | done, revision 1 | [`spec/`](spec/README.md), decisions 0001-0012 |
 | Reference receiver meets error-rate targets | partial | all four graded LE 1M rows meet the BER and packet-loss targets at 16 dB Eb/N0 ([`ber.json`](sim/results/2026-11-15-8bdc8843f6f8/ber.json), decisions 0009 and 0011); all three 802.15.4 rows miss PER < 1 % at 5 dB ([`per.json`](sim/results/2026-11-14-1564a0ec0cfb/per.json)), with the shortfall attributed in [`sim/README.md`](sim/README.md) (#137, closed) |
-| RTL bit-exact against the reference | done, in simulation | trace-replay benches with negative controls; 22 `klt functional-verification` reports under `manifests/reports/fv/` |
-| Turnaround timing verified | done, in simulation, RTL at 32 MHz | [`verification/top/latency_record.md`](verification/top/latency_record.md), decision 0010 |
+| RTL bit-exact against the reference | done, in simulation | trace-replay benches with negative controls; 25 `klt functional-verification` reports under `manifests/reports/fv/` |
+| Turnaround timing verified | done, in simulation, RTL at 32 MHz and the 16 MHz fallback | [`verification/top/latency_record.md`](verification/top/latency_record.md), decision 0010 |
 | Layout DRC/LVS clean | routed, signoff runs incomplete | `layout/baseband_top.oas`, zero detailed-route violations, two byte-identical runs ([`layout/README.md`](layout/README.md)); no foundry-deck DRC report, no LVS report |
 | Timing closed across corners | **missed** | routed-DEF STA passes the four typical and fast corners and misses setup at `ss_n40C_1v60` (-10.858 ns) and `ss_100C_1v60` (-8.499 ns) on the 802.15.4 correlator path ([`flow/sta/README.md`](flow/sta/README.md)) |
 | Shuttle seat, measured silicon | not started | `measurements/` is empty |

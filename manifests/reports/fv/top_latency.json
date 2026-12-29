@@ -13,13 +13,13 @@
       "name": "latency_le1m",
       "status": "passed",
       "sim_time_ns": 1594585.0,
-      "real_time_s": 91.71240043640137
+      "real_time_s": 33.24260473251343
     },
     {
       "name": "latency_oqpsk",
       "status": "passed",
       "sim_time_ns": 3701565.0,
-      "real_time_s": 222.9022614955902
+      "real_time_s": 121.74669122695923
     }
   ],
   "coverage": null,
@@ -32,12 +32,12 @@
     "results_xml": {
       "path": "flow/build/fv/top_latency/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:1ee30bd720e6f79e3184dd05534508c26c10abe29ba48ee37ecf650a58b7d488"
+      "sha256": "sha256:273fee8fb554ed9d1522c11336d00d0fdd18f5a9446709443189b2c36a5913b1"
     },
     "test_log": {
       "path": "flow/build/fv/top_latency/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:fa83b2ab0f36bb10b61117e904508688379eec6e0c626b8ad2cce63d550a5803"
+      "sha256": "sha256:75d31daaff66748789eb1a17074645b23e16fba00b7e8f5c25d28a25befc75fe"
     },
     "build_log": {
       "path": "flow/build/fv/top_latency/build_icarus.log",
@@ -107,7 +107,7 @@
       {
         "path": "rtl/le1m_tx/le1m_tx.v",
         "scope": "repo",
-        "sha256": "7f137b1080796ff7c4a5195f43379fc516087228e1bcc42f508ffa0b97954880"
+        "sha256": "63fecd94bc3a6d9258a79f26b852156ad3b0cd922ffa54ef6865cca34b827c3d"
       },
       {
         "path": "rtl/le1m_rx/rx_fir.v",
@@ -237,7 +237,7 @@
       {
         "path": "rtl/top/bb_tx_path.v",
         "scope": "repo",
-        "sha256": "314d5b36c3813391d81797e1b39b1d289342b6c437e50332b3982343e9ed8425"
+        "sha256": "20a2cfebfc9ea8d71e99ca902719caf2bdaa3843b72d70278f230c43226d4e94"
       },
       {
         "path": "rtl/top/bb_ctrl.v",
@@ -247,7 +247,7 @@
       {
         "path": "rtl/top/baseband_top.v",
         "scope": "repo",
-        "sha256": "31c7fa7adf4ef70562a7ffe9e8af8dee9980fa4e9645beef71051ad05cf0622e"
+        "sha256": "b6413ecbc489a3e38f06300db8321bb74dd9b9976017126b1773f010b2beaddb"
       }
     ]
   },
@@ -260,7 +260,7 @@
     "deck": null,
     "input": {
       "role": "source",
-      "content_hash": "sha256:6ead58d0dd5e8a1a9d64b12bf245a2fbebde7cd6b8ff8d1028b6b9540a2fba06"
+      "content_hash": "sha256:f5dfe9ba8728d9465c3bca98449eaf902a6504a21f739c843d0ac34e83e7d817"
     },
     "request_sha256": "48c60a2a32acde49574afd5a020683dbfccc237b8c8fdcc034c767efc473d2d1"
   }
