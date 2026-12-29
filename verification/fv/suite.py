@@ -31,12 +31,13 @@ VERIFICATION = HERE.parent
 ROOT = VERIFICATION.parent
 
 sys.path[:0] = [str(VERIFICATION), str(VERIFICATION / "mac"),
-               str(VERIFICATION / "host")]
+               str(VERIFICATION / "host"), str(VERIFICATION / "top")]
 
 from rtl_sources import (  # noqa: E402
     block_modules, block_sources, rtl_sources)
 import run_host  # noqa: E402
 import run_mac  # noqa: E402
+from top_config import FALLBACK_L_DIG  # noqa: E402
 from fv.check_post_layout import NEGATIVE_TESTS  # noqa: E402
 
 REQUESTS_DIR = ROOT / "manifests" / "requests" / "fv"
@@ -108,6 +109,18 @@ POSITIVE = [
          parameters={}, env={"LATENCY_JSON": "latency.json"}),
 ]
 
+# The 16 MHz clock fallback (decision 0013): the LE 1M TX replay on the 2-clock
+# grid, and the top and latency benches on the top elaborated at CLK_MHZ=16.
+_FALLBACK_TOP = dict(CLK_MHZ=16, **FALLBACK_L_DIG)
+POSITIVE += [
+    dict(b, name=f"{b['name']}_16mhz", parameters=parameters, env={**b["env"], **env})
+    for names, parameters, env in (
+        (("le1m_tx",), {"SAMPLE_CLKS": 2}, {"LE1M_TX_SAMPLE_CLKS": "2"}),
+        (("top", "top_latency"), _FALLBACK_TOP, {"TOP_CLK_MHZ": "16"}),
+    )
+    for b in POSITIVE if b["name"] in names
+]
+
 _BY_NAME = {b["name"]: b for b in POSITIVE}
 
 # One negative control per run of every group whose bench declares one, at the
@@ -130,6 +143,8 @@ NEGATIVE_CRITERIA = {
 
 def _negative_group(name):
     """Which negative-control group `name` belongs to."""
+    if not name.startswith("mac_"):
+        name = name.removesuffix("_16mhz")
     if name in NEGATIVE_CRITERIA:
         return name
     for group in ("host", "mac"):
@@ -147,6 +162,8 @@ _MAC_NEGATIVE_MODULES = ("mac_ack_ctrl", "mac_ackwait", "mac_le_resp")
 
 def _has_negative(b):
     name = b["name"]
+    if not name.startswith("mac_"):
+        name = name.removesuffix("_16mhz")
     if name.startswith("host") or name in ("le1m_rx", "le1m_tx", "oqpsk_tx",
                                            "oqpsk_rx", "top", "top_latency"):
         return True

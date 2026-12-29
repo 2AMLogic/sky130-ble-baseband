@@ -36,7 +36,7 @@ import oqpsk_tx  # noqa: E402
 from top_env import (ACK_SENT, CMD, CMD_TX, CMD_TX_FLUSH, DESC_COUNT, DESC_INFO, GOLDEN_LE_PDU,  # noqa: E402
                      GOLDEN_OQ_PAYLOAD, INT_ENABLE, INT_RAW, RESP_SENT, RESPONSE_PDU,
                      RX_BAD, RX_LEVEL, RX_OK, RX_SYNC, STATE, TIMING_CTRL, TX_DONE,
-                     TX_DATA, TX_ERR, TX_LENGTH, TX_LEVEL, Env, check_words, configure, expect,
+                     TX_DATA, TX_ERR, TX_LENGTH, TX_LEVEL, CLK_MHZ, Env, check_words, configure, expect,
                      frame_154, le1m_air_packet)
 
 NEGATIVE = os.environ.get("TOP_NEGATIVE") == "1"
@@ -49,6 +49,7 @@ async def tx_case(env, pdu, expected_words, limit=20000):
     await env.wr(CMD, CMD_TX)
     await env.wait_int(TX_DONE, limit)
     check_words("tx_dev", env.words, expected_words, negative=NEGATIVE)
+    env.check_cadence("tx_dev")
     expect("STATE after TX", await env.rd(STATE), 0)
     expect("TX_LEVEL after TX", await env.rd(TX_LEVEL), 0)
     assert not int(env.dut.tx_active.value), "tx_active still high"
@@ -351,10 +352,11 @@ async def top_oqpsk_auto_ack(dut):
     expect("ACK busy low clocks inside the launched frame", rec["gaps"], 0)
     ack = oqpsk_tx.tx_dev_words(oqpsk_tx.with_fcs(bytes([0x02, 0x00, 0x5A])))
     check_words("ACK tx_dev", env.words, ack, negative=NEGATIVE, flip_at=200)
+    env.check_cadence("ACK tx_dev")
     end_air = env.sample_cycle[lead + len(words)]       # first sample after the last frame word
     print(f"MEASURED 15.4 end of frame (air) to rx_end {env.end_cycle - end_air} clk; "
-          f"to first ACK word {env.first_tx - end_air} clk (deadline 6144 clk at 32 MHz)")
-    late = env.first_tx - end_air - 6144
+          f"to first ACK word {env.first_tx - end_air} clk (deadline {192 * CLK_MHZ} clk at {CLK_MHZ} MHz)")
+    late = env.first_tx - end_air - 192 * CLK_MHZ
     assert abs(late) <= 8, f"ACK start vs the 192 us deadline: got={late} expected=0 (+/-8 clk)"
     info = await env.rd(DESC_INFO)
     expect("descriptor ack_sent flag", (info >> 19) & 1, 1)
@@ -480,9 +482,10 @@ async def top_le1m_response(dut):
     # uses, not the pre-correction packet_start + 8*nbits index (~64 clk early).
     end_air = env.sample_cycle[out.packet_stop - 16]
     print(f"MEASURED LE 1M end of packet (air, +/-4 clk) to rx_end {env.end_cycle - end_air} clk; "
-          f"to first response word {env.first_tx - end_air} clk (T_IFS 4800 clk at 32 MHz)")
-    late = env.first_tx - end_air - 4800
-    assert abs(late) <= 16, f"response start vs T_IFS: got={late} expected=0 (+/-16 clk)"
+          f"to first response word {env.first_tx - end_air} clk (T_IFS {150 * CLK_MHZ} clk at {CLK_MHZ} MHz)")
+    late = env.first_tx - end_air - 150 * CLK_MHZ
+    tol = 16 if CLK_MHZ == 32 else 32            # decision 0013, check 4
+    assert abs(late) <= tol, f"response start vs T_IFS: got={late} expected=0 (+/-{tol} clk)"
     info = await env.rd(DESC_INFO)
     expect("descriptor crc_ok", (info >> 16) & 1, 1)
     await env.abort()

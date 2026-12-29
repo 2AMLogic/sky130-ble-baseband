@@ -1,7 +1,8 @@
 """Build rtl/le1m_tx with Icarus, generate model traces, run the cocotb replay.
 
 Usage: python verification/le1m_tx/run_le1m_tx.py <build_dir>
-LE1M_TX_NEGATIVE=1 corrupts one expected record (see test_le1m_tx.py).
+LE1M_TX_SAMPLE_CLKS=2 builds and replays the 2-clock grid of the 16 MHz clock
+fallback (decision 0013). LE1M_TX_NEGATIVE=1 corrupts one expected record (see test_le1m_tx.py).
 Exits non-zero if any cocotb test fails.
 
 The expected traces are written by the reference model's command line
@@ -81,8 +82,10 @@ def write_cases(out_dir):
 def main(build_dir: str) -> int:
     build = Path(build_dir).resolve()
     write_cases(build)
+    slot = os.environ.get("LE1M_TX_SAMPLE_CLKS")
     total, failed = run_cocotb("le1m_tx", "test_le1m_tx", Path(__file__).resolve().parent,
-                               build / "sim_build", SOURCES)
+                               build / "sim_build", SOURCES,
+                               parameters={"SAMPLE_CLKS": int(slot)} if slot else {})
     return verdict(total, failed)
 
 

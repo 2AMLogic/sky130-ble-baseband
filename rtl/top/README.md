@@ -71,9 +71,15 @@ deadline in the bench (it asserts +/-8 and +/-16 clk; the LE air end is known to
 about +/-4 clk from the channel model). The `section 3` bounds (1024 and 320 clk)
 were not what the design does: at the bounds the 15.4 ACK started 983 clk
 (30.7 us) early. The numbers are for the noiseless one-packet stimulus of the
-bench, 32 MHz only; the 16 MHz fallback is not measured, so there `LE_L_DIG_CYCLES`
-and `OQ_L_DIG_CYCLES` must be overridden with the bounds. They exclude the front
-end's group delay `D_fe`.
+bench, 32 MHz only. They exclude the front end's group delay `D_fe`.
+
+At the 16 MHz clock fallback (decision 0013) elaborate with `CLK_MHZ=16`,
+`LE_L_DIG_CYCLES=62` and `OQ_L_DIG_CYCLES=44`
+([`verification/top/top_config.py`](../../verification/top/top_config.py);
+`make test-fallback-16mhz`, RTL simulation, figures in the
+[latency record](../../verification/top/latency_record.md)). Both modulators
+then use a 2-clock sample slot (`SAMPLE_CLKS = 2`), which keeps the 8 Msps
+interface rate. No 16 MHz route or STA exists yet.
 
 The `rx_end`-to-first-word column above is **derived** (`L_DIG_CYCLES` minus the
 measured first column), not measured: the bench's deadline assertion only pins

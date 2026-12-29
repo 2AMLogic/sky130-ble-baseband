@@ -17,6 +17,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import top_config  # noqa: E402
 from cocotb_run import run_cocotb, verdict  # noqa: E402
 from rtl_sources import rtl_sources  # noqa: E402
 
@@ -29,8 +30,14 @@ RTL = rtl_sources()
 
 def run_bench(module, build_dir, names, *, results_xml=None) -> int:
     """Build baseband_top and run the cocotb bench `module` of this directory."""
+    sources, build_args = RTL, []
+    if os.environ.get("TOP_CADENCE_NEGATIVE") == "1":
+        sources = [*RTL, HERE / "cadence_negative.v"]
+        build_args = ["-s", "cadence_negative"]
     return verdict(*run_cocotb("baseband_top", module, HERE, build_dir,
-                               RTL, testcase=names or None, results_xml=results_xml))
+                               sources, testcase=names or None, results_xml=results_xml,
+                               parameters=top_config.build_parameters(),
+                               build_args=build_args))
 
 
 def main(build_dir: str, names) -> int:

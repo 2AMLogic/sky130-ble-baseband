@@ -14,7 +14,8 @@ make        # every bench, negative control, lint, synth; exit 0 = all pass
 Individual steps: `make test`, `make test-negative`, `make test-le1m-rx`,
 `make test-le1m-rx-negative`, `make test-oqpsk`, `make test-oqpsk-negative`,
 `make test-top`, `make test-top-negative`, `make test-top-latency`,
-`make test-top-latency-negative`, `make lint`, `make synth`, `make synth-check`.
+`make test-top-latency-negative`, `make test-fallback-16mhz`,
+`make test-fallback-16mhz-negative`, `make lint`, `make synth`, `make synth-check`.
 
 Every standalone bench and `make lint` needs only Icarus Verilog, Verilator
 and the `make venv` Python environment: each runs the `check-verif-tools`
@@ -62,6 +63,13 @@ executable is checked only by `make synth`, `make synth-check` and
   latencies that set `L_DIG_CYCLES` (rtl/top/README.md). The stimulus is
   noiseless. `test-top-negative` perturbs one expected value per test and
   checks that all ten distinct tests fail with an `expected=` report.
+- `test-fallback-16mhz` (decision 0013) replays the LE 1M TX traces on the
+  2-clock sample grid and runs the top and latency benches on the top elaborated
+  at 16 MHz (62.5 ns clock, one `rx_valid` per two clocks; configuration in
+  `verification/top/top_config.py`). Every top TX word must be two clocks after
+  the previous one. `test-fallback-16mhz-negative` perturbs expectations,
+  restores the 4-clock LE divider and builds the default elaboration; each must
+  fail. RTL simulation only: no 16 MHz route or STA exists.
 - `test-top-latency` (issue #122) measures L_rx, L_tx and L_dig and their spread
   in clk cycles at 32 MHz over a matrix of model-generated packets per PHY
   (LE 1M timed response on PDUs of 2 / 22 / 257 octets, 15.4 automatic ACK on
@@ -134,7 +142,7 @@ is absent rather than using any other. Fetch it with
 
 ## CI
 
-`.github/workflows/flow.yml` runs `make test test-negative test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative lint ALLOW_TOOL_DRIFT=1` (apt tool versions differ
+`.github/workflows/flow.yml` runs `make test test-negative test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative test-fallback-16mhz test-fallback-16mhz-negative lint ALLOW_TOOL_DRIFT=1` (apt tool versions differ
 from the pins, so mismatches are warnings there; local runs must match). Its
 `test-lint` job installs only Icarus Verilog and Verilator: synthesis is
 not run in CI (it needs the full PDK fetch, which this workflow does not

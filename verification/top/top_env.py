@@ -56,6 +56,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "sim" / "channel"), str(ROOT / "sim" / "model"),
                 str(ROOT / "verification")]
 import cm_a  # noqa: E402
+import top_config  # noqa: E402
 import le1m_tx  # noqa: E402
 import packet  # noqa: E402
 from rx_common import strobe_samples  # noqa: E402
@@ -85,7 +86,10 @@ RESPONSE_PDU = bytes.fromhex("4206") + bytes(range(0xA0, 0xA6))
 # are unchanged. Under klt functional-verification's options.sdf the netlist
 # is one instance below the elaboration root (klt's pass-through wrapper).
 GATE_LEVEL = os.environ.get("TOP_GATE_LEVEL") == "1"
-CLK_NS = float(os.environ.get("TOP_CLK_NS", "10"))
+CLK_MHZ, SAMPLE_CLKS = top_config.CLK_MHZ, top_config.SAMPLE_CLKS
+# 32 MHz RTL runs keep the 10 ns simulation clock; the 16 MHz fallback runs at
+# its real 62.5 ns period.
+CLK_NS = float(os.environ.get("TOP_CLK_NS", "10" if CLK_MHZ == 32 else str(1000 / CLK_MHZ)))
 GATE_ROOT = "klt_sdf_dut"
 GATE_NETS = {
     "u_rxa.ev_end": "ev_end",
@@ -129,6 +133,8 @@ class Env:
         self.first_tx = None            # cycle of the first tx_valid
         self.end_cycle = None           # cycle of the adapter's rx_end
         self.cmd_cycle = {"resp": None, "ack": None, "host": None}
+        self.last_valid = None          # cycle of the previous tx_valid, this tx_active
+        self.valid_gaps = set()         # clk between consecutive tx_valid strobes
 
     def probe(self, name):
         h = self.probes.get(name)
@@ -154,9 +160,27 @@ class Env:
         self.first_tx = None
         self.end_cycle = None
         self.cmd_cycle = {"resp": None, "ack": None, "host": None}
+        self.last_valid = None
+        self.valid_gaps.clear()
+
+    def check_cadence(self, label):
+        """Consecutive tx_valid strobes within each transmission are one sample
+        slot apart: 8 Msps at either clock."""
+        expect(f"{label} tx_valid spacing (clk)", sorted(self.valid_gaps), [SAMPLE_CLKS])
+
+    def check_configuration(self):
+        """A fallback run must have elaborated the fallback parameters."""
+        want = top_config.expected_parameters()
+        if not want or GATE_LEVEL:
+            return
+        for name, value in want.items():
+            expect(f"configuration {name}", int(getattr(self.dut, name).value), value)
 
     async def start(self):
         d = self.dut
+        self.check_configuration()
+        if CLK_MHZ != 32 and not GATE_LEVEL:
+            expect("clock period (ns)", CLK_NS, 1000 / CLK_MHZ)
         cocotb.start_soon(Clock(d.clk, CLK_NS, unit="ns").start())
         for n in ("rx_i", "rx_q", "rx_valid", "rx_sat", "PSEL", "PENABLE", "PWRITE", "PADDR",
                   "PWDATA", "PSTRB", "fe_ready"):
@@ -184,6 +208,11 @@ class Env:
                     self.first_tx = self.cycle
                 v = int(d.tx_dev.value)
                 self.words.append(v - 256 if v > 127 else v)
+                if self.last_valid is not None:
+                    self.valid_gaps.add(self.cycle - self.last_valid)
+                self.last_valid = self.cycle
+            if not int(d.tx_active.value):
+                self.last_valid = None
             if int(ev_end.value) and self.end_cycle is None:
                 self.end_cycle = self.cycle
             if int(resp_tx_req.value) and self.cmd_cycle["resp"] is None:
@@ -272,11 +301,11 @@ class Env:
         return got
 
     async def drive(self, iq, flags=None, seed=1):
-        """One rx_valid per sample on a 4-clk grid, +/-1 clk jitter (frontend-interface 2.1),
+        """One rx_valid per sample on a 4-clk grid (2-clk at 16 MHz), +/-1 clk jitter (frontend-interface 2.1),
         through the block benches' `rx_common.strobe_samples`; each strobe is timestamped
         into `sample_cycle` where it is raised. `flags` omitted: rx_sat is 0 throughout."""
         sat = [0] * len(iq) if flags is None else flags
-        await strobe_samples(self.dut, iq, sat, seed,
+        await strobe_samples(self.dut, iq, sat, seed, gap=SAMPLE_CLKS,
                              on_strobe=lambda: self.sample_cycle.append(self.cycle + 1))
 
 

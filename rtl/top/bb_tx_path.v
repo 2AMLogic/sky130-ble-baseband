@@ -11,8 +11,9 @@
 //           needs aborts the frame (tx_fail). The FCS is appended by oqpsk_tx.
 //           An automatic ACK is the 3-octet payload {FC lo = 0x02 | frame-pending<<4,
 //           0x00, sequence} built here instead of the FIFO (mac_ack_ctrl, row 11).
-// `tx_tick` for oqpsk_tx is a free-running divide-by-4 of the 32 MHz clock
-// (8 Msps); at 16 MHz the interface rate halves, so SAMPLE_CLKS is a parameter.
+// The interface rate is 8 Msps at either clock, so SAMPLE_CLKS (clk per sample
+// slot) sets both modulators: le1m_tx's slot, and `tx_tick` for oqpsk_tx, a
+// free-running divide-by-4 at 32 MHz or divide-by-2 at 16 MHz.
 module bb_tx_path #(
     parameter [1:0] SAMPLE_CLKS = 2'd0   // clk per sample slot: 4 at 32 MHz, 2 at 16 MHz (0 stands for 4)
 ) (
@@ -45,7 +46,7 @@ module bb_tx_path #(
     wire        le_pdu_ready, le_busy, le_underrun, le_valid, le_active;
     wire [7:0]  le_dev;
     wire        le_pop = le_pdu_ready & ~tx_empty & ~phy;
-    le1m_tx u_le (
+    le1m_tx #(.SAMPLE_CLKS(SAMPLE_CLKS)) u_le (
         .clk(clk), .rst_n(rst_n), .start(begin_tx & ~phy),
         .access_address(cfg_access_addr), .channel(cfg_whiten_ch), .crc_init(cfg_crc_init),
         .pdu_len(tx_length), .pdu_ready(le_pdu_ready), .pdu_valid(~tx_empty), .pdu_data(tx_rdata),

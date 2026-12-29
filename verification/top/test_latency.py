@@ -1,7 +1,8 @@
 """cocotb latency bench for rtl/top/baseband_top.v (spec/timing-and-area.md section 3).
 
 Measures, per PHY and over a matrix of model-generated packets (issue #122),
-in clk cycles at 32 MHz, simulated at RTL level, cycle counts only:
+in clk cycles at the configured clock (top_config.py: 32 MHz, or the 16 MHz
+fallback), simulated at RTL level, cycle counts only:
 
   L_rx  : the `rx_valid` strobe carrying the last sample of the final
           bit/chip, to the cycle the end-of-packet decision (`ev_end`) fires.
@@ -81,19 +82,20 @@ import cocotb
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "sim" / "model")]
 import oqpsk_tx  # noqa: E402
-from top_env import (ACK_SENT, CMD, CMD_TX, GOLDEN_LE_PDU, GOLDEN_OQ_PAYLOAD,  # noqa: E402
+from top_env import (ACK_SENT, CLK_MHZ, CMD, CMD_TX, GOLDEN_LE_PDU, GOLDEN_OQ_PAYLOAD,  # noqa: E402
                     INT_ENABLE, RESP_SENT, RESPONSE_PDU, TIMING_CTRL, TX_DONE, Env,
                     configure, expect, frame_154, le1m_air_packet)
 
 NEGATIVE = os.environ.get("LATENCY_NEGATIVE") == "1"
 JSON_PATH = os.environ.get("LATENCY_JSON", "latency.json")
 
-# spec/timing-and-area.md section 3, converted to clk at 32 MHz: the µs bounds
-# divided by the 31.25 ns clock period.
-BOUNDS = {
-    "le1m":  {"rx": 192, "tx": 128, "dig": 320, "spread": 32},
-    "oqpsk": {"rx": 512, "tx": 512, "dig": 1024, "spread": 128},
+# spec/timing-and-area.md section 3 in µs, converted to clk at the bench's clock
+# (LE 192/128/320/32 clk and 15.4 512/512/1024/128 clk at 32 MHz; half at 16).
+BOUNDS_US = {
+    "le1m":  {"rx": 6, "tx": 4, "dig": 10, "spread": 1},
+    "oqpsk": {"rx": 16, "tx": 16, "dig": 32, "spread": 4},
 }
+BOUNDS = {phy: {k: us * CLK_MHZ for k, us in row.items()} for phy, row in BOUNDS_US.items()}
 
 # (pdu_octets, cm_seed, drive_seed): the PDU is the 2 header octets plus the
 # payload; the cm seed draws the timing phase (cm_a.generate_packet draws
@@ -136,7 +138,7 @@ def check_bound(name, got, bound):
 
 def write_json():
     with open(JSON_PATH, "w") as f:
-        json.dump({"clock_mhz": 32, "level": "RTL simulation, cycle counts only",
+        json.dump({"clock_mhz": CLK_MHZ, "level": "RTL simulation, cycle counts only",
                    "negative": NEGATIVE, "le1m": RESULTS["le1m"],
                    "oqpsk": RESULTS["oqpsk"]}, f, indent=1)
 
@@ -153,6 +155,7 @@ async def host_tx(env, pdu):
     await env.wr(CMD, CMD_TX)
     await env.wait_int(TX_DONE, 20000)               # a max-length frame is ~150k clk
     l_tx = env.first_tx - env.cmd_cycle["host"]
+    env.check_cadence("host TX")
     await env.abort(limit=200)
     return l_tx
 
@@ -161,7 +164,7 @@ def report(phy, host_l_tx, packets):
     rx = stats([p["L_rx"] for p in packets])
     tx = stats([p["L_tx"] for p in packets])
     dig = stats([p["L_dig"] for p in packets])
-    print(f"MEASURED {phy} over {len(packets)} packets, clk @ 32 MHz: "
+    print(f"MEASURED {phy} over {len(packets)} packets, clk @ {CLK_MHZ} MHz: "
           f"L_rx min/max/spread {rx['min']}/{rx['max']}/{rx['spread']}, "
           f"L_tx {tx['min']}/{tx['max']}/{tx['spread']}, "
           f"L_dig {dig['min']}/{dig['max']}/{dig['spread']}; "
@@ -200,6 +203,7 @@ async def latency_le1m(dut):
         await env.wait_int(TX_DONE, 200)
         l_rx = env.end_cycle - env.sample_cycle[out.packet_stop - 16]
         l_tx = env.first_tx - env.cmd_cycle["resp"]
+        env.check_cadence(f"{name}: response")
         got = await env.drain_rx(pdu_len, name, pop_desc=True)
         expect(f"{name}: octets", got.hex(), pdu.hex())
         await env.abort()
@@ -235,6 +239,7 @@ async def latency_oqpsk(dut):
         await env.wait_int(TX_DONE, 400)
         l_rx = env.end_cycle - env.sample_cycle[lead + len(words) - 1]
         l_tx = env.first_tx - env.cmd_cycle["ack"]
+        env.check_cadence(f"{name}: ACK")
         got = await env.drain_rx(len(mpdu), name, pop_desc=True)
         expect(f"{name}: octets", got.hex(), mpdu.hex())
         await env.abort()
