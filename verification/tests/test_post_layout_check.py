@@ -574,6 +574,8 @@ def test_stale_or_inconsistent_report_refused_offline_and_at_publication(worker,
     ("top_le1m_rx", "le1m: RX_DATA octets: got='0042' expected='0143'"),
     ("top_le1m_tx", "tx_dev word 99: got=29 expected=30"),
     ("top_oqpsk_tx", "tx_dev word 100: got=60 expected=65"),
+    ("top_le1m_rx", "injected expectation: le1m: RX_DATA first octet: got=66 expected=68"),
+    ("top_le1m_tx", "injected expectation: tx_dev word 99: got=29 expected=30"),
 ])
 def test_control_must_reach_its_perturbation(tree, capsys, test, reason):
     path = chk.REPORTS / f"{test}.negative.json"

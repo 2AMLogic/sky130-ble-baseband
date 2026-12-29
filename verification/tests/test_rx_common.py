@@ -200,3 +200,33 @@ def test_top_timestamps_accumulate_across_drives(no_simulator):
     high = strobes(trace)
     assert len(high) == 2 * len(iq) == len(top.sample_cycle)
     assert top.sample_cycle == [k + 1 for k in high]
+
+
+@pytest.mark.parametrize("sample_clks", [2, 4])
+@pytest.mark.parametrize("active_clocks", [1, "short_tail", "complete"])
+def test_tx_active_covers_the_frame_and_final_sample(
+        no_simulator, monkeypatch, sample_clks, active_clocks):
+    """Correct words and cadence still require an uninterrupted active pin."""
+    monkeypatch.setattr(top_env, "SAMPLE_CLKS", sample_clks)
+    dut = FakeDut()
+    env = top_env.Env(dut)
+    words = [11, 22, 33, 44]
+    frame_clocks = len(words) * sample_clks
+    active_until = {"short_tail": frame_clocks - 1, "complete": frame_clocks}
+    fall = active_until.get(active_clocks, active_clocks)
+
+    async def drive_tx_pins():
+        for cycle in range(frame_clocks + 1):
+            dut.tx_active.value = int(cycle < fall)
+            dut.tx_valid.value = int(cycle < frame_clocks and cycle % sample_clks == 0)
+            if dut.tx_valid.value:
+                dut.tx_dev.value = words[cycle // sample_clks]
+            await Edge(dut.clk)
+
+    run(dut, drive_tx_pins(), env=env)
+    top_env.check_words("test frame", env.words, words)
+    if active_clocks == "complete":
+        env.check_cadence("test frame")
+    else:
+        with pytest.raises(AssertionError, match="tx_active ended early"):
+            env.check_cadence("test frame")

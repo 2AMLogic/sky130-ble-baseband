@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ COMMITTED = ROOT / "manifests" / "reports" / "fv"
 sys.path.insert(0, str(CHECKER.parent))
 import check_reports  # noqa: E402
 import suite  # noqa: E402
+import run_top  # noqa: E402
 
 # The message prefix of the shared envelope-shape validator
 # (envelope_check.fv_shape_problems), which the signoff gate applies too.
@@ -227,7 +229,8 @@ def test_top_negative_rejects_one_missing_failure(report_dir, capsys, missing):
 def test_top_negative_counts_distinct_failed_test_records(report_dir, capsys):
     """Repeating `expected=` once per required failure inside one failed test's
     error_message still counts as one matching failed test record."""
-    repeated = " ".join(f"expected={i}" for i in range(len(TOP_TEST_NAMES)))
+    repeated = "injected expectation: " + " ".join(
+        f"expected={i}" for i in range(len(TOP_TEST_NAMES)))
     r = run_checker(
         capsys, report_dir,
         {"top.negative.json": _top_report_with_one_failure(repeated)},
@@ -237,6 +240,30 @@ def test_top_negative_counts_distinct_failed_test_records(report_dir, capsys):
     assert "Traceback" not in r.stderr
     assert (f"ERROR: {report_dir / 'top.negative.json'}: "
             f"failed for the wrong reason; 1 of {len(TOP_TEST_NAMES)} required") in r.stderr
+
+
+@pytest.mark.parametrize("name", ["top_16mhz.json", "top_16mhz.negative.json",
+                                  "top_latency_16mhz.negative.json"])
+def test_report_rejects_stale_elaboration(report_dir, capsys, name):
+    report = json.loads((COMMITTED / name).read_text())
+    report["environment"]["parameters"]["OQ_L_DIG_CYCLES"] += 2
+
+    r = run_checker(capsys, report_dir, {name: json.dumps(report)})
+
+    assert r.returncode == 1
+    assert f"ERROR: {report_dir / name}: environment.parameters is " in r.stderr
+
+
+def test_top_negative_rejects_configuration_failure(report_dir, capsys):
+    name = "top_16mhz.negative.json"
+    report = json.loads((COMMITTED / name).read_text())
+    for test in report["tests"]:
+        test["error_message"] = "configuration CLK_MHZ: got=32 expected=16"
+
+    r = run_checker(capsys, report_dir, {name: json.dumps(report)})
+
+    assert r.returncode == 1
+    assert f"ERROR: {report_dir / name}: failed for the wrong reason; 0 of " in r.stderr
 
 
 def test_top_negative_counts_duplicate_test_name_once(report_dir, capsys):
@@ -266,6 +293,38 @@ def test_le1m_tx_negative_requires_txdev_field_mismatch(report_dir, capsys):
     assert r.returncode == 1
     assert "Traceback" not in r.stderr
     assert f"ERROR: {report_dir / name}: {WRONG_REASON_PREFIX}" in r.stderr
+
+
+@pytest.mark.parametrize("response_failed", [True, False])
+def test_make_cadence_output_requires_both_xml_failures(
+        capsys, monkeypatch, tmp_path, response_failed):
+    names = ["top_le1m_tx", "top_le1m_response"]
+    spacing_failure = "tx_dev tx_valid spacing (clk): got=[4] expected=[2]"
+
+    def run_bench(_module, _build_dir, test_names, *, results_xml, log_file):
+        assert test_names == names
+        assert log_file == tmp_path / "simulation.log"
+        suite_xml = ET.Element("testsuite")
+        for name, failed in zip(names, (True, response_failed)):
+            case = ET.SubElement(suite_xml, "testcase", name=name)
+            if failed:
+                ET.SubElement(case, "failure",
+                              error_msg=spacing_failure + "\nassert [4] == [2]")
+        ET.ElementTree(suite_xml).write(results_xml)
+        return 1
+
+    monkeypatch.setenv("TOP_CADENCE_NEGATIVE", "1")
+    monkeypatch.setenv("PYTEST_CURRENT_TEST", "cadence")
+    monkeypatch.setattr(run_top, "run_bench", run_bench)
+
+    assert run_top.main(str(tmp_path), names) == 1
+    out, err = capsys.readouterr()
+    if response_failed:
+        assert out.splitlines() == [f"{name}: {spacing_failure}" for name in names]
+        assert err == ""
+    else:
+        assert out == ""
+        assert "top_le1m_response" in err
 
 
 def test_suite_negative_criteria_cli(capsys):

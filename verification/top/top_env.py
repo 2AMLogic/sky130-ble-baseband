@@ -135,6 +135,7 @@ class Env:
         self.cmd_cycle = {"resp": None, "ack": None, "host": None}
         self.last_valid = None          # cycle of the previous tx_valid since clear_tx
         self.valid_gaps = set()         # clk between consecutive tx_valid strobes
+        self.first_inactive = None      # first low tx_active at or after the first word
         self.tx_frames = 0              # tx_active rises since clear_tx
         self.was_active = False
 
@@ -159,14 +160,15 @@ class Env:
         """Clear the per-packet records (they accumulate across packets)."""
         self.clear_tx()
         self.sample_cycle.clear()
-        self.first_tx = None
         self.end_cycle = None
         self.cmd_cycle = {"resp": None, "ack": None, "host": None}
 
     def clear_tx(self):
         """Forget the transmit records, before launching the next frame."""
         self.words.clear()
+        self.first_tx = None
         self.last_valid = None
+        self.first_inactive = None
         self.valid_gaps.clear()
         self.tx_frames = 0
 
@@ -175,6 +177,14 @@ class Env:
         its tx_valid strobes are one sample slot apart: 8 Msps at either clock."""
         expect(f"{label} tx_active frames", self.tx_frames, 1)
         expect(f"{label} tx_valid spacing (clk)", sorted(self.valid_gaps), [SAMPLE_CLKS])
+        # The last word owns a full sample slot too. Use the end of the
+        # observed interval if the pin is still high when the check runs.
+        active_until = self.first_inactive
+        if active_until is None:
+            active_until = self.cycle + 1
+        required_until = self.last_valid + SAMPLE_CLKS
+        assert active_until >= required_until, (
+            f"{label} tx_active ended early: got={active_until} expected=>={required_until}")
 
     def check_configuration(self):
         """A fallback run must have elaborated the fallback parameters."""
@@ -220,6 +230,8 @@ class Env:
                     self.valid_gaps.add(self.cycle - self.last_valid)
                 self.last_valid = self.cycle
             active = bool(int(d.tx_active.value))
+            if not active and self.first_tx is not None and self.first_inactive is None:
+                self.first_inactive = self.cycle
             if active and not self.was_active:
                 self.tx_frames += 1
             self.was_active = active
@@ -326,12 +338,12 @@ def expect(name, got, exp):
 def check_words(label, got, expected_words, *, negative=False, flip_at=100):
     """The captured tx_dev words equal the model's, in order; `negative` perturbs
     word `flip_at` of the expectation (the negative control)."""
-    exp = list(expected_words)
-    if negative:
-        exp[flip_at] += 1
-    expect(f"{label} word count", len(got), len(exp))
-    for i, (g, e) in enumerate(zip(got, exp)):
+    expect(f"{label} word count", len(got), len(expected_words))
+    for i, (g, e) in enumerate(zip(got, expected_words)):
         assert g == e, f"{label} word {i}: got={g} expected={e}"
+    if negative:
+        expect(f"injected expectation: {label} word {flip_at}",
+               got[flip_at], expected_words[flip_at] + 1)
 
 
 async def configure(env, phy, chan, whiten=0, pan=None, short_addr=None, own_addr=None, own_addr_type=0):

@@ -13,6 +13,9 @@ expects the 16 MHz configuration.
 
 import os
 
+# Shared by the live top runner and the functional-verification checker.
+TOP_NEGATIVE_CRITERIA = ("TOP_NEGATIVE", r"^injected expectation: ", 10)
+
 CLK_MHZ = int(os.environ.get("TOP_CLK_MHZ", "32"))
 
 # clk per 8 Msps sample slot: the RX strobe grid and the TX word cadence

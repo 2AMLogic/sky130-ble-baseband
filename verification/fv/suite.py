@@ -37,7 +37,7 @@ from rtl_sources import (  # noqa: E402
     block_modules, block_sources, rtl_sources)
 import run_host  # noqa: E402
 import run_mac  # noqa: E402
-from top_config import FALLBACK_L_DIG  # noqa: E402
+from top_config import FALLBACK_L_DIG, TOP_NEGATIVE_CRITERIA  # noqa: E402
 from fv.check_post_layout import NEGATIVE_TESTS  # noqa: E402
 
 REQUESTS_DIR = ROOT / "manifests" / "requests" / "fv"
@@ -136,7 +136,7 @@ NEGATIVE_CRITERIA = {
     "oqpsk_tx": ("OQPSK_NEGATIVE", r"first mismatch.*expected=", 1),
     "oqpsk_rx": ("OQPSK_NEGATIVE", r"first mismatch.*expected=", 1),
     "mac": ("MAC_NEGATIVE", r"expected=", 1),
-    "top": ("TOP_NEGATIVE", r"expected=", 10),
+    "top": TOP_NEGATIVE_CRITERIA,
     "top_latency": ("LATENCY_NEGATIVE", r"expected=", 1),
 }
 

@@ -5,12 +5,14 @@
 Checks every report the suite declares, against the bench table in suite.py:
 
 - every positive run: report exists, `status` is `"pass"`, the counts agree
-  with the per-test records, no test failed, none skipped, and the DUT /
-  testbench echoes match the request;
+  with the per-test records, no test failed and none skipped;
+- every run echoes the request's DUT, testbench, elaboration parameters
+  and environment;
 - every negative control: report exists, `status` is `"fail"`, at least one
   test failed, and at least `min_matches` distinct failed tests carry an
   `error_message` matching the right-reason pattern -- the same pattern and
-  minimum count the live negative targets read from `suite.py`;
+  minimum count the live negative targets read from `suite.py`. Every test
+  in a top negative run must fail for that reason;
 - no string anywhere in a report is or embeds an absolute host path
   (2AMLogic/klayout-tools#6005 tracks the remaining open klt fields; #5784
   is closed): committed evidence must not name the machine that produced it;
@@ -55,7 +57,7 @@ def _load(path, problems, expect):
     return report
 
 
-def _check_common(path, rep, bench, problems):
+def _check_common(path, rep, bench, problems, *, extra_env=None):
     problems += [f"{path}: {m}" for m in host_path_problems(rep)]
     if rep.get("hdl_toplevel") != bench["hdl_toplevel"]:
         problems.append(f"{path}: hdl_toplevel is {rep.get('hdl_toplevel')!r}, "
@@ -63,6 +65,16 @@ def _check_common(path, rep, bench, problems):
     if rep.get("testbench") != bench["module"]:
         problems.append(f"{path}: testbench is {rep.get('testbench')!r}, "
                         f"expected {bench['module']!r}")
+    request = suite.request(bench, extra_env)
+    environment = rep.get("environment")
+    if not isinstance(environment, dict):
+        problems.append(f"{path}: missing report environment")
+    else:
+        for field in ("parameters", "env"):
+            expected = request.get(field, {})
+            if environment.get(field) != expected:
+                problems.append(f"{path}: environment.{field} is {environment.get(field)!r}, "
+                                f"expected {expected!r}")
     problems += [f"{path}: {m}" for m in fv_shape_problems(rep)]
 
 
@@ -95,7 +107,7 @@ def main(argv):
         rep = _load(path, problems, "a failing negative-control report")
         if rep is None:
             continue
-        _check_common(path, rep, bench, problems)
+        _check_common(path, rep, bench, problems, extra_env=neg["env"])
         if rep.get("status") != "fail":
             problems.append(f"{path}: status is {rep.get('status')!r}, expected "
                             f"'fail' (negative control detected nothing)")
@@ -122,6 +134,8 @@ def main(argv):
                     f"{path}: failed for the wrong reason; {len(matching_names)} of "
                     f"{min_matches} required failed tests match "
                     f"{neg['reason']!r}")
+        elif bench["module"] == "test_top" and len(matching_names) != len(tests):
+            problems.append(f"{path}: every top testcase must fail with {neg['reason']!r}")
     expected = ({f"{b['name']}.json" for b in suite.POSITIVE}
                 | {f"{n['name']}.json" for n in suite.NEGATIVE})
     if reports.is_dir():

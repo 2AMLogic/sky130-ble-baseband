@@ -228,7 +228,8 @@ and not evidence that the design closes at 16 MHz.
 
 Deadlines at the pins (`make test-fallback-16mhz`, one packet per PHY): the LE
 response's first word is 2400 clk (150 µs) after the air end (tolerance ±32
-clk) and the 802.15.4 ACK's first word is 3072 clk (192 µs) after it (±8 clk).
+clk). The 802.15.4 ACK's first word is 3074 clk (192.125 µs) after the air
+end, within the 3072–3080 clk acceptance interval.
 
 Calibration: the run was started with the section 3 total bounds as overrides
 (160 / 512). The first word was then early by 98 clk (LE) and 468 clk

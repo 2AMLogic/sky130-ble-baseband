@@ -19,7 +19,7 @@ bits, descriptor length / flags, fe_* handshake, the LE own-address filter on
 SCAN_REQ / CONNECT_IND (AdvA and RxAdd; accept, and reject with FIFO rollback).
 Not covered here: BER / PER (no claim is made), AGC (placeholder), back-to-back
 packets, the 16 MHz fallback.
-TOP_NEGATIVE=1 perturbs one expected value per test (message carries `expected=`).
+TOP_NEGATIVE=1 perturbs one expected value per test after checking the unmodified value.
 """
 
 import os
@@ -266,6 +266,12 @@ async def top_oqpsk_tx_underflow(dut):
     await tx_case(env, GOLDEN_OQ_PAYLOAD, oqpsk_tx.tx_dev_words(oqpsk_tx.with_fcs(GOLDEN_OQ_PAYLOAD)))
 
 
+def check_rx_octets(name, got, expected, *, negative=NEGATIVE):
+    expect(f"{name}: RX_DATA octets", got.hex(), expected.hex())
+    if negative:
+        expect(f"injected expectation: {name}: RX_DATA first octet", got[0], expected[0] ^ 1)
+
+
 async def rx_case(env, iq, expected, phy, name, *, negative=NEGATIVE):
     await env.wr(INT_ENABLE, RX_SYNC | RX_OK | RX_BAD)
     await env.start_rx(clear_int=RX_SYNC | RX_OK | RX_BAD, limit=200)
@@ -283,10 +289,7 @@ async def rx_case(env, iq, expected, phy, name, *, negative=NEGATIVE):
     expect(f"{name}: descriptor phy", (info >> 20) & 1, phy)
     expect(f"{name}: RX_LEVEL", await env.rd(RX_LEVEL), len(expected))
     got = await env.drain_rx(len(expected), name, pop_desc=True)
-    exp = bytearray(expected)
-    if negative:
-        exp[0] ^= 0x01
-    expect(f"{name}: RX_DATA octets", got.hex(), bytes(exp).hex())
+    check_rx_octets(name, got, expected, negative=negative)
     expect(f"{name}: STATE after RX", await env.rd(STATE), 0)
 
 
@@ -398,10 +401,7 @@ async def top_oqpsk_filter_reject_dropped(dut):
     expect("accept: addr_match", (info >> 18) & 1, 1)
     expect("accept: RX_LEVEL", await env.rd(RX_LEVEL), len(accepted))
     got = await env.drain_rx(len(accepted), check_empty=False)
-    exp = bytearray(accepted)
-    if NEGATIVE:
-        exp[0] ^= 0x01
-    expect("accept: RX_DATA octets", got.hex(), bytes(exp).hex())
+    check_rx_octets("accept", got, accepted)
 
 
 @cocotb.test()
@@ -442,10 +442,7 @@ async def top_le1m_addr_filter(dut):
         expect(f"{name}: addr_match", (info >> 18) & 1, 1)
         expect(f"{name}: RX_LEVEL", await env.rd(RX_LEVEL), len(pdu))
         got = await env.drain_rx(len(pdu), pop_desc=True)
-        exp = bytearray(pdu)
-        if NEGATIVE:
-            exp[0] ^= 0x01
-        expect(f"{name}: RX_DATA octets", got.hex(), bytes(exp).hex())
+        check_rx_octets(name, got, pdu)
 
     async def rejected(name, pdu_spec, seed):
         raw, _pdu = await receive(pdu_spec, seed)
