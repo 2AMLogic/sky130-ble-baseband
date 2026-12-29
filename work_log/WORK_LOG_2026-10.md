@@ -2,6 +2,13 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-28
+
+- **PR #93**: feat(sim): shard the LE 1M BER sweep by row and add a validating merge
+- **Issue #92** (closed): BER sweep: shard-ready harness and merge step for Spot runs (#55)
+- **PR #90**: feat(host): drop address-filter-rejected RX packets via FIFO rollback
+- **Issue #73** (closed): Spec decision: RX packets rejected by the address filter cannot be dropped from the FIFO
+
 ### 2026-10-27
 
 - **PR #88**: refactor: share vector materialisation and noise-only stimulus across the RX case modules
