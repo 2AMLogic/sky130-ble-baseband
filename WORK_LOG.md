@@ -9,6 +9,11 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-29
+- **PR #416**: chore(loom): resync installed Loom to v0.20.203
+- **PR #414**: chore(loom): resync installed Loom to v0.20.200
+- **PR #413**: chore(loom): resync installed Loom to v0.20.199
+
 ### 2026-12-28
 - **PR #411**: chore(loom): resync installed Loom to v0.20.196
 - **Issue #240** (closed): Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules
