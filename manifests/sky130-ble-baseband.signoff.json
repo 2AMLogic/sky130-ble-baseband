@@ -123,13 +123,13 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:40819d3c029d81fcb335599f6f96014d2b97824e5bd3fa037d18c86d57a1b899",
+        "content_hash": "sha256:1d543664789699923059a575d40251019fb845e088afca1e958c9bee270ecbc7",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
           "t1_item": 1,
           "path": null,
-          "content_hash": "sha256:40819d3c029d81fcb335599f6f96014d2b97824e5bd3fa037d18c86d57a1b899",
+          "content_hash": "sha256:1d543664789699923059a575d40251019fb845e088afca1e958c9bee270ecbc7",
           "input_verified": true,
           "members": [
             {
@@ -137,7 +137,7 @@
                 "path": "Makefile",
                 "scope": "repo"
               },
-              "content_hash": "sha256:e8a727bc9807bfb43b97d7085a2e7b900e57a6b126ea937156a4652976fe8e24",
+              "content_hash": "sha256:8ad246a2c1d94e97b55113c687a5c023464540e1db8dd707228191d046a5533e",
               "status": "verified"
             },
             {
@@ -161,7 +161,7 @@
                 "path": "flow/synth/netlist-artifact.json",
                 "scope": "repo"
               },
-              "content_hash": "sha256:a4385c537ab4f74ec98068d107e2b4ce3a44e6fc67b3fb6a37a539c777dc40ad",
+              "content_hash": "sha256:ee3e0f76786ff346235a454db9b83a3420cd2be4619cb9c63920d808ca20da34",
               "status": "verified"
             },
             {
@@ -353,7 +353,7 @@
                 "path": "rtl/le1m_tx/le1m_tx.v",
                 "scope": "repo"
               },
-              "content_hash": "sha256:7f137b1080796ff7c4a5195f43379fc516087228e1bcc42f508ffa0b97954880",
+              "content_hash": "sha256:63fecd94bc3a6d9258a79f26b852156ad3b0cd922ffa54ef6865cca34b827c3d",
               "status": "verified"
             },
             {
@@ -473,7 +473,7 @@
                 "path": "rtl/top/baseband_top.v",
                 "scope": "repo"
               },
-              "content_hash": "sha256:31c7fa7adf4ef70562a7ffe9e8af8dee9980fa4e9645beef71051ad05cf0622e",
+              "content_hash": "sha256:b6413ecbc489a3e38f06300db8321bb74dd9b9976017126b1773f010b2beaddb",
               "status": "verified"
             },
             {
@@ -505,7 +505,7 @@
                 "path": "rtl/top/bb_tx_path.v",
                 "scope": "repo"
               },
-              "content_hash": "sha256:314d5b36c3813391d81797e1b39b1d289342b6c437e50332b3982343e9ed8425",
+              "content_hash": "sha256:20a2cfebfc9ea8d71e99ca902719caf2bdaa3843b72d70278f230c43226d4e94",
               "status": "verified"
             }
           ],
@@ -626,7 +626,14 @@
           "citation": "manifests/reports/fv/le1m_tx.json",
           "status": "met",
           "reason": null,
-          "content_hash": "sha256:9f7e73c909c00eebef22d2ba484b552c99ca6c83ba5ae6b3219100e50d56220b",
+          "content_hash": "sha256:b3a0b003748e801827378031d3939c9b52f6f692b08ba4645f5ea83eb8852085",
+          "input_verified": null
+        },
+        {
+          "citation": "manifests/reports/fv/le1m_tx_16mhz.json",
+          "status": "met",
+          "reason": null,
+          "content_hash": "sha256:b3a0b003748e801827378031d3939c9b52f6f692b08ba4645f5ea83eb8852085",
           "input_verified": null
         },
         {
@@ -745,14 +752,28 @@
           "citation": "manifests/reports/fv/top.json",
           "status": "met",
           "reason": null,
-          "content_hash": "sha256:6ead58d0dd5e8a1a9d64b12bf245a2fbebde7cd6b8ff8d1028b6b9540a2fba06",
+          "content_hash": "sha256:f5dfe9ba8728d9465c3bca98449eaf902a6504a21f739c843d0ac34e83e7d817",
+          "input_verified": null
+        },
+        {
+          "citation": "manifests/reports/fv/top_16mhz.json",
+          "status": "met",
+          "reason": null,
+          "content_hash": "sha256:f5dfe9ba8728d9465c3bca98449eaf902a6504a21f739c843d0ac34e83e7d817",
           "input_verified": null
         },
         {
           "citation": "manifests/reports/fv/top_latency.json",
           "status": "met",
           "reason": null,
-          "content_hash": "sha256:6ead58d0dd5e8a1a9d64b12bf245a2fbebde7cd6b8ff8d1028b6b9540a2fba06",
+          "content_hash": "sha256:f5dfe9ba8728d9465c3bca98449eaf902a6504a21f739c843d0ac34e83e7d817",
+          "input_verified": null
+        },
+        {
+          "citation": "manifests/reports/fv/top_latency_16mhz.json",
+          "status": "met",
+          "reason": null,
+          "content_hash": "sha256:f5dfe9ba8728d9465c3bca98449eaf902a6504a21f739c843d0ac34e83e7d817",
           "input_verified": null
         },
         {
@@ -941,7 +962,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:9b73e4585844a171a655286daf78197a5d5101810d1a57d7a3e871893931caad",
+        "content_hash": "sha256:f0b3c7f2303444e470294b3eb69f10e027c8fe4f431cdad0f0949b3309735659",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -950,15 +971,15 @@
             "path": "manifests/testbench-inventory.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:9b73e4585844a171a655286daf78197a5d5101810d1a57d7a3e871893931caad",
+          "content_hash": "sha256:f0b3c7f2303444e470294b3eb69f10e027c8fe4f431cdad0f0949b3309735659",
           "input_verified": true,
-          "summary": "T1 item 9 (Testbenches shipped): 63/63 attestation checks passed (klt signoff --attest)",
+          "summary": "T1 item 9 (Testbenches shipped): 65/65 attestation checks passed (klt signoff --attest)",
           "source": "manifests/testbench-inventory.json",
           "attestation": {
             "producer": "klt signoff --attest",
             "inventory_schema_version": 1,
-            "check_count": 63,
-            "passed_count": 63,
+            "check_count": 65,
+            "passed_count": 65,
             "description": "Testbenches shipped: the committed cocotb benches under verification/ that back this block's RTL claims - LE 1M TX/RX and 802.15.4 O-QPSK TX/RX trace replay against the sim/ reference models, the O-QPSK correlator's directed model bench, the host (APB) interface bench, the lower-MAC cycle-count benches at 32 and 16 MHz, the baseband_top integration bench, and a negative control for each. The cold start below runs all of them from a clean checkout. No error-rate (BER/PER) result is claimed here; those sweeps enter this inventory when their results land."
           }
         }
