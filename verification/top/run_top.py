@@ -40,7 +40,41 @@ def run_bench(module, build_dir, names, *, results_xml=None) -> int:
                                build_args=build_args))
 
 
+def check_failures(results, reason, expected=()):
+    """The testcases in `results`, if every one failed with `reason` and every
+    name in `expected` is among them; None otherwise."""
+    matched = set()
+    # testcases filtered out of the run are recorded as skipped
+    cases = [c for c in ET.parse(results).findall(".//testcase") if c.find("skipped") is None]
+    for case in cases:
+        name = case.get("name")
+        failure = case.find("failure")
+        if not name or failure is None or not re.search(reason, failure.get("error_msg", "")):
+            print(f"ERROR: {name!r} did not fail with {reason!r}", file=sys.stderr)
+            return None
+        matched.add(name)
+    if len(matched) != len(cases) or not set(expected) <= matched:
+        print(f"ERROR: failures {sorted(matched)} in {len(cases)} records, "
+              f"expected unique tests including {sorted(expected)}", file=sys.stderr)
+        return None
+    return matched
+
+
+def check_cadence_negative(build_dir: str, names) -> int:
+    """Each named testcase must fail on the 4-clock spacing (TOP_CADENCE_NEGATIVE=1)."""
+    os.environ["TOP_CADENCE_NEGATIVE"] = "1"
+    results = Path(build_dir).resolve() / "results.xml"
+    run_bench("test_top", build_dir, names, results_xml=str(results))
+    reason = r"tx_valid spacing \(clk\): got=\[4\] expected=\[2\]"
+    if not names or check_failures(results, reason, names) is None:
+        return 1
+    print(f"16 MHz cadence negative control OK (4-clock LE divider rejected by {' '.join(names)})")
+    return 0
+
+
 def main(build_dir: str, names) -> int:
+    if names[:1] == ["--check-cadence-negative"]:
+        return check_cadence_negative(build_dir, names[1:])
     if names != ["--check-negative"]:
         return run_bench("test_top", build_dir, names)
 
@@ -50,18 +84,12 @@ def main(build_dir: str, names) -> int:
     os.environ[env_key] = "1"
     results = Path(build_dir).resolve() / "results.xml"
     run_bench("test_top", build_dir, [], results_xml=str(results))
-    cases = ET.parse(results).findall(".//testcase")
-    matched = set()
-    for case in cases:
-        name = case.get("name")
-        failure = case.find("failure")
-        if not name or failure is None or not re.search(reason, failure.get("error_msg", "")):
-            print(f"ERROR: {name!r} did not fail with {reason!r}", file=sys.stderr)
-            return 1
-        matched.add(name)
-    if len(matched) != len(cases) or len(matched) < minimum:
-        print(f"ERROR: {len(matched)} distinct failures in {len(cases)} records, "
-              f"expected at least {minimum} unique tests", file=sys.stderr)
+    matched = check_failures(results, reason)
+    if matched is None:
+        return 1
+    if len(matched) < minimum:
+        print(f"ERROR: {len(matched)} distinct failures, expected at least {minimum}",
+              file=sys.stderr)
         return 1
     print(f"top negative control OK ({len(matched)} distinct tests failed with {reason!r})")
     return 0

@@ -148,12 +148,12 @@
       {
         "file": "manifests/reports/fv/top.json",
         "content_hash": "sha256:f5dfe9ba8728d9465c3bca98449eaf902a6504a21f739c843d0ac34e83e7d817",
-        "report_hash": "sha256:6353aac3285bc76d38a233dd1c1cfcc419ab59c670d1d8cff3aa11b366d57ee1"
+        "report_hash": "sha256:09dc49efab18d0cecc4c52e33c9824fbebf3fe8edaf8cc682a9ee35a6f7eb801"
       },
       {
         "file": "manifests/reports/fv/top_16mhz.json",
         "content_hash": "sha256:f5dfe9ba8728d9465c3bca98449eaf902a6504a21f739c843d0ac34e83e7d817",
-        "report_hash": "sha256:33364a1cfb53ded56f6f3af1c22ce7530a4933f7edef9f26cb8dab5ea9f2c96a"
+        "report_hash": "sha256:f66892d0a198a999c6117c98c3f69ba9e2c39aa6b0f522b71a7d797452b77bd3"
       },
       {
         "file": "manifests/reports/fv/top_latency.json",
@@ -163,7 +163,7 @@
       {
         "file": "manifests/reports/fv/top_latency_16mhz.json",
         "content_hash": "sha256:f5dfe9ba8728d9465c3bca98449eaf902a6504a21f739c843d0ac34e83e7d817",
-        "report_hash": "sha256:aedddee1ecfabb9365c8629546f157943a9834e7bc60c68bb263aca8b7ff60f1"
+        "report_hash": "sha256:8f92105fa3fb9093c2946552fce20cd10764b2e1066620e3290165996c3af04c"
       },
       {
         "file": "manifests/reports/sta/routed.json",

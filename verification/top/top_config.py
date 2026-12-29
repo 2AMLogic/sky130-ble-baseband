@@ -19,8 +19,9 @@ CLK_MHZ = int(os.environ.get("TOP_CLK_MHZ", "32"))
 SAMPLE_CLKS = {32: 4, 16: 2}[CLK_MHZ]
 
 # The 16 MHz fire-early compensation (decision 0010: L_rx + L_tx), derived from
-# `make test-top-16mhz` the way the 32 MHz defaults were (rtl/top/README.md).
-FALLBACK_L_DIG = {"LE_L_DIG_CYCLES": 62, "OQ_L_DIG_CYCLES": 44}
+# `make test-fallback-16mhz` (verification/top/latency_record.md). The 15.4 value
+# is below the measured L_dig minimum (44) so no ACK starts before 192 us.
+FALLBACK_L_DIG = {"LE_L_DIG_CYCLES": 62, "OQ_L_DIG_CYCLES": 42}
 
 
 def expected_parameters():

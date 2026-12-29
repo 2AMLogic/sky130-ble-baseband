@@ -45,7 +45,7 @@ NEGATIVE = os.environ.get("TOP_NEGATIVE") == "1"
 async def tx_case(env, pdu, expected_words, limit=20000):
     await env.load_tx(pdu)
     expect("TX_LEVEL", await env.rd(TX_LEVEL), len(pdu))
-    env.words.clear()
+    env.clear_tx()
     await env.wr(CMD, CMD_TX)
     await env.wait_int(TX_DONE, limit)
     check_words("tx_dev", env.words, expected_words, negative=NEGATIVE)
@@ -357,7 +357,8 @@ async def top_oqpsk_auto_ack(dut):
     print(f"MEASURED 15.4 end of frame (air) to rx_end {env.end_cycle - end_air} clk; "
           f"to first ACK word {env.first_tx - end_air} clk (deadline {192 * CLK_MHZ} clk at {CLK_MHZ} MHz)")
     late = env.first_tx - end_air - 192 * CLK_MHZ
-    assert abs(late) <= 8, f"ACK start vs the 192 us deadline: got={late} expected=0 (+/-8 clk)"
+    early = 0 if CLK_MHZ == 16 else -8          # decision 0006: start no earlier
+    assert early <= late <= 8, f"ACK start vs the 192 us deadline: got={late} expected={early}..8 clk"
     info = await env.rd(DESC_INFO)
     expect("descriptor ack_sent flag", (info >> 19) & 1, 1)
     expect("descriptor addr_match flag", (info >> 18) & 1, 1)
@@ -476,6 +477,7 @@ async def top_le1m_response(dut):
     await env.wait_int(TX_DONE, 200)
     check_words("response tx_dev", env.words, le1m_tx.tx_dev_words(RESPONSE_PDU, 37),
                 negative=NEGATIVE)
+    env.check_cadence("response tx_dev")
     # Air end is the group-delay-corrected end of the final bit (packet_stop -
     # 16 samples; the CM-A channel model's 33-tap Gaussian has a 16-sample
     # group delay, sim/channel/cm_a.py), the same reference test_latency.py

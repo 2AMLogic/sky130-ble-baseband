@@ -74,7 +74,7 @@ were not what the design does: at the bounds the 15.4 ACK started 983 clk
 bench, 32 MHz only. They exclude the front end's group delay `D_fe`.
 
 At the 16 MHz clock fallback (decision 0013) elaborate with `CLK_MHZ=16`,
-`LE_L_DIG_CYCLES=62` and `OQ_L_DIG_CYCLES=44`
+`LE_L_DIG_CYCLES=62` and `OQ_L_DIG_CYCLES=42`
 ([`verification/top/top_config.py`](../../verification/top/top_config.py);
 `make test-fallback-16mhz`, RTL simulation, figures in the
 [latency record](../../verification/top/latency_record.md)). Both modulators

@@ -57,7 +57,7 @@
   "parameters": {
     "CLK_MHZ": 16,
     "LE_L_DIG_CYCLES": 62,
-    "OQ_L_DIG_CYCLES": 44
+    "OQ_L_DIG_CYCLES": 42
   },
   "env": {
     "TOP_CLK_MHZ": "16",

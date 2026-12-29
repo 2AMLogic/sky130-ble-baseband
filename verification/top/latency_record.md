@@ -216,7 +216,7 @@ sample-grid phase.
 
 Simulated at RTL level (Icarus 13.0, cocotb 2.0.1), 62.5 ns clock, `rx_valid`
 on a two-clock grid with +/-1 clk jitter, top elaborated with `CLK_MHZ=16`,
-`LE_L_DIG_CYCLES=62`, `OQ_L_DIG_CYCLES=44`. Same matrix, reference points and
+`LE_L_DIG_CYCLES=62`, `OQ_L_DIG_CYCLES=42`. Same matrix, reference points and
 exclusions (`D_fe`) as above. Reproduce with `make test-fallback-16mhz`.
 No 16 MHz route, parasitic extraction or STA exists, so these are cycle counts
 and not evidence that the design closes at 16 MHz.
@@ -232,4 +232,8 @@ clk) and the 802.15.4 ACK's first word is 3072 clk (192 µs) after it (±8 clk).
 
 Calibration: the run was started with the section 3 total bounds as overrides
 (160 / 512). The first word was then early by 98 clk (LE) and 468 clk
-(802.15.4), which gives 62 and 44, the values above.
+(802.15.4), which gives 62 and 44. With 44 the ACK's first word was 3070 to
+3073 clk after the air end over the six matrix rows, before the 192 µs that
+[0006](../../spec/decisions/0006-lower-mac-split.md) sets as the earliest
+start. The 802.15.4 value is therefore 42, which gives 3072 to 3075 clk;
+both fallback benches now require 3072 to 3080 clk.

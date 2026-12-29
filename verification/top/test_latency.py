@@ -240,6 +240,13 @@ async def latency_oqpsk(dut):
         l_rx = env.end_cycle - env.sample_cycle[lead + len(words) - 1]
         l_tx = env.first_tx - env.cmd_cycle["ack"]
         env.check_cadence(f"{name}: ACK")
+        # 16 MHz: the ACK starts no earlier than 192 us after the air end
+        # (decisions 0006 and 0013 check 4), on every row of the matrix.
+        air_to_tx = env.first_tx - env.sample_cycle[lead + len(words)]
+        print(f"MEASURED {name}: air end to first ACK word {air_to_tx} clk @ {CLK_MHZ} MHz")
+        if CLK_MHZ == 16:
+            late = air_to_tx - 192 * CLK_MHZ
+            assert 0 <= late <= 8, f"{name}: ACK start vs 192 us: got={late} expected=0..8 clk"
         got = await env.drain_rx(len(mpdu), name, pop_desc=True)
         expect(f"{name}: octets", got.hex(), mpdu.hex())
         await env.abort()

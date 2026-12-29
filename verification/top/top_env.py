@@ -133,8 +133,10 @@ class Env:
         self.first_tx = None            # cycle of the first tx_valid
         self.end_cycle = None           # cycle of the adapter's rx_end
         self.cmd_cycle = {"resp": None, "ack": None, "host": None}
-        self.last_valid = None          # cycle of the previous tx_valid, this tx_active
+        self.last_valid = None          # cycle of the previous tx_valid since clear_tx
         self.valid_gaps = set()         # clk between consecutive tx_valid strobes
+        self.tx_frames = 0              # tx_active rises since clear_tx
+        self.was_active = False
 
     def probe(self, name):
         h = self.probes.get(name)
@@ -155,17 +157,23 @@ class Env:
 
     def reset(self):
         """Clear the per-packet records (they accumulate across packets)."""
-        self.words.clear()
+        self.clear_tx()
         self.sample_cycle.clear()
         self.first_tx = None
         self.end_cycle = None
         self.cmd_cycle = {"resp": None, "ack": None, "host": None}
+
+    def clear_tx(self):
+        """Forget the transmit records, before launching the next frame."""
+        self.words.clear()
         self.last_valid = None
         self.valid_gaps.clear()
+        self.tx_frames = 0
 
     def check_cadence(self, label):
-        """Consecutive tx_valid strobes within each transmission are one sample
-        slot apart: 8 Msps at either clock."""
+        """The one transmission since clear_tx kept tx_active up throughout and
+        its tx_valid strobes are one sample slot apart: 8 Msps at either clock."""
+        expect(f"{label} tx_active frames", self.tx_frames, 1)
         expect(f"{label} tx_valid spacing (clk)", sorted(self.valid_gaps), [SAMPLE_CLKS])
 
     def check_configuration(self):
@@ -211,8 +219,10 @@ class Env:
                 if self.last_valid is not None:
                     self.valid_gaps.add(self.cycle - self.last_valid)
                 self.last_valid = self.cycle
-            if not int(d.tx_active.value):
-                self.last_valid = None
+            active = bool(int(d.tx_active.value))
+            if active and not self.was_active:
+                self.tx_frames += 1
+            self.was_active = active
             if int(ev_end.value) and self.end_cycle is None:
                 self.end_cycle = self.cycle
             if int(resp_tx_req.value) and self.cmd_cycle["resp"] is None:

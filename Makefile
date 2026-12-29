@@ -278,7 +278,8 @@ test-fallback-16mhz-negative: check-verif-tools
 	@env -u PYTEST_CURRENT_TEST $(FB_TOP) $(CURDIR)/$(FB)/top_neg --check-negative >$(FB)/top_negative.log 2>&1 || { tail -20 $(FB)/top_negative.log; exit 1; }
 	@tail -1 $(FB)/top_negative.log
 	@$(call fv_negative_control,$(FB),LATENCY_NEGATIVE=1,$(FB_LAT) $(CURDIR)/$(FB)/latency_neg latency_le1m,$(FB)/latency_negative.log,top_latency,16 MHz top-latency,the bench does not detect an exceeded bound,16 MHz top-latency,tightened bound was rejected)
-	@$(call negative_control,$(FB),TOP_CADENCE_NEGATIVE=1,$(FB_TOP) $(CURDIR)/$(FB)/cadence_neg top_le1m_tx top_le1m_response,$(FB)/cadence_negative.log,'tx_valid spacing (clk): got=.4. expected=.2.',2,16 MHz cadence,the cadence check does not detect the 4-clock LE divider,16 MHz cadence,4-clock LE divider was rejected)
+	@env -u PYTEST_CURRENT_TEST $(FB_TOP) $(CURDIR)/$(FB)/cadence_neg --check-cadence-negative top_le1m_tx top_le1m_response >$(FB)/cadence_negative.log 2>&1 || { tail -20 $(FB)/cadence_negative.log; exit 1; }
+	@tail -1 $(FB)/cadence_negative.log
 	@$(call negative_control,$(FB),TOP_ELAB_DEFAULT=1,$(FB_TOP) $(CURDIR)/$(FB)/elab_neg top_le1m_tx,$(FB)/elab_negative.log,'configuration CLK_MHZ: got=32 expected=16',1,16 MHz configuration,the bench accepts the default elaboration,16 MHz configuration,default elaboration was rejected)
 
 # Latency bench (issue #122): L_rx / L_tx / L_dig and their spread over the
