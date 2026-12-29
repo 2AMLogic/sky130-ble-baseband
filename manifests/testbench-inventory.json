@@ -33,7 +33,8 @@
     "verification/top/run_top.py",
     "verification/top/test_latency.py",
     "verification/top/test_top.py",
-    "verification/top/top_env.py"
+    "verification/top/top_env.py",
+    "verification/top/top_config.py"
   ],
   "cold_start": {
     "argv": [

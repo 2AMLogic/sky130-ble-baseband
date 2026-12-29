@@ -13,37 +13,37 @@
       "name": "tifs_lands_on_150us_count",
       "status": "passed",
       "sim_time_ns": 186085.0,
-      "real_time_s": 0.6555609703063965
+      "real_time_s": 0.7064015865325928
     },
     {
       "name": "crc_fail_suppresses_response",
       "status": "passed",
       "sim_time_ns": 46965.0,
-      "real_time_s": 0.17369985580444336
+      "real_time_s": 0.16958212852478027
     },
     {
       "name": "filter_reject_and_disable",
       "status": "passed",
       "sim_time_ns": 49064.99999999997,
-      "real_time_s": 0.17520952224731445
+      "real_time_s": 0.17103147506713867
     },
     {
       "name": "abort_and_disable_during_ifs",
       "status": "passed",
       "sim_time_ns": 71475.0,
-      "real_time_s": 0.2472987174987793
+      "real_time_s": 0.4857361316680908
     },
     {
       "name": "own_tx_end_gives_ifs_after_tx",
       "status": "passed",
       "sim_time_ns": 44865.0,
-      "real_time_s": 0.1592695713043213
+      "real_time_s": 0.36564064025878906
     },
     {
       "name": "back_to_back_and_rearm_at_expiry",
       "status": "passed",
       "sim_time_ns": 112115.0,
-      "real_time_s": 0.4011805057525635
+      "real_time_s": 0.7009830474853516
     }
   ],
   "coverage": null,
@@ -56,12 +56,12 @@
     "results_xml": {
       "path": "flow/build/fv/mac_mac_le_resp_16mhz/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:4d8726602e453e4fef45a0dbd12737eecad4b8e877464603f43cd5305cafb206"
+      "sha256": "sha256:e4a06d4817757483a7acabacdd0fda7c04df76c5115ea47f7ccfef06f9607cf6"
     },
     "test_log": {
       "path": "flow/build/fv/mac_mac_le_resp_16mhz/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:69fbaf9dfde061883221f26774e7b65eba9b9d8f8c0c2dd4a0616af26ad40c12"
+      "sha256": "sha256:0fdd4c33286133716e96b52ce181146e28ceedc0f75876b4fa7d27b0328bc829"
     },
     "build_log": {
       "path": "flow/build/fv/mac_mac_le_resp_16mhz/build_icarus.log",

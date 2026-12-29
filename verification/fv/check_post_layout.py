@@ -389,10 +389,18 @@ def input_problems(label, report, record, request, problems):
 def deliberate_mismatch(test, message):
     if not isinstance(message, str):
         return False
+    prefix = "injected expectation: "
+    tagged = message.startswith(prefix)
+    message = message.removeprefix(prefix)
     if test.endswith("_tx"):
         match = re.fullmatch(r"tx_dev word 100: got=(-?\d+) expected=(-?\d+)", message)
         return bool(match and int(match[2]) == int(match[1]) + 1)
     phy = test.split("_")[1]
+    if tagged:
+        match = re.fullmatch(rf"{phy}: RX_DATA first octet: got=(\d{{1,3}}) expected=(\d{{1,3}})",
+                             message)
+        return bool(match and int(match[1]) < 256 and (int(match[1]) ^ 1) == int(match[2]))
+    # Older reports describe both full frames in the assertion.
     match = re.fullmatch(rf"{phy}: RX_DATA octets: got='((?:[0-9a-f]{{2}})+)' "
                          r"expected='((?:[0-9a-f]{2})+)'", message)
     if not match:

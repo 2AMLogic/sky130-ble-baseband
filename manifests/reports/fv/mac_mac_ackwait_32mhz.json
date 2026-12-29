@@ -13,31 +13,31 @@
       "name": "timeout_when_no_ack",
       "status": "passed",
       "sim_time_ns": 276545.0,
-      "real_time_s": 0.9914190769195557
+      "real_time_s": 2.0722131729125977
     },
     {
       "name": "cancelled_by_ack",
       "status": "passed",
       "sim_time_ns": 286745.00000000006,
-      "real_time_s": 1.0243117809295654
+      "real_time_s": 2.0321271419525146
     },
     {
       "name": "ack_on_expiry_edge_wins",
       "status": "passed",
       "sim_time_ns": 276735.0,
-      "real_time_s": 0.9396586418151855
+      "real_time_s": 2.06363844871521
     },
     {
       "name": "no_wait_unless_ack_expected_and_abort",
       "status": "passed",
       "sim_time_ns": 277265.0,
-      "real_time_s": 0.9744968414306641
+      "real_time_s": 2.1142845153808594
     },
     {
       "name": "back_to_back_tx_restarts_wait",
       "status": "passed",
       "sim_time_ns": 326545.0,
-      "real_time_s": 1.144129991531372
+      "real_time_s": 2.3177504539489746
     }
   ],
   "coverage": null,
@@ -50,12 +50,12 @@
     "results_xml": {
       "path": "flow/build/fv/mac_mac_ackwait_32mhz/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:ed7169d59f175d09e035713bcc6455f38dd86cfb87dd4f9d7c5fc2a7b9609247"
+      "sha256": "sha256:714851e8d11728899ed226f1da160708c42db3019a21080547b68137356b84c4"
     },
     "test_log": {
       "path": "flow/build/fv/mac_mac_ackwait_32mhz/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:a6b6ba51ff1d4b3cc01ca34a95aefc8d2c89dfb44fbaa746dfdf43c01cf52e05"
+      "sha256": "sha256:2be0961e7cc838fe043b3bb9986cb890cd1ada4e86cea454fc3f60df613d49bf"
     },
     "build_log": {
       "path": "flow/build/fv/mac_mac_ackwait_32mhz/build_icarus.log",

@@ -17,6 +17,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import top_config  # noqa: E402
 from cocotb_run import run_cocotb, verdict  # noqa: E402
 from rtl_sources import rtl_sources  # noqa: E402
 
@@ -27,34 +28,82 @@ HERE = Path(__file__).resolve().parent
 RTL = rtl_sources()
 
 
-def run_bench(module, build_dir, names, *, results_xml=None) -> int:
+def run_bench(module, build_dir, names, *, results_xml=None, log_file=None) -> int:
     """Build baseband_top and run the cocotb bench `module` of this directory."""
+    sources, build_args = RTL, []
+    if os.environ.get("TOP_CADENCE_NEGATIVE") == "1":
+        sources = [*RTL, HERE / "cadence_negative.v"]
+        build_args = ["-s", "cadence_negative"]
     return verdict(*run_cocotb("baseband_top", module, HERE, build_dir,
-                               RTL, testcase=names or None, results_xml=results_xml))
+                               sources, testcase=names or None, results_xml=results_xml,
+                               parameters=top_config.build_parameters(),
+                               build_args=build_args, log_file=log_file))
 
 
-def main(build_dir: str, names) -> int:
-    if names != ["--check-negative"]:
-        return run_bench("test_top", build_dir, names)
-
-    from fv.suite import NEGATIVE_CRITERIA
-
-    env_key, reason, minimum = NEGATIVE_CRITERIA["top"]
-    os.environ[env_key] = "1"
-    results = Path(build_dir).resolve() / "results.xml"
-    run_bench("test_top", build_dir, [], results_xml=str(results))
-    cases = ET.parse(results).findall(".//testcase")
-    matched = set()
+def check_failures(results, reason, expected=()):
+    """The testcases in `results`, if every one failed with `reason` and every
+    name in `expected` is among them; None otherwise."""
+    matched = {}
+    # testcases filtered out of the run are recorded as skipped
+    cases = [c for c in ET.parse(results).findall(".//testcase") if c.find("skipped") is None]
     for case in cases:
         name = case.get("name")
         failure = case.find("failure")
-        if not name or failure is None or not re.search(reason, failure.get("error_msg", "")):
+        # Pytest assertion rewriting can append the expression on a new line.
+        message = failure.get("error_msg", "").partition("\n")[0] if failure is not None else ""
+        if not name or not re.search(reason, message):
             print(f"ERROR: {name!r} did not fail with {reason!r}", file=sys.stderr)
-            return 1
-        matched.add(name)
-    if len(matched) != len(cases) or len(matched) < minimum:
-        print(f"ERROR: {len(matched)} distinct failures in {len(cases)} records, "
-              f"expected at least {minimum} unique tests", file=sys.stderr)
+            return None
+        matched[name] = message
+    if len(matched) != len(cases) or not set(expected) <= matched.keys():
+        print(f"ERROR: failures {sorted(matched)} in {len(cases)} records, "
+              f"expected unique tests including {sorted(expected)}", file=sys.stderr)
+        return None
+    return matched
+
+
+def check_cadence_negative(build_dir: str, names) -> int:
+    """Each named testcase must fail on the 4-clock spacing (TOP_CADENCE_NEGATIVE=1)."""
+    os.environ["TOP_CADENCE_NEGATIVE"] = "1"
+    # The Make target expects one line per confirmed testcase. Keep the
+    # simulator log separate so duplicate traceback lines cannot satisfy it.
+    os.environ.pop("PYTEST_CURRENT_TEST", None)
+    output = Path(build_dir).resolve()
+    results = output / "results.xml"
+    run_bench("test_top", build_dir, names, results_xml=str(results),
+              log_file=output / "simulation.log")
+    reason = r"^.* tx_valid spacing \(clk\): got=\[4\] expected=\[2\]$"
+    if not names:
+        return 1
+    matched = check_failures(results, reason, names)
+    if matched is None or matched.keys() != set(names):
+        return 1
+    for name in names:
+        print(f"{name}: {matched[name]}")
+    return 0
+
+
+def main(build_dir: str, names) -> int:
+    if names[:1] == ["--check-cadence-negative"]:
+        return check_cadence_negative(build_dir, names[1:])
+    if os.environ.get("TOP_CADENCE_NEGATIVE") == "1":
+        # In Make's negative harness the simulation must exit nonzero, with
+        # the per-case failure lines emitted only after XML validation.
+        check_cadence_negative(build_dir, names)
+        return 1
+    if names != ["--check-negative"]:
+        return run_bench("test_top", build_dir, names)
+
+    env_key, reason, minimum = top_config.TOP_NEGATIVE_CRITERIA
+    os.environ[env_key] = "1"
+    results = Path(build_dir).resolve() / "results.xml"
+    run_bench("test_top", build_dir, [], results_xml=str(results))
+    matched = check_failures(results, reason)
+    if matched is None:
+        return 1
+    if len(matched) < minimum:
+        print(f"ERROR: {len(matched)} distinct failures, expected at least {minimum}",
+              file=sys.stderr)
         return 1
     print(f"top negative control OK ({len(matched)} distinct tests failed with {reason!r})")
     return 0

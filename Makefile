@@ -31,7 +31,7 @@ CIEL_HOME?= $(HOME)/.ciel
 PDK_ROOT ?= $(CIEL_HOME)/ciel/$(PDK_FAMILY)/versions/$(PDK_REV)
 LIB_FILE := $(PDK_ROOT)/$(PDK_VARIANT)/libs.ref/$(STD_CELL_LIB)/lib/$(STD_CELL_LIB)__$(LIB_CORNER).lib
 
-.PHONY: all venv check-synth-tool check-verif-tools check-tools check-pdk check-rtl-list check-tool-pins fv-requests fv-requests-check fv-reports fv-check fv-post-layout-inputs fv-post-layout-sdf fv-post-layout-run fv-post-layout-pilot fv-post-layout-record fv-post-layout-check sta sta-estimate sta-record sta-check test test-negative lint synth clean model-test parser-test host-test host-test-negative host-lint test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative synth-check mac-test mac-test-negative mac-lint
+.PHONY: test-fallback-16mhz test-fallback-16mhz-negative all venv check-synth-tool check-verif-tools check-tools check-pdk check-rtl-list check-tool-pins fv-requests fv-requests-check fv-reports fv-check fv-post-layout-inputs fv-post-layout-sdf fv-post-layout-run fv-post-layout-pilot fv-post-layout-record fv-post-layout-check sta sta-estimate sta-record sta-check test test-negative lint synth clean model-test parser-test host-test host-test-negative host-lint test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative synth-check mac-test mac-test-negative mac-lint
 
 all: check-tools test test-negative test-le1m-rx test-le1m-rx-negative lint synth model-test parser-test test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative
 
@@ -255,6 +255,31 @@ test-top-negative: check-verif-tools
 	@mkdir -p $(TOP)
 	@$(PYTHON) verification/top/run_top.py $(CURDIR)/$(TOP)/sim_neg --check-negative >$(TOP)/negative.log 2>&1 || { tail -20 $(TOP)/negative.log; exit 1; }
 	@tail -1 $(TOP)/negative.log
+
+# The 16 MHz clock fallback (decision 0013): the LE 1M TX replay on the 2-clock
+# grid, then the integrated-top and latency benches with the top elaborated at
+# CLK_MHZ=16 and the L_DIG values of verification/top/top_config.py, a 62.5 ns
+# clock and one rx_valid per two clocks. RTL simulation only; fallback timing
+# closure (route, SPEF, STA) is not shown by these.
+FB := flow/build/fallback16
+FB_TOP := TOP_CLK_MHZ=16 $(PYTHON) verification/top/run_top.py
+FB_LAT := TOP_CLK_MHZ=16 $(PYTHON) verification/top/run_latency.py
+
+test-fallback-16mhz: check-verif-tools
+	LE1M_TX_SAMPLE_CLKS=2 $(PYTHON) verification/le1m_tx/run_le1m_tx.py $(CURDIR)/$(FB)/le1m_tx
+	$(FB_TOP) $(CURDIR)/$(FB)/top
+	$(FB_LAT) $(CURDIR)/$(FB)/latency
+
+# Each must fail for its stated reason: a perturbed expectation (LE TX replay,
+# top, latency), the old 4-clock LE divider (cadence, words intact), and the
+# default elaboration under the fallback bench (configuration).
+test-fallback-16mhz-negative: check-verif-tools
+	@$(call fv_negative_control,$(FB),LE1M_TX_NEGATIVE=1 LE1M_TX_SAMPLE_CLKS=2,$(PYTHON) verification/le1m_tx/run_le1m_tx.py $(CURDIR)/$(FB)/le1m_tx_neg,$(FB)/le1m_tx_negative.log,le1m_tx,16 MHz LE 1M TX,the replay does not detect a wrong expected word,16 MHz le1m_tx,corrupted txdev record was rejected)
+	@env -u PYTEST_CURRENT_TEST $(FB_TOP) $(CURDIR)/$(FB)/top_neg --check-negative >$(FB)/top_negative.log 2>&1 || { tail -20 $(FB)/top_negative.log; exit 1; }
+	@tail -1 $(FB)/top_negative.log
+	@$(call fv_negative_control,$(FB),LATENCY_NEGATIVE=1,$(FB_LAT) $(CURDIR)/$(FB)/latency_neg latency_le1m,$(FB)/latency_negative.log,top_latency,16 MHz top-latency,the bench does not detect an exceeded bound,16 MHz top-latency,tightened bound was rejected)
+	@$(call negative_control,$(FB),TOP_CADENCE_NEGATIVE=1,$(FB_TOP) $(CURDIR)/$(FB)/cadence_neg top_le1m_tx top_le1m_response,$(FB)/cadence_negative.log,'tx_valid spacing (clk): got=.4. expected=.2.',2,16 MHz cadence,the cadence check does not detect the 4-clock LE divider,16 MHz cadence,4-clock LE divider was rejected)
+	@$(call negative_control,$(FB),TOP_ELAB_DEFAULT=1,$(FB_TOP) $(CURDIR)/$(FB)/elab_neg top_le1m_tx,$(FB)/elab_negative.log,'configuration CLK_MHZ: got=32 expected=16',1,16 MHz configuration,the bench accepts the default elaboration,16 MHz configuration,default elaboration was rejected)
 
 # Latency bench (issue #122): L_rx / L_tx / L_dig and their spread over the
 # shared stimulus at baseband_top, checked against the timing-and-area

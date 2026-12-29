@@ -13,7 +13,7 @@
       "name": "tifs_lands_on_150us_count",
       "status": "failed",
       "sim_time_ns": 371685.0,
-      "real_time_s": 1.3229472637176514,
+      "real_time_s": 1.8498308658599854,
       "error_type": "AssertionError",
       "error_message": "T_IFS [4800, 4800, 4800, 4800] expected=4801"
     },
@@ -21,31 +21,31 @@
       "name": "crc_fail_suppresses_response",
       "status": "passed",
       "sim_time_ns": 93365.0,
-      "real_time_s": 0.3527803421020508
+      "real_time_s": 0.5074207782745361
     },
     {
       "name": "filter_reject_and_disable",
       "status": "passed",
       "sim_time_ns": 97065.0,
-      "real_time_s": 0.3555469512939453
+      "real_time_s": 0.6466798782348633
     },
     {
       "name": "abort_and_disable_during_ifs",
       "status": "passed",
       "sim_time_ns": 141875.0,
-      "real_time_s": 0.511021614074707
+      "real_time_s": 0.9682707786560059
     },
     {
       "name": "own_tx_end_gives_ifs_after_tx",
       "status": "passed",
       "sim_time_ns": 89665.0,
-      "real_time_s": 0.331592321395874
+      "real_time_s": 0.6142916679382324
     },
     {
       "name": "back_to_back_and_rearm_at_expiry",
       "status": "passed",
       "sim_time_ns": 224115.0,
-      "real_time_s": 0.8218097686767578
+      "real_time_s": 0.993401288986206
     }
   ],
   "coverage": null,
@@ -58,12 +58,12 @@
     "results_xml": {
       "path": "flow/build/fv/mac_mac_le_resp_32mhz.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:b5c0ffcf56f705f44573246b67daa03316184b7c8334d755745c3e76f2c8e0eb"
+      "sha256": "sha256:033779b0136acc899013c029f8325378e8c4b570f0a5bfb7e6e45748939a0c5b"
     },
     "test_log": {
       "path": "flow/build/fv/mac_mac_le_resp_32mhz.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:a2a3b86c1f349efe80b66cd6befd827b2b5034911fa9541be5ba4c615bb5d556"
+      "sha256": "sha256:ee5f386e85142a59e4e762b0bfc326108f878565164fc09d7134fab82e9a55ee"
     },
     "build_log": {
       "path": "flow/build/fv/mac_mac_le_resp_32mhz.negative/build_icarus.log",

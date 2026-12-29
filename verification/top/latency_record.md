@@ -211,3 +211,30 @@ component maxima and spreads remain inside the section 3 bounds
 (15.4 `L_dig` 42 / 43, unchanged; LE rows unchanged). The first emitted
 word is aligned to `tx_tick`, so the exact figure can move with the
 sample-grid phase.
+
+## 16 MHz clock fallback (decision 0013), 2026-12-29
+
+Simulated at RTL level (Icarus 13.0, cocotb 2.0.1), 62.5 ns clock, `rx_valid`
+on a two-clock grid with +/-1 clk jitter, top elaborated with `CLK_MHZ=16`,
+`LE_L_DIG_CYCLES=62`, `OQ_L_DIG_CYCLES=42`. Same matrix, reference points and
+exclusions (`D_fe`) as above. Reproduce with `make test-fallback-16mhz`.
+No 16 MHz route, parasitic extraction or STA exists, so these are cycle counts
+and not evidence that the design closes at 16 MHz.
+
+| PHY | `L_rx` min/max | `L_tx` min/max | `L_dig` min/max | spread(`L_dig`) | host-TX `L_tx` | section 3 bounds @ 16 MHz |
+|---|---|---|---|---|---|---|
+| LE 1M | 54 / 59 clk (3.375 / 3.688 µs) | 5 / 5 clk (0.313 µs) | 59 / 64 clk (3.688 / 4.000 µs) | 5 clk (0.313 µs) | 25 clk (1.563 µs) | 96 / 64 / 160, spread ≤ 16 clk |
+| 802.15.4 | 39 / 40 clk (2.438 / 2.500 µs) | 5 / 6 clk (0.313 / 0.375 µs) | 44 / 46 clk (2.750 / 2.875 µs) | 2 clk (0.125 µs) | 25 clk (1.563 µs) | 256 / 256 / 512, spread ≤ 64 clk |
+
+Deadlines at the pins (`make test-fallback-16mhz`, one packet per PHY): the LE
+response's first word is 2400 clk (150 µs) after the air end (tolerance ±32
+clk). The 802.15.4 ACK's first word is 3074 clk (192.125 µs) after the air
+end, within the 3072–3080 clk acceptance interval.
+
+Calibration: the run was started with the section 3 total bounds as overrides
+(160 / 512). The first word was then early by 98 clk (LE) and 468 clk
+(802.15.4), which gives 62 and 44. With 44 the ACK's first word was 3070 to
+3073 clk after the air end over the six matrix rows, before the 192 µs that
+[0006](../../spec/decisions/0006-lower-mac-split.md) sets as the earliest
+start. The 802.15.4 value is therefore 42, which gives 3072 to 3075 clk;
+both fallback benches now require 3072 to 3080 clk.

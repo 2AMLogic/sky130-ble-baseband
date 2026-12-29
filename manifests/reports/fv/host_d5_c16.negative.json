@@ -13,61 +13,61 @@
       "name": "reset_and_id",
       "status": "passed",
       "sim_time_ns": 471.0,
-      "real_time_s": 0.005062103271484375
+      "real_time_s": 0.004759788513183594
     },
     {
       "name": "pslverr_and_strobes",
       "status": "passed",
       "sim_time_ns": 981.0,
-      "real_time_s": 0.008501768112182617
+      "real_time_s": 0.007828235626220703
     },
     {
       "name": "config_registers",
       "status": "passed",
       "sim_time_ns": 441.0,
-      "real_time_s": 0.004035234451293945
+      "real_time_s": 0.0038111209869384766
     },
     {
       "name": "command_pulses",
       "status": "passed",
       "sim_time_ns": 160.00000000000023,
-      "real_time_s": 0.0011589527130126953
+      "real_time_s": 0.0010638236999511719
     },
     {
       "name": "tx_fifo",
       "status": "passed",
       "sim_time_ns": 701.0,
-      "real_time_s": 0.005634307861328125
+      "real_time_s": 0.0054857730865478516
     },
     {
       "name": "rx_fifo_and_overflow",
       "status": "passed",
       "sim_time_ns": 771.0,
-      "real_time_s": 0.006123065948486328
+      "real_time_s": 0.006122589111328125
     },
     {
       "name": "rx_fifo_rollback",
       "status": "passed",
       "sim_time_ns": 381.0,
-      "real_time_s": 0.002980470657348633
+      "real_time_s": 0.0030155181884765625
     },
     {
       "name": "rx_fifo_rollback_near_full",
       "status": "passed",
       "sim_time_ns": 610.9999999999995,
-      "real_time_s": 0.00537872314453125
+      "real_time_s": 0.004921913146972656
     },
     {
       "name": "descriptor_fifo",
       "status": "passed",
       "sim_time_ns": 1271.0,
-      "real_time_s": 0.009236812591552734
+      "real_time_s": 0.008606672286987305
     },
     {
       "name": "interrupts",
       "status": "failed",
       "sim_time_ns": 1101.0,
-      "real_time_s": 0.00870966911315918,
+      "real_time_s": 0.008389949798583984,
       "error_type": "AssertionError",
       "error_message": "W1C status: enabled cleared, disabled kept: got=0x100 expected=0x0"
     },
@@ -75,7 +75,7 @@
       "name": "timestamps",
       "status": "passed",
       "sim_time_ns": 3131.0,
-      "real_time_s": 0.015431642532348633
+      "real_time_s": 0.014857769012451172
     }
   ],
   "coverage": null,
@@ -88,12 +88,12 @@
     "results_xml": {
       "path": "flow/build/fv/host_d5_c16.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:2d03366d8d65bb9665e91eea247762147c2876808ffb98604543b15615c44748"
+      "sha256": "sha256:53d9dece90ffeab87c82d8c6a29122af9acc3da16ffe069f19906621c85930b4"
     },
     "test_log": {
       "path": "flow/build/fv/host_d5_c16.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:0952d21106245ca5f3f9fa1c273c43befffa0e25380507bc678da7cc2d1ccf66"
+      "sha256": "sha256:56c68d12e0be2be64bc80031a66925a21439f18a65aa254423df65d3a8c87215"
     },
     "build_log": {
       "path": "flow/build/fv/host_d5_c16.negative/build_icarus.log",

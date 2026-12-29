@@ -56,6 +56,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "sim" / "channel"), str(ROOT / "sim" / "model"),
                 str(ROOT / "verification")]
 import cm_a  # noqa: E402
+import top_config  # noqa: E402
 import le1m_tx  # noqa: E402
 import packet  # noqa: E402
 from rx_common import strobe_samples  # noqa: E402
@@ -85,7 +86,10 @@ RESPONSE_PDU = bytes.fromhex("4206") + bytes(range(0xA0, 0xA6))
 # are unchanged. Under klt functional-verification's options.sdf the netlist
 # is one instance below the elaboration root (klt's pass-through wrapper).
 GATE_LEVEL = os.environ.get("TOP_GATE_LEVEL") == "1"
-CLK_NS = float(os.environ.get("TOP_CLK_NS", "10"))
+CLK_MHZ, SAMPLE_CLKS = top_config.CLK_MHZ, top_config.SAMPLE_CLKS
+# 32 MHz RTL runs keep the 10 ns simulation clock; the 16 MHz fallback runs at
+# its real 62.5 ns period.
+CLK_NS = float(os.environ.get("TOP_CLK_NS", "10" if CLK_MHZ == 32 else str(1000 / CLK_MHZ)))
 GATE_ROOT = "klt_sdf_dut"
 GATE_NETS = {
     "u_rxa.ev_end": "ev_end",
@@ -129,6 +133,11 @@ class Env:
         self.first_tx = None            # cycle of the first tx_valid
         self.end_cycle = None           # cycle of the adapter's rx_end
         self.cmd_cycle = {"resp": None, "ack": None, "host": None}
+        self.last_valid = None          # cycle of the previous tx_valid since clear_tx
+        self.valid_gaps = set()         # clk between consecutive tx_valid strobes
+        self.first_inactive = None      # first low tx_active at or after the first word
+        self.tx_frames = 0              # tx_active rises since clear_tx
+        self.was_active = False
 
     def probe(self, name):
         h = self.probes.get(name)
@@ -149,14 +158,47 @@ class Env:
 
     def reset(self):
         """Clear the per-packet records (they accumulate across packets)."""
-        self.words.clear()
+        self.clear_tx()
         self.sample_cycle.clear()
-        self.first_tx = None
         self.end_cycle = None
         self.cmd_cycle = {"resp": None, "ack": None, "host": None}
 
+    def clear_tx(self):
+        """Forget the transmit records, before launching the next frame."""
+        self.words.clear()
+        self.first_tx = None
+        self.last_valid = None
+        self.first_inactive = None
+        self.valid_gaps.clear()
+        self.tx_frames = 0
+
+    def check_cadence(self, label):
+        """The one transmission since clear_tx kept tx_active up throughout and
+        its tx_valid strobes are one sample slot apart: 8 Msps at either clock."""
+        expect(f"{label} tx_active frames", self.tx_frames, 1)
+        expect(f"{label} tx_valid spacing (clk)", sorted(self.valid_gaps), [SAMPLE_CLKS])
+        # The last word owns a full sample slot too. Use the end of the
+        # observed interval if the pin is still high when the check runs.
+        active_until = self.first_inactive
+        if active_until is None:
+            active_until = self.cycle + 1
+        required_until = self.last_valid + SAMPLE_CLKS
+        assert active_until >= required_until, (
+            f"{label} tx_active ended early: got={active_until} expected=>={required_until}")
+
+    def check_configuration(self):
+        """A fallback run must have elaborated the fallback parameters."""
+        want = top_config.expected_parameters()
+        if not want or GATE_LEVEL:
+            return
+        for name, value in want.items():
+            expect(f"configuration {name}", int(getattr(self.dut, name).value), value)
+
     async def start(self):
         d = self.dut
+        self.check_configuration()
+        if CLK_MHZ != 32 and not GATE_LEVEL:
+            expect("clock period (ns)", CLK_NS, 1000 / CLK_MHZ)
         cocotb.start_soon(Clock(d.clk, CLK_NS, unit="ns").start())
         for n in ("rx_i", "rx_q", "rx_valid", "rx_sat", "PSEL", "PENABLE", "PWRITE", "PADDR",
                   "PWDATA", "PSTRB", "fe_ready"):
@@ -184,6 +226,15 @@ class Env:
                     self.first_tx = self.cycle
                 v = int(d.tx_dev.value)
                 self.words.append(v - 256 if v > 127 else v)
+                if self.last_valid is not None:
+                    self.valid_gaps.add(self.cycle - self.last_valid)
+                self.last_valid = self.cycle
+            active = bool(int(d.tx_active.value))
+            if not active and self.first_tx is not None and self.first_inactive is None:
+                self.first_inactive = self.cycle
+            if active and not self.was_active:
+                self.tx_frames += 1
+            self.was_active = active
             if int(ev_end.value) and self.end_cycle is None:
                 self.end_cycle = self.cycle
             if int(resp_tx_req.value) and self.cmd_cycle["resp"] is None:
@@ -272,11 +323,11 @@ class Env:
         return got
 
     async def drive(self, iq, flags=None, seed=1):
-        """One rx_valid per sample on a 4-clk grid, +/-1 clk jitter (frontend-interface 2.1),
+        """One rx_valid per sample on a 4-clk grid (2-clk at 16 MHz), +/-1 clk jitter (frontend-interface 2.1),
         through the block benches' `rx_common.strobe_samples`; each strobe is timestamped
         into `sample_cycle` where it is raised. `flags` omitted: rx_sat is 0 throughout."""
         sat = [0] * len(iq) if flags is None else flags
-        await strobe_samples(self.dut, iq, sat, seed,
+        await strobe_samples(self.dut, iq, sat, seed, gap=SAMPLE_CLKS,
                              on_strobe=lambda: self.sample_cycle.append(self.cycle + 1))
 
 
@@ -287,12 +338,12 @@ def expect(name, got, exp):
 def check_words(label, got, expected_words, *, negative=False, flip_at=100):
     """The captured tx_dev words equal the model's, in order; `negative` perturbs
     word `flip_at` of the expectation (the negative control)."""
-    exp = list(expected_words)
-    if negative:
-        exp[flip_at] += 1
-    expect(f"{label} word count", len(got), len(exp))
-    for i, (g, e) in enumerate(zip(got, exp)):
+    expect(f"{label} word count", len(got), len(expected_words))
+    for i, (g, e) in enumerate(zip(got, expected_words)):
         assert g == e, f"{label} word {i}: got={g} expected={e}"
+    if negative:
+        expect(f"injected expectation: {label} word {flip_at}",
+               got[flip_at], expected_words[flip_at] + 1)
 
 
 async def configure(env, phy, chan, whiten=0, pan=None, short_addr=None, own_addr=None, own_addr_type=0):

@@ -3,21 +3,21 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 63/63 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 65/65 attestation checks passed (klt signoff --attest)",
   "source": "manifests/testbench-inventory.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 63,
-    "passed_count": 63,
+    "check_count": 65,
+    "passed_count": 65,
     "checks": [
       {
         "check": "present",
         "role": "testbench",
         "path": "verification/cocotb_run.py",
         "passed": true,
-        "content_hash": "sha256:097db0809f601e7dfe18913156086d55723282fc0ac92ba3a23951543d952489"
+        "content_hash": "sha256:220a32315fa6069e21dfe9430259c7895f9c93517d3dbf76558a23ad941f9182"
       },
       {
         "check": "present",
@@ -59,14 +59,14 @@
         "role": "testbench",
         "path": "verification/le1m_tx/run_le1m_tx.py",
         "passed": true,
-        "content_hash": "sha256:ac92a001fd2c9a8ac42eed4382d70208b55c8d1421a917b5c095fe34c02ae31e"
+        "content_hash": "sha256:45953a70ac81f456477b4fde08c0bdc100302ebd42525a9ae00f8140e57fd14f"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "verification/le1m_tx/test_le1m_tx.py",
         "passed": true,
-        "content_hash": "sha256:647080841ebc1feca95b4870d5d913bf3332e00dadea89edcfd967211bf347a7"
+        "content_hash": "sha256:10dfd13cc890822e7db5d6ad44dcc3266cc78a76a36ad2a3ed0e835f8e506a06"
       },
       {
         "check": "present",
@@ -192,28 +192,35 @@
         "role": "testbench",
         "path": "verification/top/run_top.py",
         "passed": true,
-        "content_hash": "sha256:0a5118f0d5423788ea49ea9901bdaa53ba82705e5513952aa11c1f793ab3a76c"
+        "content_hash": "sha256:6cff5341d10776d3a59075661d2d98f78a65d9fda16d9ef29e89215fb4fd98aa"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "verification/top/test_latency.py",
         "passed": true,
-        "content_hash": "sha256:3f4e7e1140ddb901573c0f727ab38908d3d3fe66c277eb3b01a9c84d4967f227"
+        "content_hash": "sha256:37593a6522890b0766b44f8775d23125b03dd0af62e931ecf1f4545a461c6d8d"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "verification/top/test_top.py",
         "passed": true,
-        "content_hash": "sha256:11a6a3a469fcca954ac1219550cf87cdefebfad3b0e0e4ea7849d64d6b765a19"
+        "content_hash": "sha256:40d1cdb4b8c75fb415ce7d21db18e471cbc73cb57981b83587cea8b5af1260e3"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "verification/top/top_config.py",
+        "passed": true,
+        "content_hash": "sha256:4e22b4ea016984a433cc473550a9a740182013c5a0b9e574538d7a76ffd1af20"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "verification/top/top_env.py",
         "passed": true,
-        "content_hash": "sha256:910c8bc8f5b479a54ba145c7372728b2d9716c51e54ce06276b6e910a36c1b30"
+        "content_hash": "sha256:4d2ff8a127201761e14c33a9f51fd218e3364fb31a3bf04ee7c35115b6eeeb7a"
       },
       {
         "check": "present",
@@ -445,6 +452,13 @@
       {
         "check": "dependency_binding",
         "role": "testbench",
+        "testbench": "verification/top/top_config.py",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
         "testbench": "verification/top/top_env.py",
         "declared": 0,
         "passed": true
@@ -492,7 +506,7 @@
         "path": "manifests/testbench-inventory.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:9b73e4585844a171a655286daf78197a5d5101810d1a57d7a3e871893931caad"
+      "content_hash": "sha256:f0b3c7f2303444e470294b3eb69f10e027c8fe4f431cdad0f0949b3309735659"
     }
   }
 }

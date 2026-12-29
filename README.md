@@ -112,6 +112,7 @@ Yosys on `PATH`; details and pinned versions in
 | Whole flow (block and top benches, negative controls, lint, synthesis, model tests) | `make` | [verification/README.md](verification/README.md) |
 | Top-level integration bench and its negative control | `make test-top test-top-negative` | [verification/README.md](verification/README.md) |
 | Measured L_rx / L_tx / L_dig and spread vs timing-and-area section 3 (simulated, RTL, 32 MHz, cycle counts) | `make test-top-latency test-top-latency-negative` | [verification/top/latency_record.md](verification/top/latency_record.md) |
+| 16 MHz clock fallback: TX cadence, deadlines and latency (simulated, RTL; no 16 MHz route or STA) | `make test-fallback-16mhz test-fallback-16mhz-negative` | [verification/top/latency_record.md](verification/top/latency_record.md) |
 | Synthesis and stored netlist freshness check | `make synth`, `make synth-check` | [flow/synth/README.md](flow/synth/README.md) |
 | Multi-corner STA at the six Used corners and the section-2 constraints (simulated) | `make sta-estimate`; `make sta` on the routed DEF | [flow/sta/README.md](flow/sta/README.md) |
 | Reference-model tests (channel, LE 1M RX, LE 1M TX) | `make sim-test` | [sim/README.md](sim/README.md) |

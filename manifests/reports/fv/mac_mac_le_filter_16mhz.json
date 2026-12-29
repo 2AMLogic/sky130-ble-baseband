@@ -13,7 +13,7 @@
       "name": "truth_table",
       "status": "passed",
       "sim_time_ns": 1024.0,
-      "real_time_s": 0.039965152740478516
+      "real_time_s": 0.08952116966247559
     }
   ],
   "coverage": null,
@@ -26,12 +26,12 @@
     "results_xml": {
       "path": "flow/build/fv/mac_mac_le_filter_16mhz/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:8947bd6df74991e8a415e9d120a8ec10fc493e8f8a35f4c970e605b07369e8f0"
+      "sha256": "sha256:450dc562ee3c8a85b52f6e810c0df50d7c32d4a3acab28ea85f757312b790701"
     },
     "test_log": {
       "path": "flow/build/fv/mac_mac_le_filter_16mhz/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:e4e51e27712a7b313d3b61defc3cbfd6fea5ae1fed578c44fee91103496e40d5"
+      "sha256": "sha256:84ad78d4c64b5c0e7f55922c45b78477a8b2099e29f68462d64731aa51570791"
     },
     "build_log": {
       "path": "flow/build/fv/mac_mac_le_filter_16mhz/build_icarus.log",

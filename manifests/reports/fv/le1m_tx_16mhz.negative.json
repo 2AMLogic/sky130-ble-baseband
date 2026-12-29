@@ -1,0 +1,138 @@
+{
+  "schema_version": 4,
+  "engine": "icarus",
+  "hdl_toplevel": "le1m_tx",
+  "testbench": "bench_le1m_tx",
+  "status": "fail",
+  "test_count": 8,
+  "passed_count": 7,
+  "failed_count": 1,
+  "skipped_count": 0,
+  "tests": [
+    {
+      "name": "replay/case=0",
+      "status": "failed",
+      "sim_time_ns": 159468.75,
+      "real_time_s": 0.21098089218139648,
+      "error_type": "AssertionError",
+      "error_message": "model_traces/tx_adv_ch37.trace: first mismatch at record group 1 (sample 0, field txdev): rtl=['0'] expected=['1'] (rtl 1250 records, model 1250)"
+    },
+    {
+      "name": "replay/case=1",
+      "status": "passed",
+      "sim_time_ns": 215468.75,
+      "real_time_s": 0.2638118267059326
+    },
+    {
+      "name": "replay/case=2",
+      "status": "passed",
+      "sim_time_ns": 287468.75,
+      "real_time_s": 0.36266446113586426
+    },
+    {
+      "name": "replay/case=3",
+      "status": "passed",
+      "sim_time_ns": 87468.75,
+      "real_time_s": 0.10997724533081055
+    },
+    {
+      "name": "replay/case=4",
+      "status": "passed",
+      "sim_time_ns": 71468.75,
+      "real_time_s": 0.08373880386352539
+    },
+    {
+      "name": "replay/case=5",
+      "status": "passed",
+      "sim_time_ns": 2127468.75,
+      "real_time_s": 2.611485004425049
+    },
+    {
+      "name": "replay/case=6",
+      "status": "passed",
+      "sim_time_ns": 135468.75,
+      "real_time_s": 0.14355731010437012
+    },
+    {
+      "name": "replay/case=7",
+      "status": "passed",
+      "sim_time_ns": 127468.75,
+      "real_time_s": 0.17835259437561035
+    }
+  ],
+  "coverage": null,
+  "trace": null,
+  "environment": {
+    "engine": "icarus",
+    "engine_version": "13.0",
+    "tools": [],
+    "cocotb_version": "2.0.1",
+    "results_xml": {
+      "path": "flow/build/fv/le1m_tx_16mhz.negative/results_icarus.xml",
+      "scope": "repo",
+      "sha256": "sha256:02977919925d6b795296011057773b333667be0fa4ef5b5b9c2af9a0aa012a8e"
+    },
+    "test_log": {
+      "path": "flow/build/fv/le1m_tx_16mhz.negative/test_icarus.log",
+      "scope": "repo",
+      "sha256": "sha256:de88b63a53621f1ed526a98784f640ca352fb4340c862c8c1f33faa874ae0adb"
+    },
+    "build_log": {
+      "path": "flow/build/fv/le1m_tx_16mhz.negative/build_icarus.log",
+      "scope": "repo",
+      "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "random_seed": 202,
+    "source_defines": [],
+    "env": {
+      "LE1M_TX_SAMPLE_CLKS": "2",
+      "LE1M_TX_NEGATIVE": "1"
+    },
+    "parameters": {
+      "SAMPLE_CLKS": 2
+    },
+    "plusargs": [],
+    "initial_state": null,
+    "sdf": null,
+    "sources": [
+      {
+        "path": "rtl/le1m_tx/le1m_whiten.v",
+        "scope": "repo",
+        "sha256": "3da7c91ebb3ff7080984855384090967f1206d254baeacf799f6560a94846c0d"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_crc24.v",
+        "scope": "repo",
+        "sha256": "23fe7e8c5fe07a32ae3fb6d3b6e74e69c422e47c2a41d9eb40b7ad041bd36bd0"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_frame.v",
+        "scope": "repo",
+        "sha256": "b7fe374fe96f4f25b2e7ec297e92a381beecc2b1f157adc4d1571bd947ec8b31"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_gauss.v",
+        "scope": "repo",
+        "sha256": "a27939ac78ff973b10a8c9453fc9c33b31b2a44b71ada9bf5fb9a44a48947e7a"
+      },
+      {
+        "path": "rtl/le1m_tx/le1m_tx.v",
+        "scope": "repo",
+        "sha256": "63fecd94bc3a6d9258a79f26b852156ad3b0cd922ffa54ef6865cca34b827c3d"
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "role": "source",
+      "content_hash": "sha256:b3a0b003748e801827378031d3939c9b52f6f692b08ba4645f5ea83eb8852085"
+    },
+    "request_sha256": "8cfab9f0485b035b2f14b682d9610626eb0e19ff397519898c1f50d495bb9543"
+  }
+}

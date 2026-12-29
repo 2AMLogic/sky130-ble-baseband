@@ -32,15 +32,17 @@ jobs:
           set -uo pipefail
           logdir="${RUNNER_TEMP:-/tmp}/flow-logs"
           mkdir -p "$logdir"
-          trap 'rm -f verification/top/top_latency*.result.xml' EXIT
+          trap 'rm -f verification/top/top_latency*.result.xml verification/*/fallback16*.result.xml' EXIT
 
-          # Four balanced groups with disjoint flow/build/ subdirectories and
+          # Five groups with disjoint flow/build/ subdirectories and
           # disjoint cocotb results XML paths:
           #   - top-latency & top-latency-negative set PYTEST_CURRENT_TEST so
           #     cocotb writes verification/top/<name>.result.xml instead of
           #     colliding with test-top's verification/top/results.xml.
           #   - test-top-negative passes an explicit results_xml under
           #     flow/build/top/sim_neg/results.xml.
+          #   - the 16 MHz fallback group sets PYTEST_CURRENT_TEST for the same
+          #     reason: it reuses the top and le1m_tx bench directories.
           #   - Only lint generates/reads flow/build/filelists/*.f.
           run_group() {
             local name="$1"; shift
@@ -58,10 +60,12 @@ jobs:
             make test-top-negative test-le1m-rx test-le1m-rx-negative ALLOW_TOOL_DRIFT=1 &
           run_group oqpsk-host-mac-tx-lint \
             make test-oqpsk test-oqpsk-negative test test-negative test-le1m-tx test-le1m-tx-negative lint ALLOW_TOOL_DRIFT=1 &
+          run_group fallback16 \
+            env PYTEST_CURRENT_TEST=fallback16 make test-fallback-16mhz test-fallback-16mhz-negative ALLOW_TOOL_DRIFT=1 &
           wait || true
 
           fail=0
-          for name in top-latency top top-neg-le1m-rx oqpsk-host-mac-tx-lint; do
+          for name in top-latency top top-neg-le1m-rx oqpsk-host-mac-tx-lint fallback16; do
             rc="$(cat "$logdir/$name.rc" 2>/dev/null || echo 1)"
             dur="$(cat "$logdir/$name.dur" 2>/dev/null || echo 0)"
             echo "::group::$name (exit=$rc, ${dur}s)"

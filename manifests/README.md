@@ -27,10 +27,12 @@ rather than from prose.
   the input set and carries the local result. See the [synthesis run
   record](../flow/synth/README.md) for the artifact and reproduction commands.
 - **`requests/fv/`** — the `klt functional-verification` request documents
-  behind item 5's citations (issue #202): 22 passing runs (one per bench in
+  behind item 5's citations (issue #202): 25 passing runs (one per bench in
   the item-9 inventory — host at both ratified configurations, le1m_tx,
   le1m_rx, oqpsk_tx, oqpsk_rx, every mac module at the 32 MHz target and the
-  16 MHz fallback counts, top, and the section-3 latency checks) plus 11
+  16 MHz fallback counts, top, and the section-3 latency checks, and, for the
+  16 MHz clock fallback of decision 0013, le1m_tx on the 2-clock grid plus top
+  and latency elaborated at 16 MHz) plus 14
   negative controls (`.negative.json`). Generated, never hand-edited: every
   request's `sources` come from `rtl/baseband.f` through
   `verification/rtl_sources.py`, the mac cycle budgets from
@@ -74,7 +76,7 @@ rather than from prose.
   [The item-5 STA evidence changed](#the-item-5-sta-evidence-changed).
 - **`sky130-ble-baseband.signoff.json`** — the **verdict of record**:
   committed output of the command below. Never hand-edit it. Today item 5
-  reads `unmet` / `check_failed`: the 22 functional reports are cited and
+  reads `unmet` / `check_failed`: the 25 functional reports are cited and
   pass, and the cited `klt sta` report fails setup at both slow corners
   (#42, #373). Item 6
   reads `unmet` / `check_failed` with the three 802.15.4 rows in
@@ -165,7 +167,12 @@ Two files under `verification/` remain deliberately not listed, because no
 the append-only record the latency target produces, not code a run
 executes. Neither is anchored by an attestation today; anchoring them
 elsewhere is a separate completeness question, not an omission of the rule
-above. The `verification/fv/` suite (issue #202) falls under the same rule
+above. `verification/top/cadence_negative.v` is executed only by `make
+test-fallback-16mhz-negative` (decision 0013), which is not in the cold start:
+with the two 16 MHz targets added, the cold start exceeded klt's 1800 s bound
+on a loaded dispatch worker. CI's flow job runs both targets, and the 16 MHz
+results are item-5 `klt functional-verification` reports. The
+`verification/fv/` suite (issue #202) falls under the same rule
 from the other side: its modules are executed only by `klt
 functional-verification` through the committed requests, never by a
 cold-start target, so they are not listed here — their evidence is the

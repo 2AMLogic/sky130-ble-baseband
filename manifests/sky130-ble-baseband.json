@@ -29,11 +29,11 @@
   "evidence": {
     "1": {
       "file": "manifests/item1-attestation.json",
-      "content_hash": "sha256:40819d3c029d81fcb335599f6f96014d2b97824e5bd3fa037d18c86d57a1b899"
+      "content_hash": "sha256:1d543664789699923059a575d40251019fb845e088afca1e958c9bee270ecbc7"
     },
     "9": {
       "file": "manifests/item9-attestation.json",
-      "content_hash": "sha256:9b73e4585844a171a655286daf78197a5d5101810d1a57d7a3e871893931caad"
+      "content_hash": "sha256:f0b3c7f2303444e470294b3eb69f10e027c8fe4f431cdad0f0949b3309735659"
     },
     "10": {
       "file": "manifests/item10-attestation.json",
@@ -43,112 +43,127 @@
       {
         "file": "manifests/reports/fv/host_d288_c32.json",
         "content_hash": "sha256:0be261f1423607add43916d4fffbee2782560111eb8a045ce109eba5a3ac2032",
-        "report_hash": "sha256:1e4b4d023af41a8c811d1f76bb186734eb8bca82d4ddcc0b6b803c580cb1d166"
+        "report_hash": "sha256:58a97d771facf60cc0af9e5ed84e2f23ea68dcc5a0639bc6af078b8f498024b4"
       },
       {
         "file": "manifests/reports/fv/host_d5_c16.json",
         "content_hash": "sha256:0be261f1423607add43916d4fffbee2782560111eb8a045ce109eba5a3ac2032",
-        "report_hash": "sha256:db48cd1695f97ee8dd8d200db9f1844ce9fab3acc46b3148c72f0bec6cd64acb"
+        "report_hash": "sha256:bfe63b9ee21a3f4c4b6c47886a613636fe3a5200e00ed79404669c12777a1203"
       },
       {
         "file": "manifests/reports/fv/le1m_rx.json",
         "content_hash": "sha256:a586665279d26677ba20e9caa404945f387613863d8c082a1464af2d033e4d25",
-        "report_hash": "sha256:cd1b4b14222f806844ceb7d875f1d7bc6ea86dc45b4779dfcd3cd15292eb33ab"
+        "report_hash": "sha256:daff995ae8ca5b64fab3015f1cea7e43ee13c397fda0ab07d1fbc4f0f04acc16"
       },
       {
         "file": "manifests/reports/fv/le1m_tx.json",
-        "content_hash": "sha256:9f7e73c909c00eebef22d2ba484b552c99ca6c83ba5ae6b3219100e50d56220b",
-        "report_hash": "sha256:2747d6d709b7d9ff65bebb555d395b65ed208beba94be5a2f1b96a985e97c328"
+        "content_hash": "sha256:b3a0b003748e801827378031d3939c9b52f6f692b08ba4645f5ea83eb8852085",
+        "report_hash": "sha256:c08c417a061378403c3a210c5e0482fdb9c2e9a9e2817eef5b611cbf28d7cff0"
+      },
+      {
+        "file": "manifests/reports/fv/le1m_tx_16mhz.json",
+        "content_hash": "sha256:b3a0b003748e801827378031d3939c9b52f6f692b08ba4645f5ea83eb8852085",
+        "report_hash": "sha256:20a502b7146d4b985927779079fcf26dd80e658ed6b20e5901c6f372f6cd8d96"
       },
       {
         "file": "manifests/reports/fv/mac_mac_ack_ctrl_16mhz.json",
         "content_hash": "sha256:a8e6c3b77e4dc641324ae27cbbbbe6744fa8fc4c5ae28862769bc886f7d98af4",
-        "report_hash": "sha256:4d366088b538f46a7afd78468b52554d2fdb38ba8673577509f478df2402ca16"
+        "report_hash": "sha256:45205f40a705f414928a661cf2cd34a8715578bda4d30e0b201f95341b7e84d5"
       },
       {
         "file": "manifests/reports/fv/mac_mac_ack_ctrl_32mhz.json",
         "content_hash": "sha256:a8e6c3b77e4dc641324ae27cbbbbe6744fa8fc4c5ae28862769bc886f7d98af4",
-        "report_hash": "sha256:8073dfb26daf15700523e53717df6659777d9e67350c8f6e567699f6dcc11a46"
+        "report_hash": "sha256:47e5acc1c76b0d0c59275d557d005e165b298b352d78e650342edb593c72329a"
       },
       {
         "file": "manifests/reports/fv/mac_mac_ackwait_16mhz.json",
         "content_hash": "sha256:a8e6c3b77e4dc641324ae27cbbbbe6744fa8fc4c5ae28862769bc886f7d98af4",
-        "report_hash": "sha256:5936e9740807cc7b87659e414d9340b7aa60f9a4c04b2ed81b3a801721d23b0c"
+        "report_hash": "sha256:51d71e02e20c8d5dbaf5a13895b878529b854a455a4d0d4bbb7ef8943b54ed4b"
       },
       {
         "file": "manifests/reports/fv/mac_mac_ackwait_32mhz.json",
         "content_hash": "sha256:a8e6c3b77e4dc641324ae27cbbbbe6744fa8fc4c5ae28862769bc886f7d98af4",
-        "report_hash": "sha256:a11f6099c4c4e4ebffadddaf18ff22ab2c451dd91f71c69fd904da75f6411342"
+        "report_hash": "sha256:50ca256239a468536f29aca98ba18838e18b36ae8670296a02385aef6f5bbc4a"
       },
       {
         "file": "manifests/reports/fv/mac_mac_addr_filter_154_16mhz.json",
         "content_hash": "sha256:a8e6c3b77e4dc641324ae27cbbbbe6744fa8fc4c5ae28862769bc886f7d98af4",
-        "report_hash": "sha256:f44f500c19f5fdc14ec7611b269a5d85be202ac35bc5d9bffb68c95848f180fe"
+        "report_hash": "sha256:e6d97eff6ad38e3a05a623131fa33a71858c67c91f4811c262c3224c38baf802"
       },
       {
         "file": "manifests/reports/fv/mac_mac_addr_filter_154_32mhz.json",
         "content_hash": "sha256:a8e6c3b77e4dc641324ae27cbbbbe6744fa8fc4c5ae28862769bc886f7d98af4",
-        "report_hash": "sha256:f5c8df7db09f2a6a4142c4a8c32c5ec7e6972552c7d57e9340a8e71fa7e0e18b"
+        "report_hash": "sha256:a5fbc73f457a9dfea7cd0162f365b661494b0ff475172ba1962a76d009f00688"
       },
       {
         "file": "manifests/reports/fv/mac_mac_le_filter_16mhz.json",
         "content_hash": "sha256:a8e6c3b77e4dc641324ae27cbbbbe6744fa8fc4c5ae28862769bc886f7d98af4",
-        "report_hash": "sha256:7146c520204a27263e23c5dbafaacd81d87fdf3abdfafc3e87cf819929adc7f6"
+        "report_hash": "sha256:0ab8dc074047fb6600ce6c4993f490ef614d177f9293db49700d3ee4fa99fbeb"
       },
       {
         "file": "manifests/reports/fv/mac_mac_le_filter_32mhz.json",
         "content_hash": "sha256:a8e6c3b77e4dc641324ae27cbbbbe6744fa8fc4c5ae28862769bc886f7d98af4",
-        "report_hash": "sha256:70ae98e86fde5321b1b5c0a966f4f0629cc715a16d8b9b46206670960fdef276"
+        "report_hash": "sha256:e23752279a275a655a9d34bf1041fd8866e34f76f7c728335d2c62900a010ada"
       },
       {
         "file": "manifests/reports/fv/mac_mac_le_resp_16mhz.json",
         "content_hash": "sha256:a8e6c3b77e4dc641324ae27cbbbbe6744fa8fc4c5ae28862769bc886f7d98af4",
-        "report_hash": "sha256:4497652ddb3c6b3aa50a7381ee3265c135e439fc648cfb7186b6f81914216232"
+        "report_hash": "sha256:4a4626cdaa93d3ac77c0e9539532a5d8afa7be9e38f6c8e941b5b1a8e4e5c69e"
       },
       {
         "file": "manifests/reports/fv/mac_mac_le_resp_32mhz.json",
         "content_hash": "sha256:a8e6c3b77e4dc641324ae27cbbbbe6744fa8fc4c5ae28862769bc886f7d98af4",
-        "report_hash": "sha256:b3c3d124881307490e3987a522115633c6973430a5847486fb9010d427f7aed8"
+        "report_hash": "sha256:cd5a53091fca124f984d03079d37fce8a808474e55a5cc257e98d20794f99a79"
       },
       {
         "file": "manifests/reports/fv/mac_mac_timer_16mhz.json",
         "content_hash": "sha256:a8e6c3b77e4dc641324ae27cbbbbe6744fa8fc4c5ae28862769bc886f7d98af4",
-        "report_hash": "sha256:38df3b0f03dc0c1119e30004607943dc006744f4d4a78296187aaf2003900adb"
+        "report_hash": "sha256:d520e923949bfefa56b23b295f3a631c2a4d5e67bd9ef9666b203f67e1a6cd4e"
       },
       {
         "file": "manifests/reports/fv/mac_mac_timer_32mhz.json",
         "content_hash": "sha256:a8e6c3b77e4dc641324ae27cbbbbe6744fa8fc4c5ae28862769bc886f7d98af4",
-        "report_hash": "sha256:a0aa036afa4958236bd58f2e8f5f707c7c4f61ed9a9a0f1a4a95228590e9ab24"
+        "report_hash": "sha256:e6febbc672c0d08b0b4ab9ee430faef3cfaae1034bfc3379ac83a047f1c44b73"
       },
       {
         "file": "manifests/reports/fv/mac_mac_trigger_16mhz.json",
         "content_hash": "sha256:a8e6c3b77e4dc641324ae27cbbbbe6744fa8fc4c5ae28862769bc886f7d98af4",
-        "report_hash": "sha256:f5954eb4899f66a8f096a3db3d84868179712fc9054461acee249227cf609ceb"
+        "report_hash": "sha256:9fc653d2e607497e166eca12c7844ac766f3fa5bebc03ff75b47efeb52716ab0"
       },
       {
         "file": "manifests/reports/fv/mac_mac_trigger_32mhz.json",
         "content_hash": "sha256:a8e6c3b77e4dc641324ae27cbbbbe6744fa8fc4c5ae28862769bc886f7d98af4",
-        "report_hash": "sha256:eea6630028d22cfa45c7e6eea2fc2f7911ce4b178f7bd15f43775b2f3a9cace3"
+        "report_hash": "sha256:5e8e99e46d9bbeefa817a7a26a98754e362a0b2548c6098aa1becc84c09d4d03"
       },
       {
         "file": "manifests/reports/fv/oqpsk_rx.json",
         "content_hash": "sha256:a7b7810f4cf3fa481106ede8d2e9cd1e8515e59dc1ecfaed1748aeb6430a6d29",
-        "report_hash": "sha256:51d54bde6cb2edaca8bd97af2240ee0ca070b6458b7b353e6bddbcf7a47dce57"
+        "report_hash": "sha256:63d3398e829c9c87841937487ae3aa9996c6744551ab3dc322009e4e437c7d3a"
       },
       {
         "file": "manifests/reports/fv/oqpsk_tx.json",
         "content_hash": "sha256:79e3cc9a4194e39c169cad349e1a27385087c90d128a01a082990c630cb7839d",
-        "report_hash": "sha256:dad253f53ff3e71ddf31bbaaaf1574b611ad4f36f32d5aba099da90e9fe9e488"
+        "report_hash": "sha256:bc1b57018d2ea212eb06deb474bd8d4122787f145613c913b3f9e96d359ff853"
       },
       {
         "file": "manifests/reports/fv/top.json",
-        "content_hash": "sha256:6ead58d0dd5e8a1a9d64b12bf245a2fbebde7cd6b8ff8d1028b6b9540a2fba06",
-        "report_hash": "sha256:eefc427b4280b0a9bc4b724cf31fe4f4d22d7d8766d8fe85a75278923933cc71"
+        "content_hash": "sha256:f5dfe9ba8728d9465c3bca98449eaf902a6504a21f739c843d0ac34e83e7d817",
+        "report_hash": "sha256:6d6e02648d56c36e63c3c9a33f200ca556611cbe872a2fa89afc86a1879a3c2d"
+      },
+      {
+        "file": "manifests/reports/fv/top_16mhz.json",
+        "content_hash": "sha256:f5dfe9ba8728d9465c3bca98449eaf902a6504a21f739c843d0ac34e83e7d817",
+        "report_hash": "sha256:9a6a9ceddbdb65bba5310fd322ab8bf111d5f4c2756c30f7a96516ae346d672d"
       },
       {
         "file": "manifests/reports/fv/top_latency.json",
-        "content_hash": "sha256:6ead58d0dd5e8a1a9d64b12bf245a2fbebde7cd6b8ff8d1028b6b9540a2fba06",
-        "report_hash": "sha256:b7fbf65236ed06c5778dacb2d53f6d36e8820aed6821b1e5ca6b2379f259524d"
+        "content_hash": "sha256:f5dfe9ba8728d9465c3bca98449eaf902a6504a21f739c843d0ac34e83e7d817",
+        "report_hash": "sha256:b548ea4cd46c094bd7dc1b701ffecb52ad24f14ea658631405b1656e5eac93eb"
+      },
+      {
+        "file": "manifests/reports/fv/top_latency_16mhz.json",
+        "content_hash": "sha256:f5dfe9ba8728d9465c3bca98449eaf902a6504a21f739c843d0ac34e83e7d817",
+        "report_hash": "sha256:263c51ba02e0f16b5e7720aff9adc92434d273e5e736881447c6d06a3ffcd432"
       },
       {
         "file": "manifests/reports/sta/routed.json",

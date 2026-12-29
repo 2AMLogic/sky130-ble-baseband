@@ -13,7 +13,7 @@
       "name": "replay_matches_model",
       "status": "failed",
       "sim_time_ns": 82270.0,
-      "real_time_s": 0.6761860847473145,
+      "real_time_s": 0.7524034976959229,
       "error_type": "AssertionError",
       "error_message": "payload0: first mismatch at record group 1 (sample 0, field txdev): rtl=['0'] expected=['40'] (rtl 2054 records, model 2054)"
     },
@@ -21,7 +21,7 @@
       "name": "refuses_bad_start",
       "status": "passed",
       "sim_time_ns": 184780.0,
-      "real_time_s": 1.5394957065582275
+      "real_time_s": 1.4856617450714111
     }
   ],
   "coverage": null,
@@ -34,12 +34,12 @@
     "results_xml": {
       "path": "flow/build/fv/oqpsk_tx.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:63fb2440815782808244d5138a8e4e49bddf227becb80a0a8403fd92156f94c8"
+      "sha256": "sha256:b46448e87651d64b0d3b277bc2264d2873096a018b2b0b15413e52fb37f5ecbf"
     },
     "test_log": {
       "path": "flow/build/fv/oqpsk_tx.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:a22b400782de37d43a6511adba91bb6d0768d9c92a0bfea2cc23634e55d06be2"
+      "sha256": "sha256:8c3e5ce1a22ac49163fa35cd926977c68e53000f4df5b98361f51c8f19a93fde"
     },
     "build_log": {
       "path": "flow/build/fv/oqpsk_tx.negative/build_icarus.log",

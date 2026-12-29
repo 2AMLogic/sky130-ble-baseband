@@ -1,10 +1,11 @@
 // LE 1M transmit path: PDU octets in, `tx_dev` words out at 8 Msps on a
-// 4-clock grid (32 MHz clock), per spec/frontend-interface.md 3.2 and
+// 4-clock grid (32 MHz clock, the default) or a 2-clock grid (the 16 MHz
+// fallback, SAMPLE_CLKS = 2), per spec/frontend-interface.md 3.2 and
 // decisions 0005 / 0007. Bit-exact with tx_dev_words() in
 // sim/model/le1m_tx.py, including the 32 trailing drain words
 // (word count = 8 * nbits + 32).
 //
-// Timing, per 4-clock sample slot (ph = 0..3):
+// Timing, per sample slot (ph = 0..3, or 0..1 on the 2-clock grid):
 //   ph 0: take the next sample into the shaper (new symbol bit every 8 slots)
 //   ph 1: register tx_dev, pulse tx_valid, raise tx_active on the first word
 //   ph 2: tx_valid falls
@@ -14,7 +15,9 @@
 // Input side: a plain PDU-octet pull interface local to this block
 // (pdu_ready / pdu_valid / pdu_data). Octets must arrive before they are
 // consumed; otherwise `underrun` sets.
-module le1m_tx (
+module le1m_tx #(
+    parameter [1:0] SAMPLE_CLKS = 2'd0   // clk per sample slot: 4 at 32 MHz, 2 at 16 MHz (0 stands for 4)
+) (
     input  wire        clk,
     input  wire        rst_n,           // active-low synchronous reset
     input  wire        start,           // one-cycle pulse; parameters sampled now
@@ -40,6 +43,7 @@ module le1m_tx (
     reg [5:0]  tail;      // slots since the last symbol ended
     reg        emit;      // this slot yields a tx_dev word
     reg        fin;       // this slot ends tx_active
+    wire [1:0] LAST = SAMPLE_CLKS - 2'd1;   // 0 - 1 = 3 for the 4-clk grid
 
     wire start_ok = start & ~run;
     wire ph0      = run & (ph == 2'd0);
@@ -94,7 +98,7 @@ module le1m_tx (
                 emit      <= 1'b0;
                 fin       <= 1'b0;
             end else if (run) begin
-                ph <= ph + 2'd1;
+                ph <= (ph == LAST) ? 2'd0 : ph + 2'd1;
                 case (ph)
                     2'd0: begin
                         emit <= in_syms | (tail < 6'd32);

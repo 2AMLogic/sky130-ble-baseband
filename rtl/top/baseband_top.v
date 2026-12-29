@@ -22,8 +22,8 @@
 // packet_stop - 16 samples, sim/channel/cm_a.py) to the input of the first
 // tx_valid word, from `make test-top` (rtl/top/README.md "L_DIG_CYCLES");
 // decision 0010 ratifies L_DIG_CYCLES as exactly this L_rx + L_tx fire-early
-// amount. The 16 MHz fallback is
-// not measured: override them with the timing-and-area section 3 bounds there.
+// amount. At the 16 MHz fallback override all three parameters; the measured
+// L_DIG values are in verification/top/top_config.py (RTL simulation only).
 module baseband_top #(
     parameter integer CLK_MHZ          = 32,
     parameter integer LE_L_DIG_CYCLES  = 74,
