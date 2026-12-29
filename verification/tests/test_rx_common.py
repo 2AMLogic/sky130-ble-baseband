@@ -52,7 +52,7 @@ class FakeDut:
         self.clk = object()
         for n in ("rx_valid", "rx_i", "rx_q", "rx_sat"):
             setattr(self, n, SimpleNamespace(value=None))
-        for n in ("tx_valid", "tx_dev", "resp_tx_req", "ack_tx_req", "cmd_tx_start",
+        for n in ("tx_valid", "tx_active", "tx_dev", "resp_tx_req", "ack_tx_req", "cmd_tx_start",
                   "fe_rx_en", "fe_tx_en", "fe_chan_we", "fe_ready"):
             setattr(self, n, SimpleNamespace(value=0))
         self.u_rxa = SimpleNamespace(ev_end=SimpleNamespace(value=0))

@@ -29,7 +29,7 @@ GitHub-Actions `::error file=<f>::...` diagnostics:
   substitution with the same RTL digest fail the signoff gate
 - multiple offending envelopes are all reported before the non-zero exit
 - the repo's committed manifests/sky130-ble-baseband.json passes whole
-  (34 envelopes, including 22 FV reports, one STA report and seven yield
+  (37 envelopes, including 25 FV reports, one STA report and seven yield
   count-entry reports) at the pin; a wrong pin flags all but the yield seven
 - usage errors exit 2; check_reports.py shares the shape and host-path
   validators (no second copy of the regex, the walker or either shape table),
@@ -413,15 +413,15 @@ def test_committed_manifest_passes_at_the_pin(monkeypatch):
     problems, total, fv = envelope_check.check_manifest(
         COMMITTED_MANIFEST, PIN)
     assert problems == []
-    assert (total, fv) == (34, 22)
+    assert (total, fv) == (37, 25)
     # The one real CLI run, through the script's own `__main__` entry point.
     rc = subprocess.run(
         [sys.executable, str(SCRIPT), "--manifest", COMMITTED_MANIFEST,
          "--want-klt", PIN],
         capture_output=True, text=True, cwd=REPO_ROOT)
     assert rc.returncode == 0
-    assert "envelope-check OK: 34 envelope(s)" in rc.stdout
-    assert "(22 functional-verification, 5 provenance-pinned)" in rc.stdout
+    assert "envelope-check OK: 37 envelope(s)" in rc.stdout
+    assert "(25 functional-verification, 5 provenance-pinned)" in rc.stdout
     assert "7 yield count-entry report(s)" in rc.stdout
 
 
@@ -489,10 +489,10 @@ def test_committed_manifest_rejects_wrong_pin(monkeypatch):
     monkeypatch.chdir(REPO_ROOT)
     problems, total, _ = envelope_check.check_manifest(
         COMMITTED_MANIFEST, "0.8.0")
-    assert total == 34
+    assert total == 37
     manifest = json.loads(Path(COMMITTED_MANIFEST).read_text())
     item5 = {c["file"] for c in manifest["evidence"]["5"]}
-    assert len(item5) == 23
+    assert len(item5) == 26
     assert {p[0] for p in problems} == {
         "manifests/item1-attestation.json",
         "manifests/item2-attestation.json",
@@ -505,7 +505,7 @@ def test_committed_fv_reports_carry_the_pinned_provenance(monkeypatch):
     manifest = json.loads((REPO_ROOT / COMMITTED_MANIFEST).read_text())
     fv = [c["file"] for c in manifest["evidence"]["5"]
           if c["file"].startswith("manifests/reports/fv/")]
-    assert len(fv) == 22
+    assert len(fv) == 25
     for f in fv:
         assert json.loads((REPO_ROOT / f).read_text())["provenance"]["klt_version"] == FV_PROVENANCE, f
 
