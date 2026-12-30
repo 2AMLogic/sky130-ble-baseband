@@ -58,13 +58,11 @@ The budgets are not edited; each needs a decision record.
    without a report. Resume when the runtime blocker clears or a longer job
    is available (see Blocked and waiting). Item 3 needs a clean `klt drc`
    report with all three coverage fields quoted. File any violations.
-2. **Finish the LVS run** (#41, parked). Extraction completes: 72 min on a
-   worker, 116 min on the batch instance
-   (`flow/lvs/records/2026-12-28-heavylong-timeout/`). The stage after it
-   ran 6 h 3 min with no output until the 8 h cap. Resume when
-   [klayout-tools#11647](https://github.com/2AMLogic/klayout-tools/issues/11647)
-   gives it progress, a checkpoint or a measured bound (see Blocked and
-   waiting). Done when `flow/lvs/run.sh lvs` completes with signal and power
+2. **Finish the LVS run** (#41). Migrate the signoff pin to klt 0.10.15
+   and refresh the evidence checked against that pin. Then run the routed
+   OASIS against the receipt-bound Verilog on the batch fleet, collecting
+   the extracted netlist and checkpoint alongside the progress log.
+   Done when `flow/lvs/run.sh lvs` completes with signal and power
    connectivity both `match`, the report is published with
    `flow/lvs/run.sh record`, and item 4 reads `met`. A mismatch or a stop is
    recorded as the outcome.
@@ -113,13 +111,12 @@ The budgets are not edited; each needs a decision record.
   The [Builder's run record](https://github.com/2AMLogic/sky130-ble-baseband/issues/40#issuecomment-7898317340)
   estimates four hours or more on one core and suggests a hosted job with a
   raised timeout that saves the full report.
-- **#41** carries `loom:blocked` for the open [LVS compare issue,
-  klayout-tools#11647](https://github.com/2AMLogic/klayout-tools/issues/11647):
-  after extraction the stage emits no progress, offered no checkpoint to
-  resume from, and did not finish in 6 h on one core. The
-  [batch outcome record](flow/lvs/records/2026-12-28-heavylong-timeout/attempt.json)
-  has the stage timings. A longer cap alone is not the next step while the
-  remaining time is unknown.
+- **#41** needs a host with artifact broker access and the batch-submit
+  profile. klt 0.10.15 adds the progress and resume support requested in
+  klayout-tools#11647. Checkpoint reuse and both connectivity verdicts
+  have been exercised on the three-cell control. The last full-layout run
+  timed out at eight hours. [Control results](flow/lvs/README.md#measured)
+  · [Batch outcome](flow/lvs/records/2026-12-28-heavylong-timeout/attempt.json)
 - **PR #363** carries `loom:blocked`. Issue #240 carries `loom:building`.
   The item-1 re-attestation for the revised RTL needs the pinned synthesis
   and an artifact receipt from an authorized host. The earlier one-time

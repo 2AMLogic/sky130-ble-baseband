@@ -9,7 +9,7 @@
     "sky130_fd_sc_hd__*"
   ],
   "abstract_cell_lef": [
-    "../build/lvs/sky130_fd_sc_hd.lef"
+    "$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef"
   ],
   "abstracted_cells": [
     {
@@ -17,10 +17,7 @@
       "instance_count": 1,
       "pin_count": 7,
       "resolution_source": "in_cell_labels",
-      "lef_path": {
-        "path": "flow/build/lvs/sky130_fd_sc_hd.lef",
-        "scope": "repo"
-      },
+      "lef_path": "$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef",
       "nwell_body_pins": [
         "VPB"
       ]
@@ -30,10 +27,7 @@
       "instance_count": 1,
       "pin_count": 6,
       "resolution_source": "in_cell_labels",
-      "lef_path": {
-        "path": "flow/build/lvs/sky130_fd_sc_hd.lef",
-        "scope": "repo"
-      },
+      "lef_path": "$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef",
       "nwell_body_pins": [
         "VPB"
       ]
@@ -262,7 +256,10 @@
     "netgen_binary": null,
     "layout_sha256": "12f0aba6e0536b66353c171474a747f3f4216e3d2612c341d0c86cd96510bf2d",
     "reference_sha256": "2dec11e38925d584495996893186975affb99046653824fd85e92a8628109315",
-    "extracted_netlist": null
+    "extracted_netlist": {
+      "path": "flow/lvs/.klt/lvs/baseband_top.spice",
+      "scope": "repo"
+    }
   },
   "provenance": {
     "klt_version": "0.10.0",
@@ -280,7 +277,7 @@
         "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
         "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
         "via": "artifact-broker",
-        "synced": "2026-11-23T06:48:26Z"
+        "synced": "2026-11-23T06:50:02Z"
       },
       "store_layout": "manager_family"
     },

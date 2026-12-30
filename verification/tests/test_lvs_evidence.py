@@ -83,7 +83,7 @@ NAMED = {
     "provenance.pdk": "PDK identity", "provenance.pdk.version": "PDK stamp", "layout": "layout is",
     "reference": "reference is", "environment.layout_sha256": "layout_sha256",
     "environment.reference_sha256": "reference_sha256", "environment.engine_version": "KLayout",
-    "environment.extracted_netlist": "host path", "provenance.input": "provenance.input",
+    "environment.extracted_netlist": "environment.extracted_netlist", "provenance.input": "provenance.input",
     "provenance.deck": "provenance.deck", "provenance.deck.released": "provenance.deck",
     "provenance.pin_order_sources": "pin_order_sources", "reference_conversion": "reference_conversion is",
     "reference_conversion.pdk_root": "reference_conversion is", "abstract_cells": "abstract_cells is",
@@ -277,6 +277,7 @@ def test_the_request_must_not_relax_the_compare():
     policy = lvs_check.policy()
     for request in (
         _changed(policy, **{"options.power_connectivity": False}),
+        _removed(policy, "options.keep_extracted"),
         _changed(policy, **{"options.anchor_top_level_pins": False}),
         _changed(policy, **{"layout.abstract_cells": []}),
         _changed(policy, **{"layout.abstract_cell_lef": ["sky130_fd_sc_hd.lef"]}),

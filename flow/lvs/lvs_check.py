@@ -55,7 +55,6 @@ DECK = "sky130"
 DECK_CONTENT_HASH = "sha256:325e3e3961a67f0ea98be5aa5157fff686d63cad5943c2c18bcc8ac5d0f2f1fc"
 PIN_ORDER_SHA256 = "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3"
 ABSTRACT_CELLS = ["sky130_fd_sc_hd__*"]
-LEF = Path("flow/build/lvs/sky130_fd_sc_hd.lef")
 LEF_SHA256 = "3a3ea4e9d0973402702764d897659e52fe3d413eb48c306cd811de40a75264fa"
 # Measured with the library LEF on a routed control (see README). The
 # separate flat substrate check sees both the cell and parent ground labels.
@@ -86,6 +85,7 @@ def klt_pin():
 KLAYOUT_PIN = _pin(r'^KLAYOUT_PIN="([^"]+)"$', "flow/pnr/run.sh")
 PDK_VARIANT = _pin(r"^PDK_VARIANT *:= *(\S+)", "flow/versions.mk")
 PDK_REVISION = _pin(r"^PDK_REV *:= *(\S+)", "flow/versions.mk")
+LEF = f"$PDK_ROOT/{PDK_VARIANT}/libs.ref/{LIBRARY}/lef/{LIBRARY}.lef"
 
 
 def _sha256(path):
@@ -115,10 +115,10 @@ def policy():
         "portable_paths": True,
         "layout": {"file": "../../" + STREAM.as_posix(), "deck": DECK, "top": TOP,
                    "abstract_cells": list(ABSTRACT_CELLS),
-                   "abstract_cell_lef": ["../" + LEF.relative_to("flow").as_posix()]},
+                   "abstract_cell_lef": [LEF]},
         "reference": {"netlist": (Path("..") / REFERENCE.relative_to("flow")).as_posix(), "top": TOP,
                       "form": "gate-level-verilog", "library": LIBRARY, "pdk": PDK_VARIANT},
-        "options": {"power_connectivity": {"expected_nets": dict(EXPECTED_NETS)}},
+        "options": {"keep_extracted": True, "power_connectivity": {"expected_nets": dict(EXPECTED_NETS)}},
     }
 
 
@@ -295,7 +295,9 @@ def check(report, request):
         _fail(f"environment.layout_sha256 is {environment.get('layout_sha256')!r}, not the stream's")
     if environment.get("reference_sha256") != receipt_digest(REFERENCE.as_posix()):
         _fail(f"environment.reference_sha256 is {environment.get('reference_sha256')!r}, not the receipt's")
-    if environment.get("extracted_netlist") is not None or environment.get("netgen_binary") is not None:
+    if environment.get("extracted_netlist") != {"path": "flow/lvs/.klt/lvs/baseband_top.spice", "scope": "repo"}:
+        _fail("environment.extracted_netlist does not name the retained layout netlist")
+    if environment.get("netgen_binary") is not None:
         _fail(f"names a host path: {environment!r}")
     if provenance.get("input") != {"content_hash": "sha256:" + environment["layout_sha256"], "role": "layout"}:
         _fail(f"provenance.input is {provenance.get('input')!r}, not the stream's digest in the layout role")
@@ -324,14 +326,13 @@ def check(report, request):
     abstracted = report.get("abstracted_cells")
     if not abstracted:
         _fail("abstracted no standard cell")
-    lef = {"scope": "repo", "path": LEF.as_posix()}
     for cell in abstracted:
         source = cell.get("resolution_source")
         if source not in ("in_cell_labels", "lef_abstract"):
             _fail(f"{cell.get('cell')}: pins unresolved by labels or LEF")
-        if cell.get("lef_path") != lef and (source == "lef_abstract" or cell.get("lef_path") is not None):
+        if cell.get("lef_path") != LEF and (source == "lef_abstract" or cell.get("lef_path") is not None):
             _fail(f"{cell.get('cell')}: unexpected lef_path")
-    if not any(cell.get("lef_path") == lef for cell in abstracted):
+    if not any(cell.get("lef_path") == LEF for cell in abstracted):
         _fail("no abstracted cell used the library LEF")
     if sum(cell.get("instance_count") or 0 for cell in abstracted) <= 0:
         _fail("abstracted no instance")

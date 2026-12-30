@@ -10,7 +10,7 @@
 #   flow/lvs/run.sh check     no klt or PDK: the committed evidence against the request, receipts and manifest
 #   flow/lvs/run.sh verify    inputs, then `klt lvs --check` on the committed report
 #
-# Everything generated lands under flow/build/lvs/ (gitignored). Tools are the
+# Run outputs land under flow/build/lvs/ and flow/lvs/.klt/lvs/. Tools are the
 # flow/versions.mk pins and the klayout-tools signoff pin with the KLayout pin
 # flow/pnr/run.sh names; PDK_ROOT overrides the PDK root. The layout is the
 # committed stream, layout/baseband_top.oas. The reference is the as-built
@@ -30,9 +30,10 @@ REQUEST=flow/lvs/request.json
 SCRATCH=flow/build/lvs
 COMPLETED=$SCRATCH/completed
 NETLIST=flow/build/pnr/out/baseband_top.v
-LEF=$SCRATCH/sky130_fd_sc_hd.lef
 REPORT=manifests/reports/lvs/baseband_top.json
 export PDK_ROOT=${PDK_ROOT:-$HOME/.ciel/ciel/sky130/versions/$(sed -n 's/^PDK_REV *:= *//p' flow/versions.mk)}
+# klt expands $PDK_ROOT in the request before resolving paths against flow/lvs/.
+[[ $PDK_ROOT = /* ]] || PDK_ROOT="$PWD/$PDK_ROOT"
 
 klt() { uvx --from "$KLT_PIN" --with "klayout==$KLAYOUT_PIN" klt "$@"; }
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -63,7 +64,7 @@ inputs() {
 }
 
 pins() {
-    local variant lib spice
+    local variant lib spice lef
     variant=$(mk PDK_VARIANT)
     lib=$(mk STD_CELL_LIB)
     python3 flow/pnr/pdk_check.py "$PDK_ROOT/$variant" "$variant" "$(mk PDK_REV)"
@@ -71,10 +72,8 @@ pins() {
     [ -f "$spice" ] \
         || die "the library's pin-order source is not under $PDK_ROOT"
     [ "$(sha "$spice")" = "$(lvs_py PIN_ORDER_SHA256)" ] || die "unexpected pin-order SPICE file: $spice"
-    # klt resolves LEFs relative to the request. Keep the report portable
-    # and verify the exact pin geometry used by the reduced routed control.
-    cp "$PDK_ROOT/$variant/libs.ref/$lib/lef/$lib.lef" "$LEF"
-    [ "$(sha "$LEF")" = "$(lvs_py LEF_SHA256)" ] || die "unexpected library LEF: $LEF"
+    lef="$PDK_ROOT/$variant/libs.ref/$lib/lef/$lib.lef"
+    [ "$(sha "$lef")" = "$(lvs_py LEF_SHA256)" ] || die "unexpected library LEF: $lef"
     echo "pins OK: $PDK_ROOT/$(mk PDK_VARIANT), open_pdks $(mk PDK_REV)"
 }
 

@@ -13,6 +13,8 @@ __pycache__/
 flow/build/
 # klt's per-request run tree (generated Tcl, OpenROAD transcripts)
 /flow/sta/.klt/
+# Retained LVS extraction (netlist and, on checkpoint-capable klt, sidecar).
+/flow/lvs/.klt/
 # cocotb/Icarus build + result artifacts (verification/)
 sim_build/
 results.xml
