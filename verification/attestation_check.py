@@ -27,27 +27,44 @@ def attested(envelope):
         yield entry["path"]["path"], entry["content_hash"]
 
 
+def is_attestation(name):
+    return name.endswith("-attestation.json")
+
+
 def required(manifest):
-    """(envelope name, pinned digest) for every attestation the block manifest cites."""
-    for evidence in manifest["evidence"].values():
+    """{(T1 item, envelope name): pinned digest} the block manifest cites."""
+    cited = {}
+    for item, evidence in manifest["evidence"].items():
         for entry in evidence if isinstance(evidence, list) else [evidence]:
-            if entry["file"].endswith("-attestation.json"):
-                yield entry["file"], entry["content_hash"]
+            if is_attestation(entry["file"]):
+                cited[int(item), entry["file"]] = entry["content_hash"]
+    return cited
+
+
+def graded(verdict):
+    """{(T1 item, envelope name): digest} the verdict of record cites."""
+    return {(item["id"], item["citation"]["file"]): item["citation"]["content_hash"]
+            for item in verdict["items"]
+            if item.get("citation") and is_attestation(item["citation"]["file"])}
 
 
 def problems(root):
     found = []
-    verdict = json.loads((root / VERDICT).read_text())
-    citations = {item["citation"]["file"]: item["citation"]
-                 for item in verdict["items"] if item.get("citation")}
-    cited_by_manifest = sorted(required(json.loads((root / MANIFEST).read_text())))
-    if not cited_by_manifest:
+    pins = required(json.loads((root / MANIFEST).read_text()))
+    citations = graded(json.loads((root / VERDICT).read_text()))
+    if not pins:
         return [f"{MANIFEST} cites no attestation envelope"]
-    for name, pinned in cited_by_manifest:
+    for item, name in sorted(pins.keys() | citations.keys()):
+        if (item, name) not in pins:
+            found.append(f"{MANIFEST}: item {item} does not cite {name}")
+        if (item, name) not in citations:
+            found.append(f"{VERDICT}: item {item} does not cite {name}")
         if not (root / name).is_file():
-            found.append(f"{name}: cited by {MANIFEST} but missing")
+            found.append(f"{name}: cited for item {item} but missing")
             continue
         envelope = json.loads((root / name).read_text())
+        if envelope["t1_item"] != item:
+            found.append(f"{name}: attests item {envelope['t1_item']}, cited for item {item}")
         for path, recorded in sorted(set(attested(envelope))):
             source = root / path
             if not source.is_file():
@@ -55,12 +72,10 @@ def problems(root):
             elif "sha256:" + hashlib.sha256(source.read_bytes()).hexdigest() != recorded:
                 found.append(f"{name}: {path} changed since it was attested")
         digest = envelope["provenance"]["input"]["content_hash"]
-        if pinned != digest:
-            found.append(f"{MANIFEST}: pin of {name} is stale")
-        if name not in citations:
-            found.append(f"{VERDICT}: no citation of {name}")
-        elif citations[name]["content_hash"] != digest:
-            found.append(f"{VERDICT}: citation of {name} is stale")
+        if (item, name) in pins and pins[item, name] != digest:
+            found.append(f"{MANIFEST}: item {item} pin of {name} is stale")
+        if (item, name) in citations and citations[item, name] != digest:
+            found.append(f"{VERDICT}: item {item} citation of {name} is stale")
     return found
 
 
