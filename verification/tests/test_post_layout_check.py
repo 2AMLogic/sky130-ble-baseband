@@ -493,12 +493,15 @@ def test_missing_retained_time_unit_is_refused_with_nonzero_export(tree, capsys)
     _fails(capsys, "retained delay unit")
 
 
-def test_retained_interconnect_accounts_for_zero_delay_drops(worker, capsys):
+@pytest.mark.parametrize("name,reason", [
+    ("zero_delay_alias_port_interconnect", "zero-delay output alias"),
+    ("zero_delay_internal_bus_net_interconnect", "zero-delay internal bus bit"),
+])
+def test_retained_interconnect_accounts_for_zero_delay_drops(worker, capsys, name, reason):
     path = RUN_DIR / "reports" / "top_le1m_tx.json"
     report = _load(path)
     dropped = report["environment"]["sdf"]["dropped"]
-    name = "zero_delay_alias_port_interconnect"
-    dropped[name] = {"count": 1, "reason": "zero-delay output alias"}
+    dropped[name] = {"count": 1, "reason": reason}
     _resave(path, report)
     worker.main()
     run = _load(chk.RECORD)["runs"]["top_le1m_tx"]["positive"]
@@ -510,6 +513,18 @@ def test_retained_interconnect_accounts_for_zero_delay_drops(worker, capsys):
     with pytest.raises(SystemExit):
         worker.main()
     assert "fewer retained INTERCONNECT entries" in capsys.readouterr().err
+
+
+def test_unknown_interconnect_drop_blocks_publication(worker, capsys):
+    path = RUN_DIR / "reports" / "top_le1m_tx.json"
+    report = _load(path)
+    report["environment"]["sdf"]["dropped"]["zero_delay_unknown_interconnect"] = {
+        "count": 1, "reason": "unknown drop class",
+    }
+    _resave(path, report)
+    with pytest.raises(SystemExit):
+        worker.main()
+    assert "'zero_delay_unknown_interconnect', a class that changes or hides delay" in capsys.readouterr().err
 
 
 def test_interconnect_coverage_must_match_sdf_bytes(worker, capsys):

@@ -436,12 +436,12 @@ klt documents as the supported one for a sky130 design — Icarus, which drops
 every `TIMINGCHECK`, annotates `IOPATH` module paths onto the specify-branch
 cell models as a constant-zero failure at any clock period
 (2AMLogic/klayout-tools#2364) — so a cell's delay in the run is the model's
-own zero and the run is no evidence of timing closure. Icarus also reports
-`VPI error: Could not insert intermodpath!` at annotation on this netlist, a
-diagnostic klt 0.10.0's transcript gate does not scan (klayout-tools#10083
-fails such a run from the next release on); each run's reports are in the
-record, by message and pin pair, and must be explained before a passing run is
-recorded as evidence.
+own zero and the run is no evidence of timing closure. The bounded pilot
+below recorded Icarus's `VPI error: Could not insert intermodpath!` on this
+netlist. The current klt 0.10.15 pin includes the transcript check that
+rejects runs with this diagnostic (klayout-tools#10083). The publication
+checker subtracts klt's all-zero interconnect drops, including internal bus
+bit arcs, from the exported total when recording the retained count.
 
 **The harness.** Synthesis flattened the hierarchy, so the bench reads its
 internal probes through `top_env.sig()`, a map from the RTL hierarchical name
@@ -470,7 +470,7 @@ run has completed, so nothing is cited and `make fv-post-layout-check` is not
 yet in `make lint` or the signoff job.
 
 **The first attempt (2026-12-20, klt 0.9.2; the driver now uses the
-repository pin, klt 0.10.0).** What is committed is the reproducible
+repository pin, klt 0.10.15).** What is committed is the reproducible
 pipeline and the record of the attempt,
 `flow/pnr/records/2026-12-20-sdf/attempt.json` with the OpenROAD transcript
 and the Tcl it ran: every input digest, the STA basis, the SDF entry counts,
@@ -559,13 +559,10 @@ increment. Run each independently with
 `verification/fv/run_post_layout.sh control NAME`, with probe logging and
 a declared budget. The filter failures also need independent diagnosis.
 
-**What remains for item 7.** A klt pin past the release that carries
-klayout-tools#10083, so an unapplied entry fails the run instead of reading
-as annotated; a resolution of the insertion failure above in Icarus or a klt
-class for it, for which `diagnostics/repro/` is ready; an annotated run that
-completes inside a declared budget, which this pilot did not approach; the
-four zero-delay controls above; then the full matrix, the negative pilots and
-the publication steps above.
+**What remains for item 7.** Use `diagnostics/repro/` to resolve the
+nonzero-delay insertion failure above and qualify an annotated pilot within
+the declared budget. Finish the four zero-delay controls above, then run the
+full matrix and negative pilots and publish the passing evidence.
 
 ### A hygiene artifact changed
 

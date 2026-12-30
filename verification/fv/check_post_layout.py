@@ -73,7 +73,8 @@ SCHEMA = "sky130-ble-baseband.post_layout/1"
 # each is a zero-delay or simulator-side class that changes no applied delay.
 ZERO_DELAY_INTERCONNECT_DROPS = ("zero_delay_alias_port_interconnect",
                                  "zero_delay_physical_only_interconnect",
-                                 "zero_delay_bus_port_source_interconnect")
+                                 "zero_delay_bus_port_source_interconnect",
+                                 "zero_delay_internal_bus_net_interconnect")
 BENIGN_DROPPED = ("timingcheck", *ZERO_DELAY_INTERCONNECT_DROPS)
 SDF_TIME_UNIT = re.compile(r"(?:1|10|100)(?:s|ms|us|ns|ps|fs)")
 SDF_INTERCONNECT_TOKEN = re.compile(
