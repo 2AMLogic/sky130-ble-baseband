@@ -9,6 +9,11 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-29
+- **PR #416**: chore(loom): resync installed Loom to v0.20.203
+- **PR #414**: chore(loom): resync installed Loom to v0.20.200
+- **PR #413**: chore(loom): resync installed Loom to v0.20.199
+
 ### 2026-12-28
 - **PR #411**: chore(loom): resync installed Loom to v0.20.196
 - **Issue #240** (closed): Dedupe the 320-sample RX RSSI window and scaler out of oqpsk_rx_corr, le1m_rx_sync, and both *_rx_pkt modules
@@ -359,11 +364,4 @@ triage role. Newest first.
 ### 2026-10-31
 
 - **PR #96**: feat(sim): 802.15.4 CM-A source and seeded PER sweep
-
-### 2026-10-28
-
-- **PR #93**: feat(sim): shard the LE 1M BER sweep by row and add a validating merge
-- **Issue #92** (closed): BER sweep: shard-ready harness and merge step for Spot runs (#55)
-- **PR #90**: feat(host): drop address-filter-rejected RX packets via FIFO rollback
-- **Issue #73** (closed): Spec decision: RX packets rejected by the address filter cannot be dropped from the FIFO
 
