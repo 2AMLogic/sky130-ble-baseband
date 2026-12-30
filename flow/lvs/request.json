@@ -7,7 +7,7 @@
     "deck": "sky130",
     "top": "baseband_top",
     "abstract_cells": ["sky130_fd_sc_hd__*"],
-    "abstract_cell_lef": ["../build/lvs/sky130_fd_sc_hd.lef"]
+    "abstract_cell_lef": ["$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef"]
   },
   "reference": {
     "netlist": "../build/pnr/out/baseband_top.v",
@@ -17,6 +17,7 @@
     "pdk": "sky130A"
   },
   "options": {
+    "keep_extracted": true,
     "power_connectivity": {
       "expected_nets": {
         "VPWR": "VDD",

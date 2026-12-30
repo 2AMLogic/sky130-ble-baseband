@@ -39,20 +39,46 @@ def example_containing(command):
     return next(block for block in blocks if command in block)
 
 
-def test_submit_stages_tracked_source_and_receipt_input(batch_checkout):
+@pytest.mark.parametrize("checkpoint", ["fresh", "restore", "missing_sidecar", "resume_disabled"])
+def test_submit_stages_tracked_source_and_receipt_input(batch_checkout, monkeypatch, checkpoint):
     repo, submitter = batch_checkout
+    options = {"resume_extract": True} if checkpoint in ("restore", "missing_sidecar") else {}
+    (repo / "flow/lvs/request.json").write_text(json.dumps({"options": options}))
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
     subprocess.run(["git", "add", "flow/lvs"], cwd=repo, check=True)
     subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                     "commit", "-qm", "fixture"], cwd=repo, check=True)
     submitter.write_text("""import sys
 from pathlib import Path
+assert [sys.argv[i + 1] for i, arg in enumerate(sys.argv) if arg == "--output"] == [
+    "flow/build/lvs", "flow/lvs/.klt/lvs"]
 Path("submitted").write_text(sys.argv[sys.argv.index("--tarball") + 1])
 """)
-    subprocess.run(["sh", "-c", example_containing("--tarball")], cwd=repo, check=True)
+    files = repo / "download/s00/files"
+    spice = Path("flow/lvs/.klt/lvs/baseband_top.spice")
+    sidecar = spice.with_suffix(".spice.checkpoint.json")
+    monkeypatch.delenv("LVS_SHARD_FILES", raising=False)
+    if checkpoint != "fresh":
+        monkeypatch.setenv("LVS_SHARD_FILES", str(files))
+        (files / spice).parent.mkdir(parents=True)
+        (files / spice).write_bytes(b"extraction")
+        if checkpoint != "missing_sidecar":
+            (files / sidecar).write_bytes(b"checkpoint")
+    result = subprocess.run(["sh", "-c", example_containing("--tarball")], cwd=repo)
+    if checkpoint in ("missing_sidecar", "resume_disabled"):
+        assert result.returncode != 0
+        assert not (repo / "submitted").exists()
+        return
+    result.check_returncode()
     with tarfile.open(repo / (repo / "submitted").read_text()) as archive:
         assert archive.extractfile("flow/lvs/run.sh").read() == (repo / "flow/lvs/run.sh").read_bytes()
         assert archive.extractfile("flow/build/pnr/out/baseband_top.v").read() == b"netlist\n"
+        if checkpoint == "restore":
+            assert archive.extractfile(str(spice)).read() == b"extraction"
+            assert archive.extractfile(str(sidecar)).read() == b"checkpoint"
+        else:
+            assert str(spice) not in archive.getnames()
+            assert str(sidecar) not in archive.getnames()
 
 
 @pytest.mark.parametrize("case", ["success", "collector_failed", "no_completed", "existing_completed"])

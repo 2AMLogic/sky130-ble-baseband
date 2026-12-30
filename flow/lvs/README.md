@@ -10,9 +10,11 @@ finished extraction in 72 min and was stopped 65 min later, and the
 [`heavylong` batch job](#the-signoff-run-on-the-batch-fleet) on a dedicated
 32-vCPU instance finished extraction in 116 min and then ran **6 h 3 min
 with no output** until its 8 h cap killed it
-([Measured](#measured)). The stage after extraction emits no progress, so
-the time it still needs is unknown, and every retry pays the extraction
-again. Item 4 in the verdict of record remains `unmet` / `no_evidence`.
+([Measured](#measured)). Neither run saved its extraction. klt 0.10.15
+adds compare progress and extraction checkpoints. The three-cell control
+resumed across two checkouts with that release. The full run still needs
+the signoff pin migration and a host with the route artifacts.
+Item 4 in the verdict of record remains `unmet` / `no_evidence`.
 [Batch outcome record](records/2026-12-28-heavylong-timeout/attempt.json).
 
 ## What the compare establishes, and what it does not
@@ -42,6 +44,11 @@ report of the last run, `baseband_top.stderr.log` its progress output,
 `execution.json` the execution record captured before klt starts, and
 `completed/` the same three files with `elapsed_s` once the report has passed
 `lvs_check.py`.
+
+`options.keep_extracted` also writes the layout-side netlist to
+`flow/lvs/.klt/lvs/baseband_top.spice` before comparison. It is a scratch
+output of extracting the OASIS. The OASIS is still the report's layout
+input.
 
 Published evidence will be `manifests/reports/lvs/baseband_top.json` (the
 report as klt wrote it), cited under item 4, and `flow/lvs/records/<date>/`
@@ -78,9 +85,10 @@ committed report's inputs through klt and needs the artifact store.
 
 Tools are the `flow/versions.mk` pins and the klayout-tools signoff pin with
 the KLayout pin `flow/pnr/run.sh` names. `PDK_ROOT` overrides the PDK root.
-The LVS driver copies the standard-cell LEF from that PDK to
-`flow/build/lvs/sky130_fd_sc_hd.lef` and verifies its SHA-256 before running
-klt. The relative LEF path in the request works across checkouts.
+The driver verifies the installed standard-cell LEF's SHA-256 before
+extraction. The request names it through `$PDK_ROOT`. Keeping the same
+absolute PDK root across jobs preserves klt's checkpoint identity when the
+batch checkout directory changes.
 
 ### The signoff run on the batch fleet
 
@@ -97,11 +105,7 @@ puts `uvx` on the job's `PATH` for the driver's pinned `klt` wrapper, and
 work from the baseband repository root with `2AMLogic/2am` checked out at
 `../2am`.
 
-**The first job timed out at the cap, and a second one is not worth
-submitting until [klayout-tools#11647](https://github.com/2AMLogic/klayout-tools/issues/11647)
-moves**: the stage after extraction wrote nothing for 6 h 3 min, so a
-longer cap is a guess, and no checkpoint exists to resume from. It was
-collected on 2026-12-28 with the documented handoff, which stops at the
+The first job timed out at the cap. Its collection on 2026-12-28 stopped at the
 collector: it exits 1 (`Missing completed LVS run under ...`) because
 `completed/` exists only for a passing run, so `record` never ran. The
 download stays under `flow/build/lvs-batch/<group>.*/` and is where the
@@ -116,7 +120,9 @@ The outcome, the stage timings and the collected harness records are in
 [`records/2026-12-28-heavylong-timeout/`](records/2026-12-28-heavylong-timeout/attempt.json);
 the in-flight observation is kept beside it in
 [`records/2026-12-27-heavylong-batch/`](records/2026-12-27-heavylong-batch/attempt.json).
-To submit again after that, follow the runbook:
+Use the following submission after migrating the signoff pin to the
+checkpoint-capable release. The current 0.10.0 pin writes the SPICE
+file alone. The first run on the new pin must extract the layout.
 
 ```sh
 (
@@ -127,9 +133,19 @@ To submit again after that, follow the runbook:
     commit=$(git rev-parse HEAD)
     git archive --format=tar -o "$stage/source.tar" "$commit"
     tar -rf "$stage/source.tar" flow/build/pnr/out/baseband_top.v
+    if [ -n "${LVS_SHARD_FILES:-}" ]; then
+        git show "$commit:flow/lvs/request.json" | jq -e '.options.resume_extract == true' >/dev/null || {
+            echo "Checkpoint supplied but the archived request does not enable resume_extract" >&2
+            exit 1
+        }
+        tar -rf "$stage/source.tar" -C "$LVS_SHARD_FILES" \
+            flow/lvs/.klt/lvs/baseband_top.spice \
+            flow/lvs/.klt/lvs/baseband_top.spice.checkpoint.json
+    fi
     gzip "$stage/source.tar"
     python3 ../2am/infra/aws/repo-script-submit.py --tarball "$stage/source.tar.gz" \
         --script flow/lvs/run.sh --shard lvs --output flow/build/lvs \
+        --output flow/lvs/.klt/lvs \
         --repo 2AMLogic/sky130-ble-baseband --commit "$commit" --issue 41 \
         --requirements '' --pip uv --needs pdk:sky130A --image-profile heavylong \
         --wait-for-capacity 600 --no-wait
@@ -150,6 +166,17 @@ The collector downloads into a fresh, group-specific directory under
 lock. The download is never linked or copied into `flow/build/lvs/`, so a
 local `lvs` run cannot write into it or be published in its place.
 
+On a timeout, inspect the downloaded shard under `s00/files/`. klt
+0.10.15 writes both `baseband_top.spice` and
+`baseband_top.spice.checkpoint.json` in `flow/lvs/.klt/lvs/` once
+extraction finishes. For a first run, leave `LVS_SHARD_FILES` unset. For
+a retry after the signoff migration enables `options.resume_extract`,
+set `LVS_SHARD_FILES` to that download's `s00/files` directory. The
+submission above packs the pair from that run beside the verified inputs. Check
+`layout_checkpoint.resumed` in the resulting report. klt can fall back to
+a fresh extraction and still report a match. The downloaded checkpoint
+can contain absolute job paths and belongs with the batch outputs.
+
 The harness uploads the shard's `outputs/` when the job ends or Spot
 reclaims it, not while it runs, so `s00/files/flow/build/lvs/` arrives with
 the progress log, the execution record and, on a passing run, `completed/`
@@ -166,7 +193,8 @@ are the submitting checkout's `HEAD` and `s00/run.json`
 | Layout | `layout/baseband_top.oas`, the committed item-2 stream (deck `sky130`, top `baseband_top`), every `sky130_fd_sc_hd__*` cell abstracted to its pins using labels and the library LEF |
 | Reference | the as-built `baseband_top.v` of the route, `form: gate-level-verilog`, pin orders from `sky130_fd_sc_hd` in `sky130A` |
 | Supply pins | `VPWR`, `VGND`, `VPB`, `VNB`, each with the net it must reach |
-| Other options | none: no flattening, no device combining, top-level pins anchored (the form's default), `portable_paths: true` |
+| Extraction output | `options.keep_extracted: true` |
+| Compare settings | Hierarchy preserved, device combining disabled, top-level pins anchored (the form's default), `portable_paths: true` |
 
 The layout is the OASIS rather than the 174 MB GDS because it is the stream
 in git: `klt lvs` hashes it into `provenance.input.content_hash`, the same
@@ -200,16 +228,15 @@ pins, both body-pin methods, and matching verdicts for the full layout.
 The unedited control report and its two inputs live in
 `verification/tests/fixtures/lvs/`. To repeat it, use a scratch Git tree and
 the same relative paths as the driver. From the repository root, with
-`PDK_ROOT` pointing to the pinned installation containing `sky130A/`, run
+`PDK_ROOT` exported as the absolute path to the pinned installation containing `sky130A/`, run
 
 ```sh
 trial=$(mktemp -d)
 git init -q "$trial"
-mkdir -p "$trial/flow/lvs" "$trial/layout" "$trial/flow/build/pnr/out" "$trial/flow/build/lvs"
+mkdir -p "$trial/flow/lvs" "$trial/layout" "$trial/flow/build/pnr/out"
 cp flow/lvs/request.json "$trial/flow/lvs/"
 cp verification/tests/fixtures/lvs/baseband_top.oas "$trial/layout/"
 cp verification/tests/fixtures/lvs/baseband_top.v "$trial/flow/build/pnr/out/"
-cp "$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef" "$trial/flow/build/lvs/"
 (cd "$trial" && uvx --from klayout-tools==0.10.0 --with klayout==0.30.14 klt lvs flow/lvs/request.json --format json > report.json)
 ```
 
@@ -239,6 +266,22 @@ item-1 netlist plus tie cells, and the receipt binds the as-built netlist to
 the OpenROAD run that wrote the GDS the committed OASIS was converted from.
 
 ## Measured
+
+On 2026-12-29 the same three-cell inputs were compared in two different
+checkout directories using klt 0.10.15, KLayout 0.30.14 and the pinned
+sky130A PDK. The first invocation retained the extraction. The second
+read a copy of the request tree with `options.resume_extract: true`.
+
+| LEF location and supply expectation | Resumed | Signal | Power |
+|---|---|---|---|
+| LEF copied into each checkout, correct rails | false (extraction inputs differ) | match | match |
+| LEF at the same installed PDK path, correct rails | true | match | match |
+| Same installed LEF, VPB deliberately expected on VSS | true | match | mismatch on VPB (`power.unexpected_pin_net`) |
+
+The passing resumed report checked three instances and all four supply
+pins. `klt lvs --check` verified the layout, reference, pin-order source
+and deck digests. The wrong-rail control also exited 0, so publication
+must check `power_connectivity.status` independently.
 
 On a shared 22-vCPU worker (load average 2–5, one unrelated `klt drc` of the
 same stream running beside it), klt 0.9.2 with KLayout 0.30.14:
@@ -325,15 +368,16 @@ not known. Both gaps, and the missing checkpoint after extraction, are
 
 ## What remains
 
-1. [The compare itself](#the-signoff-run-on-the-batch-fleet). It is parked on
-   klayout-tools#11647: progress after extraction, a checkpoint to resume
-   from, and a measured bound for a compare of this size. Resubmitting the
-   same job is not a next step until one of them lands, because 6 h 3 min
-   of silence does not say whether the cap or the request is wrong. When a
-   run does finish: `flow/lvs/collect-batch.sh GROUP`, then
-   `flow/lvs/run.sh record`, and if it reports a mismatch, keep its progress
-   log and `run.json` beside the record and name the failing stage or
-   verdict before retrying.
+1. Migrate the signoff pin and re-attest its evidence before the
+   [full batch compare](#the-signoff-run-on-the-batch-fleet).
+   The LVS control at 0.10.15 uses a new released deck hash,
+   `combine_devices_max_attempts: 25` and `klayout_version_mismatch: false`.
+   A resumed report also spells the layout top and substrate pin
+   `BASEBAND_TOP` and `VSUBS`. Update the checker against fresh controls for
+   the migrated pin. Collect a passing job and pass its completed directory
+   to `flow/lvs/run.sh record` as shown above.
+   For a stop or mismatch, keep the progress log and `run.json` and record
+   the failing stage or verdict.
 2. With the report committed: add `lvs-check` to `make lint`, a re-check step
    to `.github/workflows/signoff.yml`, and the item-4 paragraphs to
    `manifests/README.md`, `layout/README.md` and `README.md`. Those files are
