@@ -77,6 +77,16 @@ pins() {
     echo "pins OK: $PDK_ROOT/$(mk PDK_VARIANT), open_pdks $(mk PDK_REV)"
 }
 
+# klt 0.10.15 reports a git-ignored input as external, with no path
+# (klayout-tools#9460), and nothing could then name or re-hash it. An
+# intent-to-add index entry, held for the length of the run, makes the
+# receipt-verified scratch input a repository path without committing it.
+declare_inputs() {
+    git add --force --intent-to-add -- "$@"
+    DECLARED=("$@")
+    trap 'git reset -q -- "${DECLARED[@]}"' EXIT
+}
+
 lvs() {
     local rc=0 request_sha started finished
     mkdir -p "$SCRATCH"
@@ -87,6 +97,7 @@ lvs() {
     rm -rf "$COMPLETED"
     request_sha=$(sha "$REQUEST")
     python3 flow/lvs/publish.py "$KLT_PIN" "$KLAYOUT_PIN" execution "$request_sha" > "$SCRATCH/execution.json"
+    declare_inputs "$NETLIST"
     started=$(date -u +%s)
     klt lvs "$REQUEST" --format json --progress \
         > "$SCRATCH/baseband_top.json" 2> "$SCRATCH/baseband_top.stderr.log" || rc=$?
