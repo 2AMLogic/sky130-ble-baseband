@@ -71,8 +71,8 @@ def _sdf(wires):
 SDF_BYTES = _sdf("(INTERCONNECT u1.Z u2.A (0))\n   (INTERCONNECT u2.Z out (1:2:3))")
 SDF_SHA = _sha(SDF_BYTES)
 SOURCES = [{"path": path, "sha256": digest, "scope": "repo"} for path, digest in zip(
-    [chk.NETLIST, *chk.MODELS], [NETLIST_SHA, _sha(b"primitives"), _sha(b"cells")])]
-SOURCE_HASH = "sha256:" + _sha("".join(e["sha256"] for e in SOURCES).encode())
+    [chk.NETLIST, *chk.MODELS], [NETLIST_SHA, _sha(b"primitives"), _sha(b"std cells")])]
+SOURCE_HASH = "sha256:" + _sha("".join(sorted(e["sha256"] for e in SOURCES)).encode())
 
 
 def _write(root, rel, data):
@@ -131,6 +131,8 @@ def _report(test, *, positive=True, annotated=True):
 def tree(tmp_path, monkeypatch):
     """A complete evidence set under tmp_path, with the checker pointed at it."""
     _point_at(monkeypatch, tmp_path)
+    # The driver declares its ignored inputs in a copy of the git index.
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     receipt = {"entries": [
         {"name": chk.NETLIST, "sha256": NETLIST_SHA, "size": 7},
         {"name": chk.ODB, "sha256": ODB_SHA, "size": 3},
@@ -144,7 +146,7 @@ def tree(tmp_path, monkeypatch):
     liberties = {"liberties": {"tt_025C_1v80": "sha256:" + _sha(b"lib")}}
     _write(tmp_path, chk.LIBERTIES, liberties)
     rules = _entry(tmp_path, chk.RULES, "# rules\n")
-    models = [_entry(tmp_path, m, data) for m, data in zip(chk.MODELS, [b"primitives", b"cells"])]
+    models = [_entry(tmp_path, m, data) for m, data in zip(chk.MODELS, [b"primitives", b"std cells"])]
     log = b"[WARNING STA-0168]\n===SDF_EXPORT_TIMING_BEGIN===\nsetup_worst_slack_ns -2.86\n===SDF_EXPORT_TIMING_END===\n"
     _write(tmp_path, "flow/pnr/records/2026-12-20-sdf/sdf_export.log.gz", gzip.compress(log))
     scripts = {n: _sha(_write(tmp_path, HISTORY / n, "historical script " + n).read_bytes())
@@ -545,6 +547,19 @@ def test_undeclared_report_is_refused(tree, capsys):
 def test_missing_record_is_refused(tmp_path, monkeypatch, capsys):
     _point_at(monkeypatch, tmp_path)
     _fails(capsys, "unreadable")
+
+
+def test_input_digest_orders_the_digests_not_the_file_names(worker, capsys):
+    """klt 0.10.15 sorts the digest values; this fixture's file-name order differs."""
+    by_name = [e["sha256"] for e in sorted(SOURCES, key=lambda e: e["path"])]
+    assert by_name != sorted(by_name)
+    name = "top_le1m_tx.json"
+    report = _load(chk.REPORTS / name)
+    report["provenance"]["input"]["content_hash"] = "sha256:" + _sha("".join(by_name).encode())
+    for parent in (chk.REPORTS, RUN_DIR / "reports"):
+        _resave(parent / name, report)
+    _refresh(chk.ROOT, _load(chk.RECORD))
+    _fails(capsys, "provenance.input")
 
 
 @pytest.mark.parametrize(("change", "field"), [

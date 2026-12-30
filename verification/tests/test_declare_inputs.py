@@ -1,4 +1,4 @@
-"""The LVS and STA drivers name their git-ignored inputs for the length of a run only.
+"""The LVS, STA and post-layout drivers name their git-ignored inputs for a run only.
 
 klt 0.10.15 reports an ignored input as external with no path
 (2AMLogic/klayout-tools#9460), so each driver adds an intent-to-add entry to a
@@ -7,6 +7,7 @@ run ending must not undeclare the inputs of another.
 """
 
 import re
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -70,4 +71,15 @@ def test_overlapping_run_ending_keeps_the_other_declaration(repo, first, second)
         held.kill()
     assert output == "named\n"
     assert held.returncode == 0
+    assert _index(repo) == before
+
+
+def test_post_layout_declares_into_its_invocation_directory(repo):
+    """Background and exec'd workers inherit the index, which needs no cleanup."""
+    before = _index(repo)
+    script = ("set -euo pipefail\n" + _function("verification/fv/run_post_layout.sh")
+              + "mkdir scratch/run\ndeclare_inputs scratch/run scratch/in.v\n"
+              + "exec bash -c " + shlex.quote(NAMED) + "\n")
+    run = subprocess.run(["bash", "-c", script], cwd=repo, capture_output=True, text=True)
+    assert run.stdout == "named\n", run.stderr
     assert _index(repo) == before

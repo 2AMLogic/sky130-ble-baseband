@@ -359,7 +359,7 @@ def input_content_hash(report):
 
 
 def input_problems(label, report, record, request, problems):
-    """Match klt 0.10's resolve_run_inputs, including combined_content_hash."""
+    """Match klt 0.10.15's resolve_run_inputs, including combined_content_hash."""
     provenance = report.get("provenance")
     if not isinstance(provenance, dict):
         problems.append(f"{label}: missing provenance")
@@ -380,7 +380,8 @@ def input_problems(label, report, record, request, problems):
     env = report.get("environment")
     if not isinstance(env, dict) or env.get("sources") != sources:
         problems.append(f"{label}: environment.sources differs from the ordered netlist and cell models")
-    digests = "".join(e["sha256"] for e in sorted(entries, key=lambda e: e["path"]))
+    # Sorted by digest value; the build order is checked on environment.sources above.
+    digests = "".join(sorted(e["sha256"] for e in entries))
     combined = "sha256:" + hashlib.sha256(digests.encode()).hexdigest()
     if provenance.get("input") != {"role": "source", "content_hash": combined}:
         problems.append(f"{label}: provenance.input differs from the recorded sources")
