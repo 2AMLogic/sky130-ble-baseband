@@ -1,0 +1,31 @@
+{
+  "schema": "sky130-ble-baseband.lvs.attempt/1",
+  "recorded_utc": "2026-12-30T10:25:00Z",
+  "observation": "submitted and running; no outcome collected when this record was written",
+  "group": "rs-20261230T102041Z-d8c00432-0ec09978ff8cad1af5adb5454a58c33f",
+  "job": "rs-20261230T102041Z-d8c00432-0ec09978ff8cad1af5adb5454a58c33f-s00",
+  "instance": "i-0306d104d13cd6e18",
+  "instance_type": "m6i.8xlarge",
+  "capacity": "on-demand",
+  "capacity_note": "the unfinished stage has no checkpoint and the previous Spot instance was reclaimed",
+  "image_profile": "heavylong",
+  "job_cap_s": 28800,
+  "launched_utc": "2026-12-30T10:22:28Z",
+  "source_commit": "d8c004328533258200667c50fff05b3f73aadfc1",
+  "source_tarball_sha256": "9875dd753bf015a3b0363e986f1028819b04feb40dd2160ea2c895de34d3fd41",
+  "reference_sha256": "11953b6029b9454f81386f546f5be4b225e026460eaee8613b36325431af905e",
+  "klt": "0.10.15",
+  "klayout": "0.30.14",
+  "options": {
+    "keep_extracted": true,
+    "resume_extract": true
+  },
+  "checkpoint_supplied": true,
+  "checkpoint_receipt": "../2026-12-30-klt-0.10.15-spot-interrupted/checkpoint-artifact.json",
+  "resumed": null,
+  "resumed_note": "read layout_checkpoint.resumed in the collected report",
+  "outputs": [
+    "flow/build/lvs",
+    "flow/lvs/.klt/lvs"
+  ]
+}

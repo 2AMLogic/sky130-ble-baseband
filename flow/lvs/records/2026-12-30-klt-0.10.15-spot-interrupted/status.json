@@ -1,0 +1,21 @@
+{
+"job_id": "rs-20261230T032658Z-6bd6bc1d-s00",
+"state": "interrupted",
+"detail": "spot reclamation notice received; job did not complete — re-run it",
+"instance_id": "i-08cca8b12e9295e43",
+"instance_type": "m6i.8xlarge",
+"availability_zone": "us-east-1c",
+"region": "us-east-1",
+"ami_id": "ami-0b9d55da80622d603",
+"lifecycle": "spot",
+"spot": true,
+"concurrency": "",
+"physical_cores": "16",
+"vcpus": "32",
+"tool": "",
+"exit_code": "",
+"cpu_busy_fraction": "",
+"started_at": "2026-12-30T03:38:33Z",
+"updated_at": "2026-12-30T08:06:39Z",
+"elapsed_seconds": 16086
+}
