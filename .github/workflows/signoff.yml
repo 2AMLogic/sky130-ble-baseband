@@ -28,7 +28,7 @@ jobs:
           python-version: "3.10"
 
       - name: Install pinned klt
-        run: pip install klayout-tools==0.10.0
+        run: pip install klayout-tools==0.10.15
 
       - name: Check evidence provenance and FV report hashes
         # Each committed evidence envelope that carries a provenance block
@@ -126,6 +126,7 @@ jobs:
         # PDK, no OpenROAD.
         run: |
           flow/sta/run.sh check
+          python3 flow/sta/electrical_check.py
 
       - name: Re-run klt signoff and compare against the committed record
         run: |

@@ -13,7 +13,7 @@
       "name": "latency_le1m",
       "status": "failed",
       "sim_time_ns": 1594585.0,
-      "real_time_s": 79.87864661216736,
+      "real_time_s": 57.19285202026367,
       "error_type": "AssertionError",
       "error_message": "le1m L_dig max: got=78 expected=<=68"
     },
@@ -21,7 +21,7 @@
       "name": "latency_oqpsk",
       "status": "passed",
       "sim_time_ns": 3701565.0,
-      "real_time_s": 138.0662395954132
+      "real_time_s": 175.93756127357483
     }
   ],
   "coverage": null,
@@ -34,12 +34,12 @@
     "results_xml": {
       "path": "flow/build/fv/top_latency.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:46a91fbba708b0d8e15f0822e7c3c00bbc0b7eb744fcfdf1639d5493004b3b37"
+      "sha256": "sha256:005e6deeae9459f7a87dc99f5c8d17b0bca363d436e61f708c001a4e06af2c01"
     },
     "test_log": {
       "path": "flow/build/fv/top_latency.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:2472e84fc43bd7a2695b26f169c0aeaebb7c8d78fc0d28f41f9046281d253784"
+      "sha256": "sha256:b4762995ab1944078ade350a3a25075012ba88dc6e9fc24e5887603db315fef6"
     },
     "build_log": {
       "path": "flow/build/fv/top_latency.negative/build_icarus.log",
@@ -55,6 +55,7 @@
     "parameters": {},
     "plusargs": [],
     "initial_state": null,
+    "runs": null,
     "sdf": null,
     "sources": [
       {
@@ -255,15 +256,15 @@
     ]
   },
   "provenance": {
-    "klt_version": "0.10.0",
-    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
-    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klt_version": "0.10.15",
+    "klt_git_commit": "1b91a1d15f443eec46f0f42506c2b3ff4dcd9fcf",
+    "klt_reinstall_spec": "klayout-tools==0.10.15",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
     "input": {
       "role": "source",
-      "content_hash": "sha256:6ead58d0dd5e8a1a9d64b12bf245a2fbebde7cd6b8ff8d1028b6b9540a2fba06"
+      "content_hash": "sha256:83fdf95ba160666dccb8105f3a707e91da67fd2e9157ac4a8fb2a0131e623acc"
     },
     "request_sha256": "8c3f83d1d45e2f2807e180abf66b64acbf2cf0383f41f435797e47c51c6a899a"
   }

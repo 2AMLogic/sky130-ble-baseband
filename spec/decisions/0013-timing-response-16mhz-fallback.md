@@ -75,6 +75,13 @@ capacitance are `unsupported` at both slow corners
 ([2AMLogic/klayout-tools#10054](https://github.com/2AMLogic/klayout-tools/issues/10054)),
 whose transcripts list 13,835 and 1,662 slews over the limit.
 
+*Note added 2026-12-30 (#41); nothing above is changed.* The paragraph above
+describes the klt 0.10.0 report this record was argued on. The klt 0.10.15
+report now committed under item 5 marks both classes `checked` at all six
+corners, with the same 13,835 and 1,662 slew violations
+([flow/sta/README.md](../../flow/sta/README.md#electrical-checks-reported-not-graded)).
+They are still not graded, and the decision does not change.
+
 ### The violating paths, per block, at both slow corners
 
 From the setup-violations block of each corner's committed transcript,

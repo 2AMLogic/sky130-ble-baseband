@@ -32,7 +32,7 @@ Every envelope the block manifest cites is one of three kinds:
 
 The functional-verification provenance exemption is self-retiring, not
 lenient: it applies only while `provenance` is absent or null. At the
-klayout-tools==0.10.0 pin (#372) `klt functional-verification` writes the
+0.10.0 pin (#372) `klt functional-verification` writes the
 block, so every committed FV report is held to the same `klt_version == want`
 assertion as every other envelope; only a legacy report without one is exempt.
 

@@ -7,7 +7,7 @@ Components of this program may be licensed under more restrictive licenses which
 The NOWIREEXTENSIONATPIN statement will be ignored. See file /home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef at line 2.
 
 [INFO ODB-0227] LEF file: /home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef, created 437 library cells
-[INFO ODB-0127] Reading DEF file: /home/ubuntu/GitHub/sky130-ble-baseband/.loom/worktrees/issue-42/flow/build/pnr/out/baseband_top.def
+[INFO ODB-0127] Reading DEF file: /home/ubuntu/GitHub/sky130-ble-baseband/.loom/worktrees/issue-41/flow/build/pnr/out/baseband_top.def
 [INFO ODB-0128] Design: baseband_top
 [INFO ODB-0094] 		Created 100000 Insts
 [INFO ODB-0094] 		Created 200000 Insts
@@ -18,7 +18,7 @@ The NOWIREEXTENSIONATPIN statement will be ignored. See file /home/ubuntu/.ciel/
 [INFO ODB-0131]     Created 469446 components and 2239246 component-terminals.
 [INFO ODB-0132]     Created 2 special nets and 1798284 connections.
 [INFO ODB-0133]     Created 128110 nets and 438393 connections.
-[INFO ODB-0134] Finished DEF file: /home/ubuntu/GitHub/sky130-ble-baseband/.loom/worktrees/issue-42/flow/build/pnr/out/baseband_top.def
+[INFO ODB-0134] Finished DEF file: /home/ubuntu/GitHub/sky130-ble-baseband/.loom/worktrees/issue-41/flow/build/pnr/out/baseband_top.def
 ===KLT_STA_CLOCK_LATENCY_BEGIN===
 Clock clk
 rise -> rise
@@ -44,6 +44,46 @@ fall -> fall
 ===KLT_STA_CLOCK_SINK_COUNT_BEGIN===
 KLT_STA_CLOCK_SINK_COUNT 21035
 ===KLT_STA_CLOCK_SINK_COUNT_END===
+===KLT_STA_POWER_GROUPS_BEGIN===
+{
+  "Sequential": {
+    "internal": 3.56e-02,
+    "switching": 2.01e-06,
+    "leakage": 5.81e-04,
+    "total": 3.62e-02
+  },
+  "Combinational": {
+    "internal": 1.32e-04,
+    "switching": 1.57e-04,
+    "leakage": 6.80e-04,
+    "total": 9.70e-04
+  },
+  "Clock": {
+    "internal": 8.25e-03,
+    "switching": 7.39e-03,
+    "leakage": 6.82e-05,
+    "total": 1.57e-02
+  },
+  "Macro": {
+    "internal": 0.00e+00,
+    "switching": 0.00e+00,
+    "leakage": 0.00e+00,
+    "total": 0.00e+00
+  },
+  "Pad": {
+    "internal": 0.00e+00,
+    "switching": 0.00e+00,
+    "leakage": 0.00e+00,
+    "total": 0.00e+00
+  },
+  "Total": {
+    "internal": 4.40e-02,
+    "switching": 7.55e-03,
+    "leakage": 1.33e-03,
+    "total": 5.28e-02
+  }
+}
+===KLT_STA_POWER_GROUPS_END===
 ===KLT_STA_SETUP_VIOLATIONS_BEGIN===
 No paths found.
 
@@ -58,23 +98,138 @@ PATH	max	setup	1.8806311175012524e-8	u_oq_be/u_corr/_52940_/Q	u_oq_be/u_corr/_52
 PATH	min	removal	1.4156831262823744e-10	u_host/_8_/Q	u_host/u_regs/_3771_/RESET_B
 PATH	min	hold	1.975194452441542e-10	u_rx_cordic/_10926_/Q	u_rx_cordic/_10915_/D
 ===KLT_STA_WORST_PATHS_END===
+===KLT_STA_REGISTER_NETS_BEGIN===
+NET	u_host/_8_/Q	u_host/rst_n
+NET	u_host/u_regs/_3713_/RESET_B	cfg_ext_addr[22]
+NET	u_oq_be/u_corr/_52940_/Q	u_oq_be/u_corr/_53753_[0]
+NET	u_oq_be/u_corr/_52617_/D	u_oq_be/u_corr/_53709_[0]
+NET	u_host/u_regs/_3771_/RESET_B	ctrl_enable
+NET	u_rx_cordic/_10926_/Q	u_rx_cordic/ss[5][1]
+NET	u_rx_cordic/_10915_/D	u_rx_cordic/ss[6][1]
+===KLT_STA_REGISTER_NETS_END===
 ===KLT_STA_MAX_SLEW_BEGIN===
-
 KLT_ELECTRICAL_OK
 ===KLT_STA_MAX_SLEW_END===
+===KLT_STA_MAX_SLEW_CENSUS_BEGIN===
+KLT_LIMIT_CENSUS population=441110 limited=440962 unlimited=148 skipped=0
+KLT_LIMIT_UNLIMITED PENABLE
+KLT_LIMIT_UNLIMITED PREADY
+KLT_LIMIT_UNLIMITED PSEL
+KLT_LIMIT_UNLIMITED PSLVERR
+KLT_LIMIT_UNLIMITED PWRITE
+KLT_LIMIT_CENSUS_OK
+===KLT_STA_MAX_SLEW_CENSUS_END===
 ===KLT_STA_MAX_CAP_BEGIN===
-
 KLT_ELECTRICAL_OK
 ===KLT_STA_MAX_CAP_END===
+===KLT_STA_MAX_CAP_CENSUS_BEGIN===
+KLT_LIMIT_CENSUS population=441110 limited=130398 unlimited=73 skipped=310639
+KLT_LIMIT_UNLIMITED PENABLE
+KLT_LIMIT_UNLIMITED PSEL
+KLT_LIMIT_UNLIMITED PWRITE
+KLT_LIMIT_UNLIMITED agc_settled
+KLT_LIMIT_UNLIMITED clk
+KLT_LIMIT_CENSUS_OK
+===KLT_STA_MAX_CAP_CENSUS_END===
 ===KLT_STA_MIN_PULSE_BEGIN===
-
 KLT_ELECTRICAL_OK
 ===KLT_STA_MIN_PULSE_END===
+===KLT_STA_MIN_PULSE_CENSUS_BEGIN===
+KLT_LIMIT_CENSUS population=47164 limited=42070 unlimited=5094 skipped=0
+KLT_LIMIT_UNLIMITED ANTENNA_17/DIODE (low)
+KLT_LIMIT_UNLIMITED ANTENNA_17/DIODE (high)
+KLT_LIMIT_UNLIMITED ANTENNA_18/DIODE (low)
+KLT_LIMIT_UNLIMITED ANTENNA_18/DIODE (high)
+KLT_LIMIT_UNLIMITED ANTENNA_19/DIODE (low)
+KLT_LIMIT_CENSUS_OK
+===KLT_STA_MIN_PULSE_CENSUS_END===
 ===KLT_STA_MIN_PERIOD_BEGIN===
-
 KLT_ELECTRICAL_OK
 ===KLT_STA_MIN_PERIOD_END===
+===KLT_STA_MIN_PERIOD_CENSUS_BEGIN===
+KLT_LIMIT_CENSUS population=23582 limited=0 unlimited=23582 skipped=0
+KLT_LIMIT_UNLIMITED ANTENNA_17/DIODE
+KLT_LIMIT_UNLIMITED ANTENNA_18/DIODE
+KLT_LIMIT_UNLIMITED ANTENNA_19/DIODE
+KLT_LIMIT_UNLIMITED ANTENNA_20/DIODE
+KLT_LIMIT_UNLIMITED ANTENNA_21/DIODE
+KLT_LIMIT_CENSUS_OK
+===KLT_STA_MIN_PERIOD_CENSUS_END===
 ===KLT_STA_CONSTRAINT_COMPLETENESS_BEGIN===
+CHECK	input_ports_hex	73
+ITEM	input_ports_hex	50414444525b305d
+ITEM	input_ports_hex	50414444525b31305d
+ITEM	input_ports_hex	50414444525b31315d
+ITEM	input_ports_hex	50414444525b315d
+ITEM	input_ports_hex	50414444525b325d
+ITEM	input_ports_hex	50414444525b335d
+ITEM	input_ports_hex	50414444525b345d
+ITEM	input_ports_hex	50414444525b355d
+ITEM	input_ports_hex	50414444525b365d
+ITEM	input_ports_hex	50414444525b375d
+ITEM	input_ports_hex	50414444525b385d
+ITEM	input_ports_hex	50414444525b395d
+ITEM	input_ports_hex	50454e41424c45
+ITEM	input_ports_hex	5053454c
+ITEM	input_ports_hex	50535452425b305d
+ITEM	input_ports_hex	50535452425b315d
+ITEM	input_ports_hex	50535452425b325d
+ITEM	input_ports_hex	50535452425b335d
+ITEM	input_ports_hex	5057444154415b305d
+ITEM	input_ports_hex	5057444154415b31305d
+ITEM	input_ports_hex	5057444154415b31315d
+ITEM	input_ports_hex	5057444154415b31325d
+ITEM	input_ports_hex	5057444154415b31335d
+ITEM	input_ports_hex	5057444154415b31345d
+ITEM	input_ports_hex	5057444154415b31355d
+ITEM	input_ports_hex	5057444154415b31365d
+ITEM	input_ports_hex	5057444154415b31375d
+ITEM	input_ports_hex	5057444154415b31385d
+ITEM	input_ports_hex	5057444154415b31395d
+ITEM	input_ports_hex	5057444154415b315d
+ITEM	input_ports_hex	5057444154415b32305d
+ITEM	input_ports_hex	5057444154415b32315d
+ITEM	input_ports_hex	5057444154415b32325d
+ITEM	input_ports_hex	5057444154415b32335d
+ITEM	input_ports_hex	5057444154415b32345d
+ITEM	input_ports_hex	5057444154415b32355d
+ITEM	input_ports_hex	5057444154415b32365d
+ITEM	input_ports_hex	5057444154415b32375d
+ITEM	input_ports_hex	5057444154415b32385d
+ITEM	input_ports_hex	5057444154415b32395d
+ITEM	input_ports_hex	5057444154415b325d
+ITEM	input_ports_hex	5057444154415b33305d
+ITEM	input_ports_hex	5057444154415b33315d
+ITEM	input_ports_hex	5057444154415b335d
+ITEM	input_ports_hex	5057444154415b345d
+ITEM	input_ports_hex	5057444154415b355d
+ITEM	input_ports_hex	5057444154415b365d
+ITEM	input_ports_hex	5057444154415b375d
+ITEM	input_ports_hex	5057444154415b385d
+ITEM	input_ports_hex	5057444154415b395d
+ITEM	input_ports_hex	505752495445
+ITEM	input_ports_hex	6167635f736574746c6564
+ITEM	input_ports_hex	636c6b
+ITEM	input_ports_hex	66655f7265616479
+ITEM	input_ports_hex	7273745f6e
+ITEM	input_ports_hex	72785f695b305d
+ITEM	input_ports_hex	72785f695b315d
+ITEM	input_ports_hex	72785f695b325d
+ITEM	input_ports_hex	72785f695b335d
+ITEM	input_ports_hex	72785f695b345d
+ITEM	input_ports_hex	72785f695b355d
+ITEM	input_ports_hex	72785f695b365d
+ITEM	input_ports_hex	72785f695b375d
+ITEM	input_ports_hex	72785f715b305d
+ITEM	input_ports_hex	72785f715b315d
+ITEM	input_ports_hex	72785f715b325d
+ITEM	input_ports_hex	72785f715b335d
+ITEM	input_ports_hex	72785f715b345d
+ITEM	input_ports_hex	72785f715b355d
+ITEM	input_ports_hex	72785f715b365d
+ITEM	input_ports_hex	72785f715b375d
+ITEM	input_ports_hex	72785f736174
+ITEM	input_ports_hex	72785f76616c6964
 CHECK	unconstrained_endpoints	2376
 ITEM	unconstrained_endpoints	PRDATA[0]
 ITEM	unconstrained_endpoints	PRDATA[10]

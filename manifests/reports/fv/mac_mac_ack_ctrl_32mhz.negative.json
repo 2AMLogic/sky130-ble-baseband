@@ -13,7 +13,7 @@
       "name": "turnaround_lands_on_deadline",
       "status": "failed",
       "sim_time_ns": 677425.0,
-      "real_time_s": 2.422024965286255,
+      "real_time_s": 4.819753885269165,
       "error_type": "AssertionError",
       "error_message": "turnaround [6144, 6144, 6144, 6144, 6144, 6144] != expected=6145"
     },
@@ -21,31 +21,31 @@
       "name": "ack_suppressed_cases",
       "status": "passed",
       "sim_time_ns": 309795.0,
-      "real_time_s": 1.1291933059692383
+      "real_time_s": 2.5489578247070312
     },
     {
       "name": "frame_pending_from_register",
       "status": "passed",
       "sim_time_ns": 153825.00000000012,
-      "real_time_s": 0.5518720149993896
+      "real_time_s": 1.0457661151885986
     },
     {
       "name": "abort_during_turnaround",
       "status": "passed",
       "sim_time_ns": 92725.0,
-      "real_time_s": 0.33090853691101074
+      "real_time_s": 0.59964919090271
     },
     {
       "name": "ack_enable_cleared_during_turnaround",
       "status": "passed",
       "sim_time_ns": 62995.0,
-      "real_time_s": 0.22904300689697266
+      "real_time_s": 0.4411153793334961
     },
     {
       "name": "back_to_back_frames",
       "status": "passed",
       "sim_time_ns": 331835.0,
-      "real_time_s": 1.194359540939331
+      "real_time_s": 2.55600905418396
     }
   ],
   "coverage": null,
@@ -58,12 +58,12 @@
     "results_xml": {
       "path": "flow/build/fv/mac_mac_ack_ctrl_32mhz.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:b26a52578d1869bc42bd153b5bc1042d033401232639ffe18ffbb1bbe229808e"
+      "sha256": "sha256:a153454d39b1e56e497ecbb26b33f54f7f7a858c0e33c4da3f2b78eb05a5cd9d"
     },
     "test_log": {
       "path": "flow/build/fv/mac_mac_ack_ctrl_32mhz.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:24e5aac431248f2ffe5e7271150b2d847923a331520513c9f5327f6935e582db"
+      "sha256": "sha256:95c712397b36f4af1cf010de5f289a04732d9f0838ae04d4911dfb9a46615427"
     },
     "build_log": {
       "path": "flow/build/fv/mac_mac_ack_ctrl_32mhz.negative/build_icarus.log",
@@ -82,6 +82,7 @@
     },
     "plusargs": [],
     "initial_state": null,
+    "runs": null,
     "sdf": null,
     "sources": [
       {
@@ -122,15 +123,15 @@
     ]
   },
   "provenance": {
-    "klt_version": "0.10.0",
-    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
-    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klt_version": "0.10.15",
+    "klt_git_commit": "1b91a1d15f443eec46f0f42506c2b3ff4dcd9fcf",
+    "klt_reinstall_spec": "klayout-tools==0.10.15",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
     "input": {
       "role": "source",
-      "content_hash": "sha256:a8e6c3b77e4dc641324ae27cbbbbe6744fa8fc4c5ae28862769bc886f7d98af4"
+      "content_hash": "sha256:3b2cbbc28ef735e2fc2fb8ea85c5cb48e9a31bf0d4bad96d7619b3391b01befd"
     },
     "request_sha256": "6e3b349e2ba0bf48205c932a28a1e4d848c439caba54bed20d0d7e43c8d2c522"
   }

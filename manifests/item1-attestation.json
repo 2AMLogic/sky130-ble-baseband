@@ -17,7 +17,7 @@
         "role": "source",
         "path": "Makefile",
         "passed": true,
-        "content_hash": "sha256:e8a727bc9807bfb43b97d7085a2e7b900e57a6b126ea937156a4652976fe8e24"
+        "content_hash": "sha256:dcae31bfbd5c3c7326f7ac0ae68e138dbf519c541f9cb316ad7b42686d072650"
       },
       {
         "check": "present",
@@ -352,9 +352,9 @@
     "description": "Hierarchical baseband_top gate netlist. Its derived artifact is represented in git by the fleet artifact store receipt. The local freshness check regenerates the netlist, verifies its size and SHA-256 against the receipt, and compares the liberty record."
   },
   "provenance": {
-    "klt_version": "0.10.0",
-    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
-    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klt_version": "0.10.15",
+    "klt_git_commit": "1b91a1d15f443eec46f0f42506c2b3ff4dcd9fcf",
+    "klt_reinstall_spec": "klayout-tools==0.10.15",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
@@ -365,7 +365,7 @@
             "path": "Makefile",
             "scope": "repo"
           },
-          "content_hash": "sha256:e8a727bc9807bfb43b97d7085a2e7b900e57a6b126ea937156a4652976fe8e24"
+          "content_hash": "sha256:dcae31bfbd5c3c7326f7ac0ae68e138dbf519c541f9cb316ad7b42686d072650"
         },
         {
           "path": {
@@ -690,7 +690,7 @@
           "content_hash": "sha256:314d5b36c3813391d81797e1b39b1d289342b6c437e50332b3982343e9ed8425"
         }
       ],
-      "content_hash": "sha256:40819d3c029d81fcb335599f6f96014d2b97824e5bd3fa037d18c86d57a1b899"
+      "content_hash": "sha256:d26acdcf17d45def197ada4b97edee3bb7a9cbf4f6d0702c75a3d999fb1da79d"
     }
   }
 }

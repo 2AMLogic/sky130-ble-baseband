@@ -121,12 +121,43 @@ def _report():
     return json.loads((FIXTURE / "report.json").read_text())
 
 
+def _resumed_report():
+    """klt's report of the same fixture when it read the extraction from its checkpoint."""
+    return json.loads((FIXTURE / "report-resumed.json").read_text())
+
+
 def _fails(report, request=None, message=None):
     with pytest.raises(SystemExit) as caught:
         lvs_check.check(report, request or lvs_check.policy())
     assert str(caught.value).startswith("ERROR: "), str(caught.value)
     if message:
         assert message in str(caught.value), str(caught.value)
+
+
+def test_resumed_control_report_passes():
+    lvs_check.check(_resumed_report(), lvs_check.policy())
+
+
+@pytest.mark.parametrize("path, value, message", [
+    ("layout_checkpoint", None, "layout_checkpoint"),
+    ("layout_checkpoint.requested", False, "layout_checkpoint"),
+    ("layout_checkpoint.resumed", None, "layout_checkpoint.resumed"),
+    ("layout_checkpoint.resumed", False, "did not resume but names a checkpoint"),
+    ("layout_checkpoint.path", None, "layout_checkpoint.path"),
+    ("layout_checkpoint.written_by", {"klt_version": "0.10.0", "klayout_version": "0.30.14"}, "pinned builds"),
+    ("top", "baseband_top", "compared tops"),
+    ("power_connectivity.status", "mismatch", "power_connectivity.status"),
+])
+def test_resumed_report_is_still_held_to_the_policy(path, value, message):
+    _fails(_changed(_resumed_report(), **{path: value}), message=message)
+
+
+def test_wrong_rail_control_is_rejected_although_signal_lvs_matches():
+    """klt's own report of the fixture with VPB expected on VSS."""
+    report = json.loads((FIXTURE / "report-wrong-rail.json").read_text())
+    assert report["status"] == "match"
+    assert [finding["rule"] for finding in report["power_connectivity"]["findings"]] == ["power.unexpected_pin_net"]
+    _fails(report, message="power_connectivity.status")
 
 
 def test_positive_control_is_the_committed_request():
@@ -213,7 +244,7 @@ def test_each_pinned_field_is_read(path):
         "power_connectivity.expected_nets": {"VGND": "VSS", "VPWR": "VDD"},
         "power_connectivity.power_pins_derivation.corroborated": False, "power_connectivity.instance_count": 0,
         "provenance.klt_version": "0.8.0", "provenance.klayout_version": "0.30.12",
-        "provenance.klayout_version_mismatch": False, "provenance.pdk": None,
+        "provenance.klayout_version_mismatch": True, "provenance.pdk": None,
         "provenance.pdk.version": "open_pdks 0000000000000000000000000000000000000000",
         "layout": {"path": None, "scope": "external"}, "reference": {"path": None, "scope": "external"},
         "environment.layout_sha256": "0" * 64, "environment.reference_sha256": "0" * 64,

@@ -481,9 +481,9 @@
     "description": "Testbenches shipped: the committed cocotb benches under verification/ that back this block's RTL claims - LE 1M TX/RX and 802.15.4 O-QPSK TX/RX trace replay against the sim/ reference models, the O-QPSK correlator's directed model bench, the host (APB) interface bench, the lower-MAC cycle-count benches at 32 and 16 MHz, the baseband_top integration bench, and a negative control for each. The cold start below runs all of them from a clean checkout. No error-rate (BER/PER) result is claimed here; those sweeps enter this inventory when their results land."
   },
   "provenance": {
-    "klt_version": "0.10.0",
-    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
-    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klt_version": "0.10.15",
+    "klt_git_commit": "1b91a1d15f443eec46f0f42506c2b3ff4dcd9fcf",
+    "klt_reinstall_spec": "klayout-tools==0.10.15",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,

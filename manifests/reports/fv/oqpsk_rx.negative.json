@@ -13,7 +13,7 @@
       "name": "replay_matches_model",
       "status": "failed",
       "sim_time_ns": 112240.0,
-      "real_time_s": 6.5729076862335205,
+      "real_time_s": 3.308227777481079,
       "error_type": "AssertionError",
       "error_message": "loopback_psdu3: first mismatch at record group 17 (sample 1830, field octet): rtl=['b7'] expected=['b6'] (rtl 38 records, model 38)"
     },
@@ -21,13 +21,13 @@
       "name": "committed_golden_loopback",
       "status": "passed",
       "sim_time_ns": 286340.0,
-      "real_time_s": 17.219152450561523
+      "real_time_s": 7.878587007522583
     },
     {
       "name": "back_to_back_strobes",
       "status": "passed",
       "sim_time_ns": 58180.0,
-      "real_time_s": 6.080724239349365
+      "real_time_s": 2.9947657585144043
     }
   ],
   "coverage": null,
@@ -40,12 +40,12 @@
     "results_xml": {
       "path": "flow/build/fv/oqpsk_rx.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:68c2c94a5f01234eee3b3862e67d9771da6f2f477ab6d0e0273c98ea2e84abed"
+      "sha256": "sha256:ed47ba1b4dd4eff9ba1b72d3603940266cc7369790dd438d3cb4d539adfa37ca"
     },
     "test_log": {
       "path": "flow/build/fv/oqpsk_rx.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:8693a34c6856ad2ea2cf89dc25af8c4090860b4bab15b0b7a8f1c6db981db8e5"
+      "sha256": "sha256:c7d642096e477bcd9ecd03e0ad62c80bd08faf2c9a6c2c2d27cec014a8c74e0d"
     },
     "build_log": {
       "path": "flow/build/fv/oqpsk_rx.negative/build_icarus.log",
@@ -60,6 +60,7 @@
     "parameters": {},
     "plusargs": [],
     "initial_state": null,
+    "runs": null,
     "sdf": null,
     "sources": [
       {
@@ -120,15 +121,15 @@
     ]
   },
   "provenance": {
-    "klt_version": "0.10.0",
-    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
-    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klt_version": "0.10.15",
+    "klt_git_commit": "1b91a1d15f443eec46f0f42506c2b3ff4dcd9fcf",
+    "klt_reinstall_spec": "klayout-tools==0.10.15",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
     "input": {
       "role": "source",
-      "content_hash": "sha256:a7b7810f4cf3fa481106ede8d2e9cd1e8515e59dc1ecfaed1748aeb6430a6d29"
+      "content_hash": "sha256:6f19f6e89e62be67a9f97d84352543cfa9b151483b0b4668bcc41852fdc40c5a"
     },
     "request_sha256": "a91ac523ce11b50e08febcf5d6ce92011904f20d77ddba8cd8008fddb4db3f84"
   }

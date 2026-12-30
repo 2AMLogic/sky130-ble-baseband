@@ -31,7 +31,7 @@ CIEL_HOME?= $(HOME)/.ciel
 PDK_ROOT ?= $(CIEL_HOME)/ciel/$(PDK_FAMILY)/versions/$(PDK_REV)
 LIB_FILE := $(PDK_ROOT)/$(PDK_VARIANT)/libs.ref/$(STD_CELL_LIB)/lib/$(STD_CELL_LIB)__$(LIB_CORNER).lib
 
-.PHONY: all venv check-synth-tool check-verif-tools check-tools check-pdk check-rtl-list check-tool-pins fv-requests fv-requests-check fv-reports fv-check fv-post-layout-inputs fv-post-layout-sdf fv-post-layout-run fv-post-layout-pilot fv-post-layout-record fv-post-layout-check sta sta-estimate sta-record sta-check test test-negative lint synth clean model-test parser-test host-test host-test-negative host-lint test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative synth-check mac-test mac-test-negative mac-lint
+.PHONY: all venv check-synth-tool check-verif-tools check-tools check-pdk check-rtl-list check-tool-pins check-attestations fv-requests fv-requests-check fv-reports fv-check fv-post-layout-inputs fv-post-layout-sdf fv-post-layout-run fv-post-layout-pilot fv-post-layout-record fv-post-layout-check sta sta-estimate sta-record sta-check test test-negative lint synth clean model-test parser-test host-test host-test-negative host-lint test-le1m-rx test-le1m-rx-negative test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative synth-check mac-test mac-test-negative mac-lint
 
 all: check-tools test test-negative test-le1m-rx test-le1m-rx-negative lint synth model-test parser-test test-le1m-tx test-le1m-tx-negative test-oqpsk test-oqpsk-negative test-top test-top-negative test-top-latency test-top-latency-negative
 
@@ -143,6 +143,12 @@ check-rtl-list:
 check-tool-pins:
 	@python3 verification/tool_pins.py --check
 
+# Editing any attested file (this Makefile is one) needs a re-attest. ATTESTING=1
+# is only for `klt signoff --attest 10`, which runs `make lint` while the
+# envelope it is about to replace is still stale.
+check-attestations:
+	@test -n "$(ATTESTING)" || python3 verification/attestation_check.py
+
 # klt functional-verification evidence for T1 item 5's functional half
 # (issue #202): requests generated from rtl/baseband.f, reports + negative
 # controls committed under manifests/reports/fv. Pure-Python checks, so lint
@@ -212,10 +218,11 @@ sta-record:
 
 sta-check:
 	@flow/sta/run.sh check
+	@python3 flow/sta/electrical_check.py
 
 LINT_BLOCKS := le1m_tx le1m_rx oqpsk_tx oqpsk_rx
 
-lint: check-verif-tools check-rtl-list check-tool-pins fv-requests-check fv-check sta-check host-lint $(addprefix $(FLISTS)/,$(addsuffix .f,$(LINT_BLOCKS)))
+lint: check-verif-tools check-rtl-list check-tool-pins check-attestations fv-requests-check fv-check sta-check host-lint $(addprefix $(FLISTS)/,$(addsuffix .f,$(LINT_BLOCKS)))
 	verilator --lint-only -Wall --top-module baseband_top -f $(RTL_LIST)
 	verilator --lint-only -Wall --top-module le1m_tx -f $(FLISTS)/le1m_tx.f
 	verilator --lint-only -Wall --top-module le1m_rx -f $(FLISTS)/le1m_rx.f

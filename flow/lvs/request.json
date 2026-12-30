@@ -18,6 +18,7 @@
   },
   "options": {
     "keep_extracted": true,
+    "resume_extract": true,
     "power_connectivity": {
       "expected_nets": {
         "VPWR": "VDD",

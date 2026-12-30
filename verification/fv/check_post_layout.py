@@ -73,7 +73,8 @@ SCHEMA = "sky130-ble-baseband.post_layout/1"
 # each is a zero-delay or simulator-side class that changes no applied delay.
 ZERO_DELAY_INTERCONNECT_DROPS = ("zero_delay_alias_port_interconnect",
                                  "zero_delay_physical_only_interconnect",
-                                 "zero_delay_bus_port_source_interconnect")
+                                 "zero_delay_bus_port_source_interconnect",
+                                 "zero_delay_internal_bus_net_interconnect")
 BENIGN_DROPPED = ("timingcheck", *ZERO_DELAY_INTERCONNECT_DROPS)
 SDF_TIME_UNIT = re.compile(r"(?:1|10|100)(?:s|ms|us|ns|ps|fs)")
 SDF_INTERCONNECT_TOKEN = re.compile(
@@ -359,7 +360,7 @@ def input_content_hash(report):
 
 
 def input_problems(label, report, record, request, problems):
-    """Match klt 0.10's resolve_run_inputs, including combined_content_hash."""
+    """Match klt 0.10.15's resolve_run_inputs, including combined_content_hash."""
     provenance = report.get("provenance")
     if not isinstance(provenance, dict):
         problems.append(f"{label}: missing provenance")
@@ -380,7 +381,8 @@ def input_problems(label, report, record, request, problems):
     env = report.get("environment")
     if not isinstance(env, dict) or env.get("sources") != sources:
         problems.append(f"{label}: environment.sources differs from the ordered netlist and cell models")
-    digests = "".join(e["sha256"] for e in sorted(entries, key=lambda e: e["path"]))
+    # Sorted by digest value; the build order is checked on environment.sources above.
+    digests = "".join(sorted(e["sha256"] for e in entries))
     combined = "sha256:" + hashlib.sha256(digests.encode()).hexdigest()
     if provenance.get("input") != {"role": "source", "content_hash": combined}:
         problems.append(f"{label}: provenance.input differs from the recorded sources")

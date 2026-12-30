@@ -32,7 +32,7 @@ cd "$(dirname "$0")/../.."
 
 # The klt pin below is scanned by verification/tool_pins.py and must equal the
 # version .github/workflows/signoff.yml installs.
-KLT_PIN="klayout-tools==0.10.0"
+KLT_PIN="klayout-tools==0.10.15"
 COCOTB="$(sed -n 's/^cocotb==//p' requirements.txt)"
 NUMPY="$(sed -n 's/^numpy==//p' requirements.txt)"
 RECEIPT=flow/pnr/records/2026-12-20/attempt9-route-outputs-artifact.json
@@ -127,6 +127,26 @@ new_invocation() {
     echo "$dir"
 }
 
+# klt 0.10.15 reports a git-ignored input as external, with no path
+# (klayout-tools#9460), and the report could then not be published. An
+# intent-to-add entry makes each scratch input a repository path without
+# committing it. The entries go in a copy of the index kept in the invocation
+# directory: the STA and LVS drivers declare the same netlist under separate
+# locks, and the checkout's index may hold entries staged by whoever runs this.
+# Arguments: <invocation dir> <path>...
+declare_inputs() {
+    local index private=$PWD/$1/git-index
+    shift
+    index=$(git rev-parse --path-format=absolute --git-path index)
+    # -p: a newer index mtime would hide same-second edits from git.
+    if [ -f "$index" ]; then cp -p -- "$index" "$private"; fi
+    export GIT_INDEX_FILE="$private"
+    git add --force --intent-to-add -- "$@"
+}
+
+# The files every post-layout request reads as sources.
+GL_SOURCES=("$NETLIST" "$SCRATCH/pdk/primitives.v" "$SCRATCH/pdk/sky130_fd_sc_hd.v")
+
 # Capture the bench identity before publishing the request's start marker.
 # At completion, .oracle confirms the digest still matches the starting files.
 run_one() {
@@ -197,6 +217,7 @@ run() {
     [ -s "$SDF" ] || die "no SDF at $SDF; run 'run_post_layout.sh sdf' first"
     dir=$(new_invocation run)
     icarus_preflight
+    declare_inputs "$dir" "${GL_SOURCES[@]}" "$SDF"
     run_requests "$dir" run "$REQUESTS"/*.json
 }
 
@@ -215,6 +236,7 @@ pilot() {
     icarus_preflight
     klt_version=$(klt --version) || die "cannot run the pinned $KLT_PIN"
     name=$(basename "$req" .json)
+    declare_inputs "$dir" "${GL_SOURCES[@]}" "$SDF"
     export KLT_PIN COCOTB NUMPY
     export -f run_one klt sha
     exec python3 verification/fv/pilot_post_layout.py "$dir" "$req" "$(expected_exit run "$name")" \
@@ -231,6 +253,7 @@ control() {
     dir=$(new_invocation control)
     icarus_preflight
     mkdir -p "$dir/requests"
+    declare_inputs "$dir" "${GL_SOURCES[@]}"
     ${PYTHON:-.venv/bin/python} - "$dir" "$@" <<'PY'
 import json, sys
 from pathlib import Path

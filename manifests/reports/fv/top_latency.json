@@ -13,13 +13,13 @@
       "name": "latency_le1m",
       "status": "passed",
       "sim_time_ns": 1594585.0,
-      "real_time_s": 91.71240043640137
+      "real_time_s": 62.459266662597656
     },
     {
       "name": "latency_oqpsk",
       "status": "passed",
       "sim_time_ns": 3701565.0,
-      "real_time_s": 222.9022614955902
+      "real_time_s": 161.24672842025757
     }
   ],
   "coverage": null,
@@ -32,12 +32,12 @@
     "results_xml": {
       "path": "flow/build/fv/top_latency/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:1ee30bd720e6f79e3184dd05534508c26c10abe29ba48ee37ecf650a58b7d488"
+      "sha256": "sha256:a14a6c82d47248e37fe379b3fbceb1755d54f63f7e0b29d33d66bcc3faf7af2e"
     },
     "test_log": {
       "path": "flow/build/fv/top_latency/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:fa83b2ab0f36bb10b61117e904508688379eec6e0c626b8ad2cce63d550a5803"
+      "sha256": "sha256:297c32b928a871326a55a85aff267eb40a0b60dadf8091739fca231bf8028972"
     },
     "build_log": {
       "path": "flow/build/fv/top_latency/build_icarus.log",
@@ -52,6 +52,7 @@
     "parameters": {},
     "plusargs": [],
     "initial_state": null,
+    "runs": null,
     "sdf": null,
     "sources": [
       {
@@ -252,15 +253,15 @@
     ]
   },
   "provenance": {
-    "klt_version": "0.10.0",
-    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
-    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klt_version": "0.10.15",
+    "klt_git_commit": "1b91a1d15f443eec46f0f42506c2b3ff4dcd9fcf",
+    "klt_reinstall_spec": "klayout-tools==0.10.15",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
     "input": {
       "role": "source",
-      "content_hash": "sha256:6ead58d0dd5e8a1a9d64b12bf245a2fbebde7cd6b8ff8d1028b6b9540a2fba06"
+      "content_hash": "sha256:83fdf95ba160666dccb8105f3a707e91da67fd2e9157ac4a8fb2a0131e623acc"
     },
     "request_sha256": "48c60a2a32acde49574afd5a020683dbfccc237b8c8fdcc034c767efc473d2d1"
   }
