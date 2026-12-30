@@ -1,6 +1,7 @@
 {
   "schema": "sky130-ble-baseband.lvs.attempt/1",
-  "recorded_utc": "2026-12-30T02:36:04Z",
+  "recorded_utc": null,
+  "recorded_utc_note": "unknown: the value first written, 2026-12-30T02:36:04Z, predates launched_utc",
   "observation": "submitted; no outcome collected when this record was written",
   "group": "rs-20261230T032658Z-6bd6bc1d",
   "job": "rs-20261230T032658Z-6bd6bc1d-s00",

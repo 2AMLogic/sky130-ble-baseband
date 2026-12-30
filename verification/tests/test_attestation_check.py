@@ -39,3 +39,28 @@ def test_stale_verdict_citation_is_reported(tree):
     verdict.write_text(check.json.dumps(data))
     assert check.problems(tree) == [
         f"{check.VERDICT}: citation of manifests/item1-attestation.json is stale"]
+
+
+def test_stale_manifest_pin_is_reported(tree):
+    """The item-1 pin that was left behind when the item was first re-attested."""
+    manifest = tree / check.MANIFEST
+    data = check.json.loads(manifest.read_text())
+    data["evidence"]["1"]["content_hash"] = "sha256:0"
+    manifest.write_text(check.json.dumps(data))
+    assert check.problems(tree) == [
+        f"{check.MANIFEST}: pin of manifests/item1-attestation.json is stale"]
+
+
+def test_missing_cited_envelope_is_reported(tree):
+    (tree / "manifests/item1-attestation.json").unlink()
+    assert check.problems(tree) == [
+        f"manifests/item1-attestation.json: cited by {check.MANIFEST} but missing"]
+
+
+def test_missing_verdict_citation_is_reported(tree):
+    verdict = tree / check.VERDICT
+    data = check.json.loads(verdict.read_text())
+    del next(i for i in data["items"] if i["id"] == 1)["citation"]
+    verdict.write_text(check.json.dumps(data))
+    assert check.problems(tree) == [
+        f"{check.VERDICT}: no citation of manifests/item1-attestation.json"]

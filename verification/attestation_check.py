@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when a committed attestation, or its verdict citation, is out of date.
+"""Fail when a cited attestation, its manifest pin or verdict citation is out of date.
 
 Each manifests/item*-attestation.json records the sha256 of every file it
 attests, so editing one of them (the Makefile is an item-1 source) invalidates
@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = "manifests/sky130-ble-baseband.json"
 VERDICT = "manifests/sky130-ble-baseband.signoff.json"
 
 
@@ -26,25 +27,39 @@ def attested(envelope):
         yield entry["path"]["path"], entry["content_hash"]
 
 
+def required(manifest):
+    """(envelope name, pinned digest) for every attestation the block manifest cites."""
+    for evidence in manifest["evidence"].values():
+        for entry in evidence if isinstance(evidence, list) else [evidence]:
+            if entry["file"].endswith("-attestation.json"):
+                yield entry["file"], entry["content_hash"]
+
+
 def problems(root):
     found = []
     verdict = json.loads((root / VERDICT).read_text())
     citations = {item["citation"]["file"]: item["citation"]
                  for item in verdict["items"] if item.get("citation")}
-    envelopes = sorted(root.glob("manifests/item*-attestation.json"))
-    if not envelopes:
-        return ["no attestation envelopes under manifests/"]
-    for file in envelopes:
-        name = file.relative_to(root).as_posix()
-        envelope = json.loads(file.read_text())
+    cited_by_manifest = sorted(required(json.loads((root / MANIFEST).read_text())))
+    if not cited_by_manifest:
+        return [f"{MANIFEST} cites no attestation envelope"]
+    for name, pinned in cited_by_manifest:
+        if not (root / name).is_file():
+            found.append(f"{name}: cited by {MANIFEST} but missing")
+            continue
+        envelope = json.loads((root / name).read_text())
         for path, recorded in sorted(set(attested(envelope))):
             source = root / path
             if not source.is_file():
                 found.append(f"{name}: {path} is missing")
             elif "sha256:" + hashlib.sha256(source.read_bytes()).hexdigest() != recorded:
                 found.append(f"{name}: {path} changed since it was attested")
-        cited = citations.get(name)
-        if cited and cited["content_hash"] != envelope["provenance"]["input"]["content_hash"]:
+        digest = envelope["provenance"]["input"]["content_hash"]
+        if pinned != digest:
+            found.append(f"{MANIFEST}: pin of {name} is stale")
+        if name not in citations:
+            found.append(f"{VERDICT}: no citation of {name}")
+        elif citations[name]["content_hash"] != digest:
             found.append(f"{VERDICT}: citation of {name} is stale")
     return found
 

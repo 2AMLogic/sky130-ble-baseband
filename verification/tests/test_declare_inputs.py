@@ -1,8 +1,9 @@
 """The LVS and STA drivers name their git-ignored inputs for the length of a run only.
 
 klt 0.10.15 reports an ignored input as external with no path
-(2AMLogic/klayout-tools#9460), so each driver adds an intent-to-add index
-entry. It must not outlive the run, or a later commit would take the netlist.
+(2AMLogic/klayout-tools#9460), so each driver adds an intent-to-add entry to a
+private copy of the index. The checkout's own index must be left alone, and one
+run ending must not undeclare the inputs of another.
 """
 
 import re
@@ -20,17 +21,53 @@ def _function(driver):
     return found[0]
 
 
-@pytest.mark.parametrize("driver", ["flow/lvs/run.sh", "flow/sta/run.sh"])
-@pytest.mark.parametrize("outcome", ["true", "false"])
-def test_input_is_named_during_the_run_and_dropped_after_it(tmp_path, driver, outcome):
+DRIVERS = ["flow/lvs/run.sh", "flow/sta/run.sh"]
+NAMED = "if git check-ignore -q scratch/in.v; then echo ignored; else echo named; fi\n"
+
+
+def _script(driver, after):
+    return "set -euo pipefail\n" + _function(driver) + "declare_inputs scratch/in.v\n" + after
+
+
+@pytest.fixture
+def repo(tmp_path):
+    """A checkout with an ignored input and an entry its owner has staged."""
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     (tmp_path / ".gitignore").write_text("scratch/\n")
     (tmp_path / "scratch").mkdir()
     (tmp_path / "scratch/in.v").write_text("module m; endmodule\n")
-    script = ("set -euo pipefail\n" + _function(driver) + "declare_inputs scratch/in.v\n"
-              "if git check-ignore -q scratch/in.v; then echo ignored; else echo named; fi\n" + outcome + "\n")
-    run = subprocess.run(["bash", "-c", script], cwd=tmp_path, capture_output=True, text=True)
+    (tmp_path / "scratch/staged.v").write_text("module s; endmodule\n")
+    subprocess.run(["git", "add", "--force", "scratch/staged.v"], cwd=tmp_path, check=True)
+    return tmp_path
+
+
+def _index(repo):
+    return subprocess.check_output(["git", "ls-files", "--stage"], cwd=repo, text=True)
+
+
+@pytest.mark.parametrize("driver", DRIVERS)
+@pytest.mark.parametrize("outcome", ["true", "false"])
+def test_input_is_named_for_the_run_only(repo, driver, outcome):
+    before = _index(repo)
+    run = subprocess.run(["bash", "-c", _script(driver, NAMED + outcome + "\n")],
+                         cwd=repo, capture_output=True, text=True)
     assert run.stdout == "named\n", run.stderr
     assert run.returncode == (0 if outcome == "true" else 1)
-    assert subprocess.check_output(["git", "ls-files"], cwd=tmp_path, text=True) == ""
-    assert (tmp_path / "scratch/in.v").is_file()
+    assert _index(repo) == before
+    assert (repo / "scratch/in.v").is_file()
+
+
+@pytest.mark.parametrize("first,second", [DRIVERS, DRIVERS[::-1]])
+def test_overlapping_run_ending_keeps_the_other_declaration(repo, first, second):
+    before = _index(repo)
+    held = subprocess.Popen(["bash", "-c", _script(first, "echo ready\nread -r _\n" + NAMED)],
+                            cwd=repo, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        assert held.stdout.readline() == "ready\n"
+        subprocess.run(["bash", "-c", _script(second, "true\n")], cwd=repo, check=True)
+        output, _ = held.communicate("\n", timeout=30)
+    finally:
+        held.kill()
+    assert output == "named\n"
+    assert held.returncode == 0
+    assert _index(repo) == before
