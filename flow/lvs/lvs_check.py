@@ -48,11 +48,13 @@ PNR_REPORT = Path("manifests/reports/pnr.json")
 REFERENCE = Path("flow/build/pnr/out/baseband_top.v")
 RECEIPT = Path("flow/pnr/records/2026-12-20/attempt9-route-outputs-artifact.json")
 TOP = "baseband_top"
+#: Where klt keeps the extracted layout netlist and its checkpoint.
+EXTRACTED = Path("flow/lvs/.klt/lvs/baseband_top.spice")
 LIBRARY = "sky130_fd_sc_hd"
 DECK = "sky130"
 # Content hashes from the released klt deck and the open_pdks SPICE library
 # used by the routed control. The offline publication check needs both.
-DECK_CONTENT_HASH = "sha256:325e3e3961a67f0ea98be5aa5157fff686d63cad5943c2c18bcc8ac5d0f2f1fc"
+DECK_CONTENT_HASH = "sha256:35f4e081620dbf5416ec0cdc3982552344c33d7a28a6c2027a001d6ff79a99e8"
 PIN_ORDER_SHA256 = "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3"
 ABSTRACT_CELLS = ["sky130_fd_sc_hd__*"]
 LEF_SHA256 = "3a3ea4e9d0973402702764d897659e52fe3d413eb48c306cd811de40a75264fa"
@@ -61,9 +63,9 @@ LEF_SHA256 = "3a3ea4e9d0973402702764d897659e52fe3d413eb48c306cd811de40a75264fa"
 EXPECTED_NETS = {"VPWR": "VDD", "VGND": "VSS", "VPB": "VDD", "VNB": "VGND,VSS"}
 ALLOWED_WARNINGS = {"topology", "topology.power_only_pruned", "topology.reference_port_alias_joined",
                     "topology.top_level_pins_anchored"}
-# The engine klt 0.10.0 was tested against, used to interpret its advisory
+# The engine klt 0.10.15 was tested against, used to interpret its advisory
 # mismatch flag. The actual run must still use the repository's exact pins.
-KLT_TESTED_KLAYOUT = "0.30.13"
+KLT_TESTED_KLAYOUT = "0.30.14"
 
 
 def _fail(message):
@@ -118,7 +120,8 @@ def policy():
                    "abstract_cell_lef": [LEF]},
         "reference": {"netlist": (Path("..") / REFERENCE.relative_to("flow")).as_posix(), "top": TOP,
                       "form": "gate-level-verilog", "library": LIBRARY, "pdk": PDK_VARIANT},
-        "options": {"keep_extracted": True, "power_connectivity": {"expected_nets": dict(EXPECTED_NETS)}},
+        "options": {"keep_extracted": True, "resume_extract": True,
+                    "power_connectivity": {"expected_nets": dict(EXPECTED_NETS)}},
     }
 
 
@@ -161,12 +164,33 @@ def warning_categories(report):
     return sorted({entry.get("category") for entry in report.get("mismatches") or []})
 
 
-def check_pin_difference(difference):
+def resumed_extraction(report):
+    """Whether klt read the layout netlist from its retained checkpoint; fail on an unreadable block.
+
+    A resumed run reads SPICE back, which uppercases the layout's names."""
+    checkpoint = report.get("layout_checkpoint")
+    if not isinstance(checkpoint, dict) or checkpoint.get("requested") is not True:
+        _fail(f"layout_checkpoint is {checkpoint!r}, not the requested resume_extract block")
+    resumed = checkpoint.get("resumed")
+    if resumed is False:
+        if checkpoint.get("path") is not None or checkpoint.get("written_by") is not None:
+            _fail(f"layout_checkpoint did not resume but names a checkpoint: {checkpoint!r}")
+    elif resumed is True:
+        if checkpoint.get("path") != {"path": EXTRACTED.as_posix(), "scope": "repo"}:
+            _fail(f"layout_checkpoint.path is {checkpoint.get('path')!r}, not {EXTRACTED}")
+        if checkpoint.get("written_by") != {"klt_version": klt_pin(), "klayout_version": KLAYOUT_PIN}:
+            _fail(f"layout_checkpoint was written by {checkpoint.get('written_by')!r}, not the pinned builds")
+    else:
+        _fail(f"layout_checkpoint.resumed is {resumed!r}")
+    return resumed
+
+
+def check_pin_difference(difference, resumed=False):
     """Require signal ports to agree after klt accounts for the substrate pin."""
     if not isinstance(difference, dict):
         _fail("missing pin_set_difference object")
     synthesized = difference.get("deck_synthesized_layout_pins")
-    if synthesized not in ([], ["vsubs"]):
+    if synthesized not in ([], ["VSUBS" if resumed else "vsubs"]):
         _fail(f"pin_set_difference.deck_synthesized_layout_pins is {synthesized!r}, expected only the sky130 substrate")
     for field, allowed in (("layout_only_pins", ("VDD", "VSS")), ("reference_only_pins", ())):
         pins = difference.get(field)
@@ -184,7 +208,7 @@ def check_pin_difference(difference):
 def check_settings(report, request):
     """Compare klt's effective options and extraction echoes to the full-top request."""
     expected = {
-        "combine_devices": False, "combine_devices_max_attempts": 5, "combine_devices_per_circuit": None,
+        "combine_devices": False, "combine_devices_max_attempts": 25, "combine_devices_per_circuit": None,
         "flatten_layout": False, "flatten_reference": False, "netgen_setup": None,
         "parameter_tolerance": None, "compare_parameters": None,
         "power_connectivity": request["options"]["power_connectivity"], "anchor_top_level_pins": None,
@@ -211,7 +235,7 @@ def check_settings(report, request):
     count = anchoring.get("anchored_pin_count")
     if anchoring.get("enabled") is not True or type(count) is not int or count <= 0:
         _fail("top_level_pin_anchoring shows no anchored boundary pins")
-    check_pin_difference(report.get("pin_set_difference"))
+    check_pin_difference(report.get("pin_set_difference"), resumed_extraction(report))
 
 
 def check(report, request):
@@ -223,9 +247,10 @@ def check(report, request):
     if report.get("status") != "match":
         _fail(f"status is {report.get('status')!r}, not 'match'")
     # The Verilog-to-SPICE conversion uppercases the reference circuit.
-    if report.get("top") != TOP or report.get("reference_top") != TOP.upper():
+    layout_top = TOP.upper() if resumed_extraction(report) else TOP
+    if report.get("top") != layout_top or report.get("reference_top") != TOP.upper():
         _fail(f"compared tops are {report.get('top')!r} and {report.get('reference_top')!r}, "
-              f"expected {TOP!r} and {TOP.upper()!r}")
+              f"expected {layout_top!r} and {TOP.upper()!r}")
     entries = report.get("mismatches")
     if not isinstance(entries, list) or report.get("mismatch_count") != len(entries):
         _fail("mismatches is not a list of mismatch_count entries")
@@ -295,7 +320,7 @@ def check(report, request):
         _fail(f"environment.layout_sha256 is {environment.get('layout_sha256')!r}, not the stream's")
     if environment.get("reference_sha256") != receipt_digest(REFERENCE.as_posix()):
         _fail(f"environment.reference_sha256 is {environment.get('reference_sha256')!r}, not the receipt's")
-    if environment.get("extracted_netlist") != {"path": "flow/lvs/.klt/lvs/baseband_top.spice", "scope": "repo"}:
+    if environment.get("extracted_netlist") != {"path": EXTRACTED.as_posix(), "scope": "repo"}:
         _fail("environment.extracted_netlist does not name the retained layout netlist")
     if environment.get("netgen_binary") is not None:
         _fail(f"names a host path: {environment!r}")

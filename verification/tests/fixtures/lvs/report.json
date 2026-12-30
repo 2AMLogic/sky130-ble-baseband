@@ -57,7 +57,7 @@
   "options": {
     "combine_devices": false,
     "combine_devices_per_circuit": null,
-    "combine_devices_max_attempts": 5,
+    "combine_devices_max_attempts": 25,
     "flatten_layout": false,
     "flatten_reference": false,
     "netgen_setup": null,
@@ -147,6 +147,13 @@
   },
   "device_parameter_coverage": [],
   "mismatches_omitted": false,
+  "layout_checkpoint": {
+    "requested": true,
+    "resumed": false,
+    "path": null,
+    "written_by": null,
+    "reason": "no extraction checkpoint of this layout is retained under flow/lvs/.klt/lvs (write one with `options.keep_extracted: true`)"
+  },
   "mismatch_count": 5,
   "error_count": 0,
   "category_counts": {
@@ -248,7 +255,9 @@
     "diode_pd2nw_05v5",
     "diode_pd2nw_05v5_lvt",
     "diode_pd2nw_05v5_hvt",
-    "diode_pd2nw_11v0"
+    "diode_pd2nw_11v0",
+    "inductor",
+    "inductor3"
   ],
   "environment": {
     "engine": "klayout",
@@ -262,16 +271,16 @@
     }
   },
   "provenance": {
-    "klt_version": "0.10.0",
-    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
-    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klt_version": "0.10.15",
+    "klt_git_commit": "1b91a1d15f443eec46f0f42506c2b3ff4dcd9fcf",
+    "klt_reinstall_spec": "klayout-tools==0.10.15",
     "klayout_version": "0.30.14",
     "pdk": {
       "name": "sky130A",
       "source": "PDK_ROOT environment variable",
       "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
       "ambiguous_sources": [
-        "search root: ~/.ciel"
+        "search root: ~/.volare"
       ],
       "install": {
         "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
@@ -283,14 +292,14 @@
     },
     "deck": {
       "name": "sky130",
-      "content_hash": "sha256:325e3e3961a67f0ea98be5aa5157fff686d63cad5943c2c18bcc8ac5d0f2f1fc",
+      "content_hash": "sha256:35f4e081620dbf5416ec0cdc3982552344c33d7a28a6c2027a001d6ff79a99e8",
       "released": true
     },
     "input": {
       "content_hash": "sha256:12f0aba6e0536b66353c171474a747f3f4216e3d2612c341d0c86cd96510bf2d",
       "role": "layout"
     },
-    "klayout_version_mismatch": true,
+    "klayout_version_mismatch": false,
     "pin_order_sources": [
       {
         "library": "sky130_fd_sc_hd",
@@ -396,174 +405,410 @@
       "subcircuit": null
     }
   ],
+  "net_correspondence_omitted": false,
+  "net_correspondence_count": 21,
   "net_correspondence": [
     {
       "layout": "VDD",
       "layout_id": 19,
+      "layout_structural_id": null,
+      "layout_circuit": "baseband_top",
+      "layout_anchor": {
+        "cell": "baseband_top",
+        "layer": 66,
+        "datatype": 44,
+        "bbox_um": {
+          "left": 0.38,
+          "bottom": 1.575,
+          "right": 0.55,
+          "top": 1.745
+        }
+      },
       "reference": null,
       "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VGND",
       "layout_id": 3,
+      "layout_structural_id": null,
+      "layout_circuit": "sky130_fd_sc_hd__dfxtp_1",
+      "layout_anchor": null,
       "reference": null,
       "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VGND",
       "layout_id": 8,
+      "layout_structural_id": null,
+      "layout_circuit": "sky130_fd_sc_hd__inv_1",
+      "layout_anchor": null,
       "reference": null,
       "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VNB",
       "layout_id": 4,
+      "layout_structural_id": null,
+      "layout_circuit": "sky130_fd_sc_hd__dfxtp_1",
+      "layout_anchor": null,
       "reference": null,
       "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VNB",
       "layout_id": 9,
+      "layout_structural_id": null,
+      "layout_circuit": "sky130_fd_sc_hd__inv_1",
+      "layout_anchor": null,
       "reference": null,
       "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VPB",
       "layout_id": 5,
+      "layout_structural_id": null,
+      "layout_circuit": "sky130_fd_sc_hd__dfxtp_1",
+      "layout_anchor": null,
       "reference": null,
       "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VPB",
       "layout_id": 10,
+      "layout_structural_id": null,
+      "layout_circuit": "sky130_fd_sc_hd__inv_1",
+      "layout_anchor": null,
       "reference": null,
       "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VPWR",
       "layout_id": 6,
+      "layout_structural_id": null,
+      "layout_circuit": "sky130_fd_sc_hd__dfxtp_1",
+      "layout_anchor": null,
       "reference": null,
       "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VPWR",
       "layout_id": 11,
+      "layout_structural_id": null,
+      "layout_circuit": "sky130_fd_sc_hd__inv_1",
+      "layout_anchor": null,
       "reference": null,
       "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "VSS",
       "layout_id": 13,
+      "layout_structural_id": null,
+      "layout_circuit": "baseband_top",
+      "layout_anchor": {
+        "cell": "baseband_top",
+        "layer": 66,
+        "datatype": 44,
+        "bbox_um": {
+          "left": 0.38,
+          "bottom": 0.315,
+          "right": 0.55,
+          "top": 0.485
+        }
+      },
       "reference": null,
       "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "vsubs",
       "layout_id": 20,
+      "layout_structural_id": null,
+      "layout_circuit": "baseband_top",
+      "layout_anchor": null,
       "reference": null,
       "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
       "pin": true,
       "heuristic": true
     },
     {
       "layout": "A",
       "layout_id": 7,
+      "layout_structural_id": null,
+      "layout_circuit": "sky130_fd_sc_hd__inv_1",
+      "layout_anchor": null,
       "reference": "A",
       "reference_id": 3,
+      "reference_structural_id": null,
+      "reference_circuit": "SKY130_FD_SC_HD__INV_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "a",
       "layout_id": 16,
+      "layout_structural_id": null,
+      "layout_circuit": "baseband_top",
+      "layout_anchor": {
+        "cell": "baseband_top",
+        "layer": 66,
+        "datatype": 44,
+        "bbox_um": {
+          "left": 0.4,
+          "bottom": 1.075,
+          "right": 0.57,
+          "top": 1.245
+        }
+      },
       "reference": "A",
       "reference_id": 5,
+      "reference_structural_id": null,
+      "reference_circuit": "BASEBAND_TOP",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "CLK",
       "layout_id": 0,
+      "layout_structural_id": null,
+      "layout_circuit": "sky130_fd_sc_hd__dfxtp_1",
+      "layout_anchor": null,
       "reference": "CLK",
       "reference_id": 0,
+      "reference_structural_id": null,
+      "reference_circuit": "SKY130_FD_SC_HD__DFXTP_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "clk",
       "layout_id": 17,
+      "layout_structural_id": null,
+      "layout_circuit": "baseband_top",
+      "layout_anchor": {
+        "cell": "baseband_top",
+        "layer": 66,
+        "datatype": 44,
+        "bbox_um": {
+          "left": 2.0,
+          "bottom": 1.075,
+          "right": 2.17,
+          "top": 1.245
+        }
+      },
       "reference": "CLK",
       "reference_id": 7,
+      "reference_structural_id": null,
+      "reference_circuit": "BASEBAND_TOP",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "D",
       "layout_id": 1,
+      "layout_structural_id": null,
+      "layout_circuit": "sky130_fd_sc_hd__dfxtp_1",
+      "layout_anchor": null,
       "reference": "D",
       "reference_id": 1,
+      "reference_structural_id": null,
+      "reference_circuit": "SKY130_FD_SC_HD__DFXTP_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "d",
       "layout_id": 18,
+      "layout_structural_id": null,
+      "layout_circuit": "baseband_top",
+      "layout_anchor": {
+        "cell": "baseband_top",
+        "layer": 66,
+        "datatype": 44,
+        "bbox_um": {
+          "left": 3.32,
+          "bottom": 1.415,
+          "right": 3.49,
+          "top": 1.585
+        }
+      },
       "reference": "D",
       "reference_id": 6,
+      "reference_structural_id": null,
+      "reference_circuit": "BASEBAND_TOP",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "Q",
       "layout_id": 2,
+      "layout_structural_id": null,
+      "layout_circuit": "sky130_fd_sc_hd__dfxtp_1",
+      "layout_anchor": null,
       "reference": "Q",
       "reference_id": 2,
+      "reference_structural_id": null,
+      "reference_circuit": "SKY130_FD_SC_HD__DFXTP_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "q",
       "layout_id": 15,
+      "layout_structural_id": null,
+      "layout_circuit": "baseband_top",
+      "layout_anchor": {
+        "cell": "baseband_top",
+        "layer": 66,
+        "datatype": 44,
+        "bbox_um": {
+          "left": 8.805,
+          "bottom": 1.545,
+          "right": 8.975,
+          "top": 1.715
+        }
+      },
       "reference": "Q",
       "reference_id": 9,
+      "reference_structural_id": null,
+      "reference_circuit": "BASEBAND_TOP",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "Y",
       "layout_id": 12,
+      "layout_structural_id": null,
+      "layout_circuit": "sky130_fd_sc_hd__inv_1",
+      "layout_anchor": null,
       "reference": "Y",
       "reference_id": 4,
+      "reference_structural_id": null,
+      "reference_circuit": "SKY130_FD_SC_HD__INV_1",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     },
     {
       "layout": "y",
       "layout_id": 14,
+      "layout_structural_id": null,
+      "layout_circuit": "baseband_top",
+      "layout_anchor": {
+        "cell": "baseband_top",
+        "layer": 66,
+        "datatype": 44,
+        "bbox_um": {
+          "left": 0.8,
+          "bottom": 0.315,
+          "right": 0.97,
+          "top": 0.485
+        }
+      },
       "reference": "Y",
       "reference_id": 8,
+      "reference_structural_id": null,
+      "reference_circuit": "BASEBAND_TOP",
+      "reference_anchor": null,
       "pin": true,
       "heuristic": false
     }
-  ]
+  ],
+  "device_correspondence": [],
+  "timing": {
+    "stages": {
+      "reference_conversion": 0.071,
+      "extract_layout": 0.292,
+      "read_layout": 0.001,
+      "l2n_extract_netlist": 0.003,
+      "region_preparation": 0.016,
+      "netlist_postprocess": 0.034,
+      "device_extraction": 0.0,
+      "diagnostics": 0.0,
+      "unsupported_devices": 0.0,
+      "unmodeled_marker_diagnostic": 0.0,
+      "reference_preparation": 0.48,
+      "netlist_preparation": 0.0,
+      "compare": 0.006
+    },
+    "total_seconds": 1.016,
+    "unattributed_seconds": 0.113,
+    "extract_layout": {
+      "stages": {
+        "read_layout": 0.013,
+        "l2n_extract_netlist": 0.001,
+        "region_preparation": 0.005,
+        "abstract_cell_pin_joins": 0.001,
+        "abstract_cell_tied_pin_check": 0.001,
+        "abstract_cell_wiring": 0.002,
+        "netlist_postprocess": 0.004,
+        "device_extraction": 0.0,
+        "diagnostics": 0.0,
+        "unsupported_devices": 0.0,
+        "unmodeled_marker_diagnostic": 0.0,
+        "extract_layout": 0.265
+      },
+      "total_seconds": 0.292,
+      "unattributed_seconds": 0.0
+    }
+  }
 }
