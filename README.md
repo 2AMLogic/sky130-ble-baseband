@@ -113,6 +113,7 @@ Yosys on `PATH`; details and pinned versions in
 | Top-level integration bench and its negative control | `make test-top test-top-negative` | [verification/README.md](verification/README.md) |
 | Measured L_rx / L_tx / L_dig and spread vs timing-and-area section 3 (simulated, RTL, 32 MHz, cycle counts) | `make test-top-latency test-top-latency-negative` | [verification/top/latency_record.md](verification/top/latency_record.md) |
 | Synthesis and stored netlist freshness check | `make synth`, `make synth-check` | [flow/synth/README.md](flow/synth/README.md) |
+| Routed signal and supply-pin LVS (T1 item 4 pending) | `flow/lvs/run.sh lvs` on the batch fleet | [LVS attempts and reproduction](flow/lvs/README.md#the-signoff-run-on-the-batch-fleet) |
 | Multi-corner STA at the six Used corners and the section-2 constraints (simulated) | `make sta-estimate`; `make sta` on the routed DEF | [flow/sta/README.md](flow/sta/README.md) |
 | Reference-model tests (channel, LE 1M RX, LE 1M TX) | `make sim-test` | [sim/README.md](sim/README.md) |
 | TX model tests with CRC negative control | `make model-test` | [sim/README.md](sim/README.md) |

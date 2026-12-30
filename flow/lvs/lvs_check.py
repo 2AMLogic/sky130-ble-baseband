@@ -15,7 +15,8 @@ a declared supply pin unchecked, carries an error, a warning the policy does not
 list, or an absolute host path. `--manifest` also fails unless the block
 manifest cites the report under item 4 with the stream's digest and nothing
 else under `manifests/reports/lvs/`. `--record` fails unless the committed run
-record names the request and the report's own bytes. Read-only and stdlib-only:
+record binds the request, report and progress log and agrees with the report
+on warnings and checkpoint reuse. Read-only and stdlib-only:
 the signoff CI job runs it without a PDK or klt.
 """
 
@@ -39,6 +40,8 @@ REPORTS = Path("manifests/reports/lvs")
 REPORT = REPORTS / "baseband_top.json"
 RECORDS = Path("flow/lvs/records")
 CURRENT = RECORDS / "current.json"
+RECORD_SCHEMA = "sky130-ble-baseband.lvs.record/2"
+PROGRESS_LOG = "baseband_top.stderr.log"
 MANIFEST = Path("manifests/sky130-ble-baseband.json")
 STREAM = Path("layout/baseband_top.oas")
 ITEM2 = Path("manifests/item2-attestation.json")
@@ -384,8 +387,16 @@ def check_citation(report_path, report, manifest):
     return report
 
 
-def check_record(report_path, report, record):
-    """Fail unless the record names the request and the report's own bytes and lists its warnings."""
+def check_record(report_path, report, record, record_dir):
+    """Check the current run's report, progress log and recorded observations."""
+    schema = record.get("schema")
+    if schema not in ("sky130-ble-baseband.lvs.record/1", RECORD_SCHEMA):
+        _fail(f"unknown run record schema {schema!r}")
+    if schema == RECORD_SCHEMA or "layout_checkpoint_resumed" in record:
+        if record.get("layout_checkpoint_resumed") is not report["layout_checkpoint"]["resumed"]:
+            _fail("the record's layout_checkpoint_resumed differs from the report")
+    if record.get("progress") != {"path": PROGRESS_LOG, "sha256": _sha256(record_dir / PROGRESS_LOG)}:
+        _fail("the record's progress digest or path differs from the archived log")
     if record.get("request") != {"path": REQUEST.as_posix(), "sha256": _sha256(ROOT / REQUEST)}:
         _fail(f"the record's request is {record.get('request')!r}, not the committed request's bytes")
     own = {"path": REPORT.as_posix(), "sha256": _sha256(ROOT / report_path),
@@ -420,7 +431,7 @@ def main():
             record = _load(records / day / "record.json")
             if record["started_utc"][:10] != day:
                 _fail("current record date differs from started_utc")
-            check_record(args.report, report, record)
+            check_record(args.report, report, record, records / day)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
         _fail(str(exc))
     power = report["power_connectivity"]

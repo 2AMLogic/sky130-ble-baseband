@@ -273,6 +273,20 @@ Copy `provenance.input.content_hash` from the new envelope to
 `evidence."1".content_hash` in the block manifest. This digest covers the
 whole input set. Regenerate the verdict of record with the command above.
 
+### Publish the item-4 LVS report
+
+The committed verdict grades item 4 `unmet / no_evidence`. The December 30
+on-demand job was submitted with the extraction checkpoint from the interrupted
+Spot run. Its [submission record](../flow/lvs/records/2026-12-30-klt-0.10.15-resume-batch/attempt.json)
+identifies the batch group, source commit and checkpoint receipt.
+
+Collect the shard using the [LVS batch runbook](../flow/lvs/README.md#the-signoff-run-on-the-batch-fleet).
+For a completed match, `flow/lvs/run.sh record DIR` publishes the report,
+progress log, dated run record, item-4 citation and regenerated verdict.
+`flow/lvs/run.sh check` checks the committed evidence offline.
+`flow/lvs/run.sh verify` also re-hashes the report inputs using the
+receipt-verified reference netlist and the pinned PDK.
+
 ### The item-5 functional evidence changed
 
 Regenerate the reports (and their negative controls) from the requests, then

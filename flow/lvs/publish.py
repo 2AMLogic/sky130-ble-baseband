@@ -35,7 +35,6 @@ SCRATCH = Path("flow/build/lvs")
 COMPLETED = SCRATCH / "completed"
 OUTBOX = SCRATCH / "publish"
 VERDICT = Path("manifests/sky130-ble-baseband.signoff.json")
-SCHEMA = "sky130-ble-baseband.lvs.record/1"
 #: The files `flow/lvs/run.sh check` executes or reads.
 DRIVER = (Path("flow/lvs/run.sh"), Path("flow/lvs/lvs_check.py"), Path("flow/lvs/request.json"))
 
@@ -97,7 +96,7 @@ def execution(klt, klayout, request_sha):
 def publish(klt, completed=COMPLETED):
     """Publish the completed run under `completed`, which is only read."""
     if not all((completed / name).is_file()
-               for name in ("execution.json", "baseband_top.json", "baseband_top.stderr.log", "elapsed_s")):
+               for name in ("execution.json", "baseband_top.json", lvs_check.PROGRESS_LOG, "elapsed_s")):
         _fail(f"no completed run under {completed}; rerun flow/lvs/run.sh lvs or collect the batch run again")
     execution_record = json.loads((completed / "execution.json").read_text())
     request_bytes = (ROOT / lvs_check.REQUEST).read_bytes()
@@ -115,7 +114,7 @@ def publish(klt, completed=COMPLETED):
                      if entry["name"] == lvs_check.REFERENCE.as_posix())
     power = report["power_connectivity"]
     record = {
-        "schema": SCHEMA,
+        "schema": lvs_check.RECORD_SCHEMA,
         "published_utc": _now(),
         "started_utc": execution_record["started_utc"],
         "elapsed_s": int((completed / "elapsed_s").read_text().strip()),
@@ -131,6 +130,7 @@ def publish(klt, completed=COMPLETED):
                       "receipt": lvs_check.RECEIPT.as_posix()},
         "tools": tools,
         "flow": execution_record["flow"],
+        "layout_checkpoint_resumed": report["layout_checkpoint"]["resumed"],
         "verdict": {
             "status": report["status"],
             "power_connectivity": {"status": power["status"], "power_pins": power["power_pins"],
@@ -145,7 +145,7 @@ def publish(klt, completed=COMPLETED):
         },
         "warnings": lvs_check.warning_categories(report),
         "warning_counts": report["category_counts"],
-        "progress": {"path": "baseband_top.stderr.log", "sha256": _sha256(completed / "baseband_top.stderr.log")},
+        "progress": {"path": lvs_check.PROGRESS_LOG, "sha256": _sha256(completed / lvs_check.PROGRESS_LOG)},
     }
     outbox = OUTBOX.resolve()
     shutil.rmtree(outbox, ignore_errors=True)
@@ -153,38 +153,55 @@ def publish(klt, completed=COMPLETED):
     record_dir = outbox / lvs_check.RECORDS / day
     _write_json(outbox / lvs_check.CURRENT, {"date": record_dir.name})
     _write_json(record_dir / "record.json", record)
-    shutil.copy2(completed / "baseband_top.stderr.log", record_dir / "baseband_top.stderr.log")
+    shutil.copy2(completed / lvs_check.PROGRESS_LOG, record_dir / lvs_check.PROGRESS_LOG)
     (outbox / lvs_check.REPORT).parent.mkdir(parents=True, exist_ok=True)
     (outbox / lvs_check.REPORT).write_bytes(report_bytes)
     (outbox / lvs_check.MANIFEST).write_text(_cited(report))
 
     files = [lvs_check.REPORT, lvs_check.MANIFEST, VERDICT, lvs_check.CURRENT,
              lvs_check.RECORDS / record_dir.name / "record.json",
-             lvs_check.RECORDS / record_dir.name / "baseband_top.stderr.log"]
-    grade, code, stage = _stage_and_grade(klt, files, outbox)
-    item4 = [item for item in grade["items"] if item["tier"] == "T1" and item["id"] == 4]
-    if len(item4) != 1 or item4[0]["status"] != "met":
-        shutil.rmtree(stage, ignore_errors=True)
-        _fail(f"the regenerated verdict does not grade T1 item 4 met: {item4[0].get('reason')!r}")
-    attest.publish(stage, files)
-    shutil.rmtree(stage, ignore_errors=True)
+             lvs_check.RECORDS / record_dir.name / lvs_check.PROGRESS_LOG]
+    _, code = _grade_and_install(klt, files, outbox, require_met=True)
     print(f"published {lvs_check.REPORT} and {lvs_check.RECORDS / record_dir.name}; "
           f"T1 item 4 grades met; verdict of record regenerated (klt signoff exit {code})")
 
 
-def _stage_and_grade(klt, files, outbox):
-    """The staging and grading flow/pnr/signoff.py shares with the STA publisher; flow/lvs/run.sh
-    check is the checker the stage runs, and DRIVER may reach it from the working tree."""
-    return signoff.stage_and_grade(klt, files, outbox, root=ROOT, scratch=SCRATCH, manifest=lvs_check.MANIFEST,
-                                   verdict=VERDICT, check=["bash", "flow/lvs/run.sh", "check"],
-                                   working_tree=DRIVER, fail=_fail)
+def _check_item4(grade, stage, *, require_met):
+    items = [item for item in grade["items"] if item["tier"] == "T1" and item["id"] == 4]
+    if len(items) != 1:
+        _fail(f"expected one T1 item 4 in the regenerated verdict (found {len(items)})")
+    item = items[0]
+    if item["status"] != "met":
+        if require_met:
+            _fail(f"expected T1 item 4 to grade met (status={item['status']!r}, reason={item.get('reason')!r})")
+        return
+
+    # The staged checker already bound the manifest citation to the report and stream.
+    expected = json.loads((stage / lvs_check.MANIFEST).read_text())["evidence"]["4"]
+    citation = item.get("citation")
+    if (not isinstance(citation, dict) or citation.get("input_verified") is not True
+            or citation.get("file") != expected["file"] or citation.get("content_hash") != expected["content_hash"]):
+        _fail(f"expected met T1 item 4 to cite {expected['file']} with digest {expected['content_hash']} "
+              f"and input_verified: true (citation={citation!r})")
+
+
+def _grade_and_install(klt, files, outbox, *, require_met):
+    grade, code, stage = signoff.stage_and_grade(
+        klt, files, outbox, root=ROOT, scratch=SCRATCH, manifest=lvs_check.MANIFEST,
+        verdict=VERDICT, check=["bash", "flow/lvs/run.sh", "check"], working_tree=DRIVER, fail=_fail)
+    try:
+        _check_item4(grade, stage, require_met=require_met)
+    except BaseException:
+        shutil.rmtree(stage, ignore_errors=True)
+        raise
+    attest.publish(stage, files)
+    shutil.rmtree(stage, ignore_errors=True)
+    return grade, code
 
 
 def regenerate_verdict(klt):
     """Regenerate the verdict of record from the working tree's tracked files, without flow/build/."""
-    grade, code, stage = _stage_and_grade(klt, [VERDICT], None)
-    attest.publish(stage, [VERDICT])
-    shutil.rmtree(stage, ignore_errors=True)
+    grade, code = _grade_and_install(klt, [VERDICT], None, require_met=False)
     met = [item["id"] for item in grade["items"] if item["tier"] == "T1" and item["status"] == "met"]
     print(f"verdict of record regenerated (klt signoff exit {code}); T1 items met: {met}")
 

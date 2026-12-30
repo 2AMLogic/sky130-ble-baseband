@@ -13,9 +13,9 @@ with no output** until its 8 h cap killed it ([Measured](#measured)). Neither
 run saved its extraction. At 0.10.15 a
 [Spot job](records/2026-12-30-klt-0.10.15-spot-interrupted/attempt.json)
 extracted in 24 min, saved its checkpoint, and was reclaimed while still in a
-second, [flat extraction](#the-flat-substrate-pin-extraction). A
-[resumed on-demand job](records/2026-12-30-klt-0.10.15-resume-batch/attempt.json)
-was submitted on 2026-12-30.
+second, [flat extraction](#the-flat-substrate-pin-extraction). An
+[on-demand job](records/2026-12-30-klt-0.10.15-resume-batch/attempt.json)
+was submitted with that checkpoint on 2026-12-30.
 Item 4 in the verdict of record remains `unmet` / `no_evidence`.
 
 ## What the compare establishes, and what it does not
@@ -80,8 +80,13 @@ report, so a mismatch or a failed power check never becomes a completed run.
 `record` re-validates it, copies it to `manifests/reports/lvs/`, cites it under
 item 4 bound to the stream's digest, and regenerates the verdict of record in
 a staged tree without `flow/build/`, which is how CI sees the repository.
-`check` is what the signoff CI job will run; it reads the committed report and
-the committed stream, never the netlist. `verify` re-hashes both of the
+Publication requires that T1 item 4 grades `met` and cites the report and
+stream digest with `input_verified: true`. The dated record captures
+`layout_checkpoint_resumed` from the report's `layout_checkpoint.resumed`
+field. A supplied checkpoint can still lead to a fresh extraction.
+`check` re-hashes the archived progress log beside the selected record and
+checks the checkpoint result and warning counts against the report. It runs
+with the committed stream and receipts. `verify` re-hashes both of the
 committed report's inputs through klt and needs the artifact store.
 
 Tools are the `flow/versions.mk` pins and the klayout-tools signoff pin with
@@ -395,15 +400,14 @@ outlive a Spot reclaim can add `--capacity on-demand`.
 
 ## What remains
 
-1. Collect the [resumed job](records/2026-12-30-klt-0.10.15-resume-batch/attempt.json)
+1. Collect the [on-demand job](records/2026-12-30-klt-0.10.15-resume-batch/attempt.json)
    and pass its completed directory to `flow/lvs/run.sh record` as shown
    above. Record `layout_checkpoint.resumed`. For a stop or mismatch, keep the
    progress log, `run.json` and the checkpoint pair, and record the failing
    stage or verdict before retrying. A second stop at the 8 h cap in the flat
    extraction would make klayout-tools#12259 a blocker.
-2. With the report committed: add `lvs-check` to `make lint`, a re-check step
-   to `.github/workflows/signoff.yml`, and the item-4 paragraphs to
-   `manifests/README.md`, `layout/README.md` and `README.md`. Those files are
-   in the item-1 and item-10 inventories, so both attestations are redone in
-   the same change. `check` fails without a report, so the wiring cannot
-   land first.
+2. With the report committed, add `lvs-check` to `make lint`, add a re-check step
+   to `.github/workflows/signoff.yml`, and update the pending item-4 status in
+   `manifests/README.md`, `layout/README.md` and `README.md`. Refresh item 1
+   for the Makefile and item 10 for the workflow and inventoried READMEs in
+   the same change.

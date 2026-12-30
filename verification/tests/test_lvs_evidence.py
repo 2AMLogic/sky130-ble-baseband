@@ -16,7 +16,8 @@ rule on the report's own bytes.
 The publisher is then driven on a checkout of the fixture evidence whose
 grader alone is a stub: two publications select their own records,
 verdict-only mode regenerates the verdict of record from the tracked files
-alone, the driver's own uncommitted inputs still reach the staged checker,
+alone, both writers reject an unverified met claim, the driver's own
+uncommitted inputs still reach the staged checker,
 and a missing citation, a failing staged checker or a grader exit outside
 0 and 3 is refused with the installed evidence and verdict byte-unchanged.
 """
@@ -361,17 +362,31 @@ def test_record_names_the_request_and_report_bytes(tmp_path):
     report_path = tmp_path / "scratch.json"
     report_path.write_text(json.dumps(_report()))
     report = _report()
-    record = {"request": {"path": lvs_check.REQUEST.as_posix(),
+    log = tmp_path / lvs_check.PROGRESS_LOG
+    log.write_text("three-cell control\n")
+    record = {"schema": lvs_check.RECORD_SCHEMA,
+              "layout_checkpoint_resumed": report["layout_checkpoint"]["resumed"],
+              "progress": {"path": log.name, "sha256": hashlib.sha256(log.read_bytes()).hexdigest()},
+              "request": {"path": lvs_check.REQUEST.as_posix(),
                           "sha256": hashlib.sha256((ROOT / lvs_check.REQUEST).read_bytes()).hexdigest()},
               "report": {"path": lvs_check.REPORT.as_posix(),
                          "sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
                          "bytes": report_path.stat().st_size},
               "warnings": lvs_check.warning_categories(report), "warning_counts": report["category_counts"]}
-    lvs_check.check_record(report_path, report, record)
-    for changed in ("request.sha256", "report.sha256", "report.bytes", "warnings", "warning_counts"):
+    lvs_check.check_record(report_path, report, record, tmp_path)
+    for changed in ("request.sha256", "report.sha256", "report.bytes", "warnings", "warning_counts",
+                    "progress.path", "progress.sha256", "layout_checkpoint_resumed", "schema"):
         with pytest.raises(SystemExit) as caught:
-            lvs_check.check_record(report_path, report, _changed(record, **{changed: "0" * 64}))
+            lvs_check.check_record(report_path, report, _changed(record, **{changed: "0" * 64}), tmp_path)
         assert changed.split(".")[0] in str(caught.value)
+    del record["layout_checkpoint_resumed"]
+    with pytest.raises(SystemExit, match="layout_checkpoint_resumed"):
+        lvs_check.check_record(report_path, report, record, tmp_path)
+    record["schema"] = "sky130-ble-baseband.lvs.record/1"
+    lvs_check.check_record(report_path, report, record, tmp_path)
+    log.write_text("progress from a different run\n")
+    with pytest.raises(SystemExit, match="progress"):
+        lvs_check.check_record(report_path, report, record, tmp_path)
 
 
 @pytest.mark.parametrize(("path", "value"), [
@@ -439,7 +454,8 @@ def lvs_publication(tmp_path, fixture_tree, monkeypatch):
     report = _report()
     execution = {"request_sha256": hashlib.sha256(lvs_check.REQUEST.read_bytes()).hexdigest(),
                  "tools": publish._tools(report), "flow": {}}
-    grade = {"items": [{"tier": "T1", "id": 4, "status": "met"}]}
+    grade = {"items": [{"tier": "T1", "id": 4, "status": "met",
+                        "citation": {**_manifest()["evidence"]["4"], "input_verified": True}}]}
     ran = tmp_path / publish.SCRATCH / "grader-ran"
     grader = [sys.executable, "-c",
               f"import pathlib; pathlib.Path({str(ran)!r}).touch(); print({json.dumps(grade)!r})"]
@@ -462,15 +478,36 @@ def _installed():
 
 
 def test_second_publication_selects_its_own_record(lvs_publication):
-    report = lvs_publication.report
-    for day in ("2026-12-20", "2026-12-21"):
+    for day, filename in (("2026-12-20", "report.json"), ("2026-12-21", "report-resumed.json")):
+        shutil.copy2(FIXTURE / filename, lvs_publication.publish.COMPLETED / "baseband_top.json")
+        report = json.loads((FIXTURE / filename).read_text())
         _publish(lvs_publication, day=day)
         subprocess.run(["bash", "flow/lvs/run.sh", "check"], check=True)
         assert json.loads(lvs_check.CURRENT.read_text()) == {"date": day}
         record = json.loads((lvs_check.RECORDS / day / "record.json").read_text())
+        assert record["layout_checkpoint_resumed"] is report["layout_checkpoint"]["resumed"]
         assert record["warnings"] == sorted(report["category_counts"])
         assert record["warning_counts"] == report["category_counts"]
     assert len(list(lvs_check.RECORDS.glob("*/record.json"))) == 2
+
+
+@pytest.mark.parametrize("command", ["record", "verdict"])
+@pytest.mark.parametrize("override", [
+    {"input_verified": False}, {"input_verified": None}, {"file": "other.json"}, {"content_hash": "sha256:" + "0" * 64},
+])
+def test_met_grade_must_verify_the_cited_report_and_stream(lvs_publication, command, override):
+    _publish(lvs_publication)
+    installed = _installed()
+    grade = copy.deepcopy(lvs_publication.grade)
+    grade["items"][0]["citation"].update(override)
+    grader = [sys.executable, "-c", f"print({json.dumps(grade)!r})"]
+    with pytest.raises(SystemExit, match="input_verified"):
+        if command == "record":
+            _publish(lvs_publication, grader=grader, day="2026-12-21")
+        else:
+            lvs_publication.publish.regenerate_verdict(grader)
+    assert _installed() == installed
+    assert not list(lvs_publication.publish.SCRATCH.glob("lvs-publish-*"))
 
 
 def test_collected_run_is_published_despite_an_overlapping_local_run(lvs_publication):
@@ -500,6 +537,20 @@ def test_verdict_of_record_regenerates_from_the_tracked_files(lvs_publication):
     assert {path: path.read_bytes() for path in installed} == installed
     assert lvs_publication.ran.exists()
     assert not list(publish.SCRATCH.glob("lvs-publish-*"))
+
+
+def test_verdict_regeneration_can_record_an_unmet_item(lvs_publication):
+    publish = lvs_publication.publish
+    _publish(lvs_publication)
+    installed = _installed()
+    grade = {"items": [{"tier": "T1", "id": 4, "status": "unmet", "reason": "check_failed", "citation": None}]}
+    grader = [sys.executable, "-c", f"print({json.dumps(grade)!r}); raise SystemExit(3)"]
+    with pytest.raises(SystemExit, match="expected T1 item 4 to grade met"):
+        _publish(lvs_publication, grader=grader, day="2026-12-21")
+    assert _installed() == installed
+    publish.regenerate_verdict(grader)
+    assert json.loads(publish.VERDICT.read_text()) == grade
+    assert _installed() == {**installed, publish.VERDICT: publish.VERDICT.read_bytes()}
 
 
 def test_untracked_driver_inputs_reach_the_staged_checker(lvs_publication):
