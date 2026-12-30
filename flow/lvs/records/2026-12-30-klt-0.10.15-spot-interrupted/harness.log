@@ -1,0 +1,17 @@
+[harness 2026-12-30T03:38:33Z] watchdog armed: unconditional poweroff in 90m
+[harness 2026-12-30T03:38:33Z] instance=i-08cca8b12e9295e43 type=m6i.8xlarge az=us-east-1c ami=ami-0b9d55da80622d603 lifecycle=spot
+[harness 2026-12-30T03:38:33Z] job=rs-20261230T032658Z-6bd6bc1d-s00 bucket=<batch-bucket> prefix=jobs
+[harness 2026-12-30T03:38:33Z] watchdog armed: unconditional poweroff in 486m
+[harness 2026-12-30T03:38:33Z] profile=heavylong
+[harness 2026-12-30T03:38:34Z] aws CLI already on the image
+[harness 2026-12-30T03:38:34Z] cpu: vcpus=32 physical_cores=16
+[harness 2026-12-30T03:38:41Z] concurrency: 16 (cores_per_job=1, physical_cores=16, vcpus=32)
+[harness 2026-12-30T03:38:42Z] status=running (fetching inputs)
+[harness 2026-12-30T03:38:43Z] inputs: 3 listed object(s) present (aws s3 cp exit 0)
+[harness 2026-12-30T03:38:44Z] status=running (executing)
+[harness 2026-12-30T03:38:44Z] running (timeout 28800s): RS_SRC_SHA256=e53944f8b0925cd967c7021ad17ee3a497d54542e80644a1f6e02738a12b5d77 bash "$EDA_INPUT_DIR/repo-script-run.sh"
+[repo-script-run 2026-12-30T03:38:58Z] running flow/lvs/run.sh (1 args)
+flow/build/pnr/out/baseband_top.v: on disk, matches the route-outputs receipt
+pins OK: /opt/pdk/sky130A, open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7
+[harness 2026-12-30T08:06:39Z] SPOT INTERRUPTION NOTICE: {"action":"terminate","time":"2026-12-30T08:08:38Z"}
+[harness 2026-12-30T08:06:39Z] status=interrupted (spot reclamation notice received; job did not complete — re-run it)

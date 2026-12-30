@@ -10,9 +10,12 @@ worker run finished extraction in 72 min and was stopped 65 min later, and a
 [`heavylong` batch job](#the-signoff-run-on-the-batch-fleet) on a dedicated
 32-vCPU instance finished extraction in 116 min and then ran **6 h 3 min
 with no output** until its 8 h cap killed it ([Measured](#measured)). Neither
-run saved its extraction. A run at 0.10.15, which adds compare progress and
-extraction checkpoints, was submitted on 2026-12-30
-([record](records/2026-12-30-klt-0.10.15-batch/attempt.json)).
+run saved its extraction. At 0.10.15 a
+[Spot job](records/2026-12-30-klt-0.10.15-spot-interrupted/attempt.json)
+extracted in 24 min, saved its checkpoint, and was reclaimed while still in a
+second, [flat extraction](#the-flat-substrate-pin-extraction). A
+[resumed on-demand job](records/2026-12-30-klt-0.10.15-resume-batch/attempt.json)
+was submitted on 2026-12-30.
 Item 4 in the verdict of record remains `unmet` / `no_evidence`.
 
 ## What the compare establishes, and what it does not
@@ -371,12 +374,33 @@ not known. Both gaps, and the missing checkpoint after extraction, are
 [Job invocation](https://github.com/2AMLogic/2am/blob/33df3410fb2a4ced80b78123375eac27effb0871/infra/aws/batch-fleet-harness.sh#L669-L675) ·
 [Batch outcome record](records/2026-12-28-heavylong-timeout/attempt.json).
 
+### The flat substrate-pin extraction
+
+Naming `VNB` in `expected_nets` makes klt extract the whole layout a second
+time, flat and unabstracted, to read the NMOS bulk nets. Under `klt lvs:` the
+progress log shows it as `reference_preparation` followed by another
+`read_layout` and `device_extraction`. It is not checkpointed, so
+`resume_extract` does not shorten it
+([klayout-tools#12259](https://github.com/2AMLogic/klayout-tools/issues/12259)).
+On the 2026-12-30 Spot instance its `l2n_extract_netlist` started at 2,040 s
+and had not returned at 16,051 s. It is likely also where much of the silent
+6 h of the 0.10.0 batch run went, which that log cannot show.
+
+The interrupted job's checkpoint pair is in the artifact store under
+[`checkpoint-artifact.json`](records/2026-12-30-klt-0.10.15-spot-interrupted/checkpoint-artifact.json).
+To resume from it, fetch both files with `klt artifact get` into a directory,
+under the `flow/lvs/.klt/lvs/` names the receipt records, and set
+`LVS_SHARD_FILES` to that directory in the submission above. A job that must
+outlive a Spot reclaim can add `--capacity on-demand`.
+
 ## What remains
 
-1. Collect the [2026-12-30 batch job](records/2026-12-30-klt-0.10.15-batch/attempt.json)
+1. Collect the [resumed job](records/2026-12-30-klt-0.10.15-resume-batch/attempt.json)
    and pass its completed directory to `flow/lvs/run.sh record` as shown
-   above. For a stop or mismatch, keep the progress log, `run.json` and the
-   checkpoint pair, and record the failing stage or verdict before retrying.
+   above. Record `layout_checkpoint.resumed`. For a stop or mismatch, keep the
+   progress log, `run.json` and the checkpoint pair, and record the failing
+   stage or verdict before retrying. A second stop at the 8 h cap in the flat
+   extraction would make klayout-tools#12259 a blocker.
 2. With the report committed: add `lvs-check` to `make lint`, a re-check step
    to `.github/workflows/signoff.yml`, and the item-4 paragraphs to
    `manifests/README.md`, `layout/README.md` and `README.md`. Those files are

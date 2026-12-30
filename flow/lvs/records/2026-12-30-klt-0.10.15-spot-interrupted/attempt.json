@@ -1,0 +1,37 @@
+{
+  "schema": "sky130-ble-baseband.lvs.attempt/1",
+  "recorded_utc": "2026-12-30T10:25:00Z",
+  "outcome": "Spot reclaimed the instance with no report: baseband_top.json is 0 bytes. The abstracted extraction finished at 1,424 s and wrote its checkpoint pair. klt then ran the flat substrate-pin extraction for power_connectivity, whose l2n_extract_netlist had run 14,011 s without returning at the last progress line. No compare verdict.",
+  "failing_stage": "klt lvs: l2n_extract_netlist of the flat, unabstracted extraction that klt 0.10.15 runs for the substrate pin VNB named in options.power_connectivity.expected_nets (klayout-tools#12259)",
+  "group": "rs-20261230T032658Z-6bd6bc1d",
+  "job": "rs-20261230T032658Z-6bd6bc1d-s00",
+  "source_commit": "6bd6bc1dec39356d800ac03fea2abf22191517e8",
+  "source_tarball_sha256": "e53944f8b0925cd967c7021ad17ee3a497d54542e80644a1f6e02738a12b5d77",
+  "launch_record": "../2026-12-30-klt-0.10.15-batch/attempt.json",
+  "state": "interrupted",
+  "detail": "spot reclamation notice received",
+  "wall_s": 16061,
+  "retries": 0,
+  "cancelled_utc": "2026-12-30T10:20:21Z",
+  "cancel_note": "marked cancelled after collection, with no instance running, so reconcile cannot relaunch it without the checkpoint",
+  "stage_seconds": {
+    "reference_conversion": 21.8,
+    "extract_layout": 1423.8,
+    "flat_l2n_extract_netlist_started_at": 2040,
+    "flat_l2n_extract_netlist_unfinished_for": 14011
+  },
+  "peak_rss_kib": null,
+  "checkpoint": {
+    "receipt": "checkpoint-artifact.json",
+    "note": "the collected pair, in the artifact store under this receipt; its JSON holds the job's absolute paths"
+  },
+  "collected": {
+    "progress_log": "baseband_top.stderr.log",
+    "progress_log_sha256": "2baa580e3503927818c7ab9cfec590087441f23ed55156311a53a17b9e426d9a",
+    "execution": "execution.json",
+    "run": "run.json",
+    "status": "status.json",
+    "harness_log": "harness.log",
+    "harness_log_note": "the committed copy redacts the fleet's S3 bucket name; every other line is as collected"
+  }
+}
