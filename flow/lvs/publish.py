@@ -161,36 +161,47 @@ def publish(klt, completed=COMPLETED):
     files = [lvs_check.REPORT, lvs_check.MANIFEST, VERDICT, lvs_check.CURRENT,
              lvs_check.RECORDS / record_dir.name / "record.json",
              lvs_check.RECORDS / record_dir.name / lvs_check.PROGRESS_LOG]
-    grade, code, stage = _stage_and_grade(klt, files, outbox)
-    item4 = [item for item in grade["items"] if item["tier"] == "T1" and item["id"] == 4]
-    item = item4[0] if len(item4) == 1 else {}
-    citation = item.get("citation") or {}
-    if (item.get("status") != "met" or citation.get("input_verified") is not True
-            or citation.get("file") != lvs_check.REPORT.as_posix()
-            or citation.get("content_hash") != report["provenance"]["input"]["content_hash"]):
-        shutil.rmtree(stage, ignore_errors=True)
-        _fail(f"expected one met T1 item 4 citing {lvs_check.REPORT} and its stream digest with input_verified: true"
-              f" (found {len(item4)} rows, status={item.get('status')!r}, reason={item.get('reason')!r},"
-              f" citation={citation!r})")
-    attest.publish(stage, files)
-    shutil.rmtree(stage, ignore_errors=True)
+    _, code = _grade_and_install(klt, files, outbox, require_met=True)
     print(f"published {lvs_check.REPORT} and {lvs_check.RECORDS / record_dir.name}; "
           f"T1 item 4 grades met; verdict of record regenerated (klt signoff exit {code})")
 
 
-def _stage_and_grade(klt, files, outbox):
-    """The staging and grading flow/pnr/signoff.py shares with the STA publisher; flow/lvs/run.sh
-    check is the checker the stage runs, and DRIVER may reach it from the working tree."""
-    return signoff.stage_and_grade(klt, files, outbox, root=ROOT, scratch=SCRATCH, manifest=lvs_check.MANIFEST,
-                                   verdict=VERDICT, check=["bash", "flow/lvs/run.sh", "check"],
-                                   working_tree=DRIVER, fail=_fail)
+def _check_item4(grade, stage, *, require_met):
+    items = [item for item in grade["items"] if item["tier"] == "T1" and item["id"] == 4]
+    if len(items) != 1:
+        _fail(f"expected one T1 item 4 in the regenerated verdict (found {len(items)})")
+    item = items[0]
+    if item["status"] != "met":
+        if require_met:
+            _fail(f"expected T1 item 4 to grade met (status={item['status']!r}, reason={item.get('reason')!r})")
+        return
+
+    # The staged checker already bound the manifest citation to the report and stream.
+    expected = json.loads((stage / lvs_check.MANIFEST).read_text())["evidence"]["4"]
+    citation = item.get("citation")
+    if (not isinstance(citation, dict) or citation.get("input_verified") is not True
+            or citation.get("file") != expected["file"] or citation.get("content_hash") != expected["content_hash"]):
+        _fail(f"expected met T1 item 4 to cite {expected['file']} with digest {expected['content_hash']} "
+              f"and input_verified: true (citation={citation!r})")
+
+
+def _grade_and_install(klt, files, outbox, *, require_met):
+    grade, code, stage = signoff.stage_and_grade(
+        klt, files, outbox, root=ROOT, scratch=SCRATCH, manifest=lvs_check.MANIFEST,
+        verdict=VERDICT, check=["bash", "flow/lvs/run.sh", "check"], working_tree=DRIVER, fail=_fail)
+    try:
+        _check_item4(grade, stage, require_met=require_met)
+    except BaseException:
+        shutil.rmtree(stage, ignore_errors=True)
+        raise
+    attest.publish(stage, files)
+    shutil.rmtree(stage, ignore_errors=True)
+    return grade, code
 
 
 def regenerate_verdict(klt):
     """Regenerate the verdict of record from the working tree's tracked files, without flow/build/."""
-    grade, code, stage = _stage_and_grade(klt, [VERDICT], None)
-    attest.publish(stage, [VERDICT])
-    shutil.rmtree(stage, ignore_errors=True)
+    grade, code = _grade_and_install(klt, [VERDICT], None, require_met=False)
     met = [item["id"] for item in grade["items"] if item["tier"] == "T1" and item["status"] == "met"]
     print(f"verdict of record regenerated (klt signoff exit {code}); T1 items met: {met}")
 

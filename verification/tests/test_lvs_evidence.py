@@ -16,7 +16,8 @@ rule on the report's own bytes.
 The publisher is then driven on a checkout of the fixture evidence whose
 grader alone is a stub: two publications select their own records,
 verdict-only mode regenerates the verdict of record from the tracked files
-alone, the driver's own uncommitted inputs still reach the staged checker,
+alone, both writers reject an unverified met claim, the driver's own
+uncommitted inputs still reach the staged checker,
 and a missing citation, a failing staged checker or a grader exit outside
 0 and 3 is refused with the installed evidence and verdict byte-unchanged.
 """
@@ -490,18 +491,23 @@ def test_second_publication_selects_its_own_record(lvs_publication):
     assert len(list(lvs_check.RECORDS.glob("*/record.json"))) == 2
 
 
+@pytest.mark.parametrize("command", ["record", "verdict"])
 @pytest.mark.parametrize("override", [
     {"input_verified": False}, {"input_verified": None}, {"file": "other.json"}, {"content_hash": "sha256:" + "0" * 64},
 ])
-def test_met_grade_must_verify_the_cited_report_and_stream(lvs_publication, override):
+def test_met_grade_must_verify_the_cited_report_and_stream(lvs_publication, command, override):
     _publish(lvs_publication)
     installed = _installed()
     grade = copy.deepcopy(lvs_publication.grade)
     grade["items"][0]["citation"].update(override)
     grader = [sys.executable, "-c", f"print({json.dumps(grade)!r})"]
     with pytest.raises(SystemExit, match="input_verified"):
-        _publish(lvs_publication, grader=grader, day="2026-12-21")
+        if command == "record":
+            _publish(lvs_publication, grader=grader, day="2026-12-21")
+        else:
+            lvs_publication.publish.regenerate_verdict(grader)
     assert _installed() == installed
+    assert not list(lvs_publication.publish.SCRATCH.glob("lvs-publish-*"))
 
 
 def test_collected_run_is_published_despite_an_overlapping_local_run(lvs_publication):
@@ -531,6 +537,20 @@ def test_verdict_of_record_regenerates_from_the_tracked_files(lvs_publication):
     assert {path: path.read_bytes() for path in installed} == installed
     assert lvs_publication.ran.exists()
     assert not list(publish.SCRATCH.glob("lvs-publish-*"))
+
+
+def test_verdict_regeneration_can_record_an_unmet_item(lvs_publication):
+    publish = lvs_publication.publish
+    _publish(lvs_publication)
+    installed = _installed()
+    grade = {"items": [{"tier": "T1", "id": 4, "status": "unmet", "reason": "check_failed", "citation": None}]}
+    grader = [sys.executable, "-c", f"print({json.dumps(grade)!r}); raise SystemExit(3)"]
+    with pytest.raises(SystemExit, match="expected T1 item 4 to grade met"):
+        _publish(lvs_publication, grader=grader, day="2026-12-21")
+    assert _installed() == installed
+    publish.regenerate_verdict(grader)
+    assert json.loads(publish.VERDICT.read_text()) == grade
+    assert _installed() == {**installed, publish.VERDICT: publish.VERDICT.read_bytes()}
 
 
 def test_untracked_driver_inputs_reach_the_staged_checker(lvs_publication):
