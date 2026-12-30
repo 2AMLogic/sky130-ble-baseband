@@ -26,6 +26,7 @@ simulated.
 | `flow/sta/estimate.json` | The netlist-estimate request: the as-built netlist (`geometry_source: netlist_estimate`), an ideal clock (klt rejects a propagated clock where there is no clock tree), and the Liberty's own wire-load model (`Small`, mode `top`) named explicitly. |
 | `flow/sta/run.sh` | The driver: `inputs`, `sta`, `estimate`, `record`, `verdict`, `check`. |
 | `flow/sta/sta_check.py` | Reads a report against its request, the route-outputs receipt, `liberties.json`, the block manifest's citation and the run record. Standard library only. |
+| `flow/sta/electrical_check.py`, `flow/sta/electrical.json` | Holds both committed reports to the pinned electrical-check coverage and violation counts. |
 | `flow/sta/publish.py` | Validate, stage, grade and publish a run. |
 | `flow/sta/liberties.py`, `flow/sta/liberties.json` | Writes, and is, the SHA-256 of each of the six Used Liberty files. |
 | `manifests/reports/sta/routed.json` | The committed `klt sta --format json` report of the routed DEF at klt 0.10.15, cited under item 5. |
@@ -143,6 +144,8 @@ wire-load model instead.
 The klt 0.10.15 rerun of 2026-12-30 (loom-crew-5, same OpenROAD build, DEF and
 Liberty files) reproduced this table. Its report is 84,327 bytes, adds the
 clock names to `clock_uncertainty`, and is what `records/routed/` now holds.
+Its electrical checks cover more than the 0.10.0 report's did (see
+"Electrical checks" below).
 
 The signoff run, `make sta` then `make sta-record STEM=routed`, on
 loom-crew-6 with klt 0.10.0 (git commit `9152898a`), the pinned OpenROAD
@@ -308,17 +311,45 @@ times the routed DEF with its clock tree but without wire delay. The in-flow
 sweep uses estimated wire RC and measures lower setup slack at every corner.
 The checker refuses to cite a passing estimate. The routed-DEF request
 attaches no SPEF and times no I/O path (above). An electrical-rules result:
-no measurement's electrical checks
-are graded here. The routed report's `electrical_checks` leave two of the
-four classes incomplete. Max transition is `unsupported` at both slow
-corners, where the engine printed part of its violator table malformed
-([2AMLogic/klayout-tools#10054](https://github.com/2AMLogic/klayout-tools/issues/10054)):
-the transcripts list 13,835 slews over the limit at `ss_n40C_1v60` and 1,662
-at `ss_100C_1v60`, worst 1.00 ns over. Max capacitance is `checked` with 60
-violations at `ss_100C_1v60`; `unsupported` at `ss_n40C_1v60`, whose
-transcript lists 972, worst `u_rx_hist/place2505/X` at 0.342 pF against a
-0.259 pF limit; and 0 at the other four corners. Min pulse width and min
-period are `checked` with 0 violations everywhere. The in-flow estimate
-counts 43,693 max-transition and 1,949 max-capacitance violations at
-`ss_n40C_1v60`, and the estimate's `electrical_checks` are `null` by
-construction. A 16 MHz claim, characterization (#45) or Monte Carlo (item 6).
+no measurement's electrical checks are graded here (next section). A 16 MHz
+claim, characterization (#45) or Monte Carlo (item 6).
+
+## Electrical checks: reported, not graded
+
+At klt 0.10.15 all four classes of `electrical_checks` are `checked` at all
+six corners in both committed reports. Violation counts in the routed report
+(liberty limits, no wire RC), with the worst excess over the limit:
+
+| Corner | Max transition: count, worst excess (ns) | Max capacitance: count, worst excess (pF) |
+|---|---|---|
+| `ss_n40C_1v60` | 13,835, 1.000 | 972, 0.083 (`u_rx_hist/place2505/X`) |
+| `ss_100C_1v60` | 1,662, 0.744 | 60, 0.041 |
+| other four | 0 | 0 |
+
+Min pulse width and min period have 0 violations everywhere. A `checked`
+class covers the pins its `limit_census` counts as limited, not the whole
+population: for max capacitance in the routed report that is 130,398 of
+441,110 pins, and no pin has a min-period limit.
+
+The 0.10.0 run of 2026-12-20 reported max transition as `unsupported` at both
+slow corners and max capacitance as `unsupported` at `ss_n40C_1v60`
+([2AMLogic/klayout-tools#10054](https://github.com/2AMLogic/klayout-tools/issues/10054)).
+The counts its transcripts listed (13,835, 1,662 and 972) equal the ones the
+0.10.15 report now states.
+
+The netlist estimate (`Small` wire-load model) counts 16,813 max-transition
+and 1,025 max-capacitance violations at `ss_n40C_1v60`, 7,513 and 686 at
+`ss_100C_1v60`, and 0 of both at the other four. The in-flow estimate counts
+43,693 and 1,949 at `ss_n40C_1v60`.
+
+`electrical.json` pins the coverage and violation count of every class, corner
+and committed report. `electrical_check.py`, run by `make sta-check` and the
+signoff job, fails if a report differs, so a rerun that changes this evidence
+needs a visible edit to that file and to this section. It does not grade the
+violations.
+
+The 0.10.15 `records/routed/record.json` was made at flow head `6bd6bc1d` and
+says `"dirty": true`, meaning `git status` was not clean there; the record
+does not list which paths differed. Its file digests are captured before klt
+starts, so its `sta_check.py` hash is that of the version before this pin
+bump's `clock_uncertainty` change.

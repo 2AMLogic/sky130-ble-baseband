@@ -126,6 +126,7 @@ jobs:
         # PDK, no OpenROAD.
         run: |
           flow/sta/run.sh check
+          python3 flow/sta/electrical_check.py
 
       - name: Re-run klt signoff and compare against the committed record
         run: |

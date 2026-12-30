@@ -1,0 +1,78 @@
+{
+  "estimate": {
+    "ss_n40C_1v60": {
+      "max_transition": ["checked", 16813],
+      "max_capacitance": ["checked", 1025],
+      "min_pulse_width": ["checked", 0],
+      "min_period": ["checked", 0]
+    },
+    "ss_100C_1v60": {
+      "max_transition": ["checked", 7513],
+      "max_capacitance": ["checked", 686],
+      "min_pulse_width": ["checked", 0],
+      "min_period": ["checked", 0]
+    },
+    "tt_025C_1v80": {
+      "max_transition": ["checked", 0],
+      "max_capacitance": ["checked", 0],
+      "min_pulse_width": ["checked", 0],
+      "min_period": ["checked", 0]
+    },
+    "tt_100C_1v80": {
+      "max_transition": ["checked", 0],
+      "max_capacitance": ["checked", 0],
+      "min_pulse_width": ["checked", 0],
+      "min_period": ["checked", 0]
+    },
+    "ff_n40C_1v95": {
+      "max_transition": ["checked", 0],
+      "max_capacitance": ["checked", 0],
+      "min_pulse_width": ["checked", 0],
+      "min_period": ["checked", 0]
+    },
+    "ff_100C_1v95": {
+      "max_transition": ["checked", 0],
+      "max_capacitance": ["checked", 0],
+      "min_pulse_width": ["checked", 0],
+      "min_period": ["checked", 0]
+    }
+  },
+  "routed": {
+    "ss_n40C_1v60": {
+      "max_transition": ["checked", 13835],
+      "max_capacitance": ["checked", 972],
+      "min_pulse_width": ["checked", 0],
+      "min_period": ["checked", 0]
+    },
+    "ss_100C_1v60": {
+      "max_transition": ["checked", 1662],
+      "max_capacitance": ["checked", 60],
+      "min_pulse_width": ["checked", 0],
+      "min_period": ["checked", 0]
+    },
+    "tt_025C_1v80": {
+      "max_transition": ["checked", 0],
+      "max_capacitance": ["checked", 0],
+      "min_pulse_width": ["checked", 0],
+      "min_period": ["checked", 0]
+    },
+    "tt_100C_1v80": {
+      "max_transition": ["checked", 0],
+      "max_capacitance": ["checked", 0],
+      "min_pulse_width": ["checked", 0],
+      "min_period": ["checked", 0]
+    },
+    "ff_n40C_1v95": {
+      "max_transition": ["checked", 0],
+      "max_capacitance": ["checked", 0],
+      "min_pulse_width": ["checked", 0],
+      "min_period": ["checked", 0]
+    },
+    "ff_100C_1v95": {
+      "max_transition": ["checked", 0],
+      "max_capacitance": ["checked", 0],
+      "min_pulse_width": ["checked", 0],
+      "min_period": ["checked", 0]
+    }
+  }
+}

@@ -212,6 +212,7 @@ sta-record:
 
 sta-check:
 	@flow/sta/run.sh check
+	@python3 flow/sta/electrical_check.py
 
 LINT_BLOCKS := le1m_tx le1m_rx oqpsk_tx oqpsk_rx
 
