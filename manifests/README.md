@@ -577,8 +577,9 @@ overlap with this directory and with CI, so in particular: changing
 **item 10** and must be followed by the item-10 re-attest below — otherwise
 the item-10 `--check` step fails even though the verdict record is fresh.
 Likewise, touching any bench under `verification/` drifts **item 9**. The
-`--check` steps are what catch this, and they catch it at CI time, not review
-time.
+`--check` steps catch this in CI; `make check-attestations` (part of `make
+lint`, standard library only) catches a changed or missing attested file and a
+stale verdict citation before the push.
 
 The re-attest is the only step an artifact edit needs. The inventory is
 byte-unchanged, so the manifest's `evidence."10".content_hash` pin — the
@@ -590,10 +591,12 @@ item 10 `stale_evidence`. And if `manifests/item10-attestation.json`
 conflicts on rebase, resolve the conflict by re-running `--attest` on the
 rebased tree — never by hand-merging the JSON.
 
-Item 10 (run `make venv` first so its `local_only` checks can run):
+Item 10 (run `make venv` first so its `local_only` checks can run;
+`ATTESTING=1` skips `check-attestations`, which would otherwise reject the
+envelope being replaced):
 
 ```console
-uvx --from "klayout-tools==0.10.15" klt signoff --attest 10 \
+ATTESTING=1 uvx --from "klayout-tools==0.10.15" klt signoff --attest 10 \
     --inventory manifests/hygiene-inventory.json \
     -o manifests/item10-attestation.json
 ```
@@ -621,10 +624,12 @@ uvx --from "klayout-tools==0.10.15" klt signoff --attest 9 \
     -o manifests/item9-attestation.json
 ```
 
-Item 10 (run `make venv` first so its `local_only` checks can run):
+Item 10 (run `make venv` first so its `local_only` checks can run;
+`ATTESTING=1` skips `check-attestations`, which would otherwise reject the
+envelope being replaced):
 
 ```console
-uvx --from "klayout-tools==0.10.15" klt signoff --attest 10 \
+ATTESTING=1 uvx --from "klayout-tools==0.10.15" klt signoff --attest 10 \
     --inventory manifests/hygiene-inventory.json \
     -o manifests/item10-attestation.json
 ```
