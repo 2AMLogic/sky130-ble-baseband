@@ -20,7 +20,7 @@ cd "$(dirname "$0")/../.."
 
 # The klt pin below is scanned by verification/tool_pins.py and must equal the
 # version .github/workflows/signoff.yml installs.
-KLT_PIN="klayout-tools==0.10.0"
+KLT_PIN="klayout-tools==0.10.15"
 MANIFEST=manifests/sky130-ble-baseband.json
 SCRATCH=flow/build/sta
 LOGS=flow/sta/.klt
@@ -73,6 +73,16 @@ pins() {
     echo "pins OK: openroad $version, $VARIANT $(mk PDK_REV), six Liberty files as $LIBERTIES records"
 }
 
+# klt 0.10.15 reports a git-ignored input as external, with no path
+# (klayout-tools#9460), and nothing could then name or re-hash it. An
+# intent-to-add index entry, held for the length of the run, makes the
+# receipt-verified scratch input a repository path without committing it.
+declare_inputs() {
+    git add --force --intent-to-add -- "$@"
+    DECLARED=("$@")
+    trap 'git reset -q -- "${DECLARED[@]}"' EXIT
+}
+
 run() { # <stem>
     local stem=$1 request request_sha rc=0 failed="$SCRATCH/$1.failed" completed="$SCRATCH/$1.completed"
     local execution="$SCRATCH/$1.execution.json"
@@ -89,6 +99,7 @@ run() { # <stem>
     python3 -c 'import json, sys; sys.path.insert(0, "flow/sta"); import publish
 print(json.dumps(publish.execution_metadata(sys.argv[1], sys.argv[2]), indent=2))' \
         "$KLT_PIN" "$version" > "$execution"
+    declare_inputs flow/build/pnr/out/baseband_top.def flow/build/pnr/out/baseband_top.v
     klt sta "$request" --pdk "$VARIANT" --pdk-root "$PDK_ROOT" --format json \
         > "$SCRATCH/$stem.json" 2> "$SCRATCH/$stem.error.json" || rc=$?
     if [ "$rc" -ne 0 ]; then

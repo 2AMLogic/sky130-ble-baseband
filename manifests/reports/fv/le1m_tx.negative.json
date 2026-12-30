@@ -13,7 +13,7 @@
       "name": "replay/case=0",
       "status": "failed",
       "sim_time_ns": 157796.875,
-      "real_time_s": 0.3249671459197998,
+      "real_time_s": 0.8550395965576172,
       "error_type": "AssertionError",
       "error_message": "model_traces/tx_adv_ch37.trace: first mismatch at record group 1 (sample 0, field txdev): rtl=['0'] expected=['1'] (rtl 1250 records, model 1250)"
     },
@@ -21,43 +21,43 @@
       "name": "replay/case=1",
       "status": "passed",
       "sim_time_ns": 213796.875,
-      "real_time_s": 0.42870569229125977
+      "real_time_s": 1.0545141696929932
     },
     {
       "name": "replay/case=2",
       "status": "passed",
       "sim_time_ns": 285796.875,
-      "real_time_s": 0.60601806640625
+      "real_time_s": 1.2268099784851074
     },
     {
       "name": "replay/case=3",
       "status": "passed",
       "sim_time_ns": 85796.875,
-      "real_time_s": 0.17496180534362793
+      "real_time_s": 0.5081641674041748
     },
     {
       "name": "replay/case=4",
       "status": "passed",
       "sim_time_ns": 69796.875,
-      "real_time_s": 0.15978574752807617
+      "real_time_s": 0.29290270805358887
     },
     {
       "name": "replay/case=5",
       "status": "passed",
       "sim_time_ns": 2125796.875,
-      "real_time_s": 4.298237562179565
+      "real_time_s": 8.682952880859375
     },
     {
       "name": "replay/case=6",
       "status": "passed",
       "sim_time_ns": 133796.875,
-      "real_time_s": 0.25114893913269043
+      "real_time_s": 0.5654678344726562
     },
     {
       "name": "replay/case=7",
       "status": "passed",
       "sim_time_ns": 125796.875,
-      "real_time_s": 0.24815034866333008
+      "real_time_s": 0.5029106140136719
     }
   ],
   "coverage": null,
@@ -70,12 +70,12 @@
     "results_xml": {
       "path": "flow/build/fv/le1m_tx.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:c3a4e6f5405ccb20dd8690261a984c2b28744c66cb303b6ed26d5ab52e293f2e"
+      "sha256": "sha256:b139810739fa48fd5a729cb8c31ad51333e7b9f09c524fce61d8934a7a830d7e"
     },
     "test_log": {
       "path": "flow/build/fv/le1m_tx.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:fe38797e5a646cd6bef364f860a61921445d09d3242e7a2da7641556bfe4e0c6"
+      "sha256": "sha256:2e50814ee88d7f5ad62ac6243e87e18287643a7f197757e77a0459bc0ca04ba3"
     },
     "build_log": {
       "path": "flow/build/fv/le1m_tx.negative/build_icarus.log",
@@ -90,6 +90,7 @@
     "parameters": {},
     "plusargs": [],
     "initial_state": null,
+    "runs": null,
     "sdf": null,
     "sources": [
       {
@@ -120,15 +121,15 @@
     ]
   },
   "provenance": {
-    "klt_version": "0.10.0",
-    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
-    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klt_version": "0.10.15",
+    "klt_git_commit": "1b91a1d15f443eec46f0f42506c2b3ff4dcd9fcf",
+    "klt_reinstall_spec": "klayout-tools==0.10.15",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
     "input": {
       "role": "source",
-      "content_hash": "sha256:9f7e73c909c00eebef22d2ba484b552c99ca6c83ba5ae6b3219100e50d56220b"
+      "content_hash": "sha256:573abe67d824411717589e47b480c9567c8fdef414283e77feccf2261958947d"
     },
     "request_sha256": "bf81ecffd656eba6e740af47fa7eecb6a19fc768fcd156bf03d876d147a823cc"
   }

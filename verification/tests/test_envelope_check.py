@@ -54,7 +54,7 @@ import envelope_check  # noqa: E402
 SCRIPT = Path(envelope_check.__file__).resolve()
 REPO_ROOT = Path(__file__).resolve().parents[2]
 COMMITTED_MANIFEST = "manifests/sky130-ble-baseband.json"
-PIN = "0.10.0"
+PIN = "0.10.15"
 
 
 def fv_envelope(**over):
@@ -425,7 +425,7 @@ def test_committed_manifest_passes_at_the_pin(monkeypatch):
     assert "7 yield count-entry report(s)" in rc.stdout
 
 
-FV_PROVENANCE = "0.10.0"  # the release whose klt functional-verification writes the block (#5550)
+FV_PROVENANCE = "0.10.15"  # the release that wrote the committed reports (the block since #5550)
 
 
 def test_host_report_substitution_fails_byte_pin(tmp_path, monkeypatch, capsys):

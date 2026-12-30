@@ -1,0 +1,36 @@
+{
+  "schema": "sky130-ble-baseband.lvs.attempt/1",
+  "recorded_utc": "2026-12-30T02:36:04Z",
+  "observation": "submitted; no outcome collected when this record was written",
+  "group": "rs-20261230T032658Z-6bd6bc1d",
+  "job": "rs-20261230T032658Z-6bd6bc1d-s00",
+  "instance": "i-08cca8b12e9295e43",
+  "image_profile": "heavylong",
+  "job_cap_s": 28800,
+  "launched_utc": "2026-12-30T03:38:02+00:00",
+  "source_commit": "6bd6bc1dec39356d800ac03fea2abf22191517e8",
+  "source_tarball_sha256": "e53944f8b0925cd967c7021ad17ee3a497d54542e80644a1f6e02738a12b5d77",
+  "reference_sha256": "11953b6029b9454f81386f546f5be4b225e026460eaee8613b36325431af905e",
+  "klt": "0.10.15",
+  "klayout": "0.30.14",
+  "options": {
+    "keep_extracted": true,
+    "resume_extract": true
+  },
+  "checkpoint_supplied": false,
+  "outputs": [
+    "flow/build/lvs",
+    "flow/lvs/.klt/lvs"
+  ],
+  "instance_type": "m6i.8xlarge",
+  "superseded": [
+    {
+      "group": "rs-20261230T022415Z-96cc314c",
+      "instance": "i-065abaefcb72e71cb",
+      "source_commit": "96cc314ca7b95dac2441a7d76c060bbd40535057",
+      "cancelled_utc": "2026-12-30T03:04:49Z",
+      "outcome": "cancelled by the submitter; no verdict",
+      "reason": "at klt 0.10.15 a git-ignored reference is reported as external with a null path, so the report could not have been recorded or verified"
+    }
+  ]
+}

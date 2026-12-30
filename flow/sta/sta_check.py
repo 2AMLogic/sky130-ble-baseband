@@ -211,7 +211,7 @@ def check(report, request, liberties):
     mode = "propagated" if constraints.get("propagated_clock") else "ideal"
     if report.get("clock_mode") != mode:
         _fail(f"clock_mode is {report.get('clock_mode')!r}, not {mode!r}")
-    applied = {"applied": True, "setup_ns": UNCERTAINTY["setup_ns"], "hold_ns": None}
+    applied = {"applied": True, "setup_ns": UNCERTAINTY["setup_ns"], "hold_ns": None, "clocks": ["clk"]}
     if report.get("clock_uncertainty") != applied:
         _fail(f"clock_uncertainty is {report.get('clock_uncertainty')!r}, not {applied!r}")
     if report.get("false_path_from") != constraints.get("false_path_from"):

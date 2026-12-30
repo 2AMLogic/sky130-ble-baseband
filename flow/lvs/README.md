@@ -4,18 +4,16 @@ This directory holds the T1 item-4 compare: the committed stream
 `layout/baseband_top.oas` against the as-built gate-level netlist of the
 route that wrote it, with every standard cell a pin-only black box and the
 library's four supply pins each declared. **No report is committed yet.**
-A three-cell routed control passes both comparisons with the pinned tools.
-The full compare has not produced a report: with klt 0.10.0, a worker run
-finished extraction in 72 min and was stopped 65 min later, and the
+A three-cell routed control passes both comparisons with the pinned tools
+(klt 0.10.15). The full compare has not produced a report. With klt 0.10.0, a
+worker run finished extraction in 72 min and was stopped 65 min later, and a
 [`heavylong` batch job](#the-signoff-run-on-the-batch-fleet) on a dedicated
 32-vCPU instance finished extraction in 116 min and then ran **6 h 3 min
-with no output** until its 8 h cap killed it
-([Measured](#measured)). Neither run saved its extraction. klt 0.10.15
-adds compare progress and extraction checkpoints. The three-cell control
-resumed across two checkouts with that release. The full run still needs
-the signoff pin migration and a host with the route artifacts.
+with no output** until its 8 h cap killed it ([Measured](#measured)). Neither
+run saved its extraction. A run at 0.10.15, which adds compare progress and
+extraction checkpoints, was submitted on 2026-12-30
+([record](records/2026-12-30-klt-0.10.15-batch/attempt.json)).
 Item 4 in the verdict of record remains `unmet` / `no_evidence`.
-[Batch outcome record](records/2026-12-28-heavylong-timeout/attempt.json).
 
 ## What the compare establishes, and what it does not
 
@@ -120,9 +118,8 @@ The outcome, the stage timings and the collected harness records are in
 [`records/2026-12-28-heavylong-timeout/`](records/2026-12-28-heavylong-timeout/attempt.json);
 the in-flight observation is kept beside it in
 [`records/2026-12-27-heavylong-batch/`](records/2026-12-27-heavylong-batch/attempt.json).
-Use the following submission after migrating the signoff pin to the
-checkpoint-capable release. The current 0.10.0 pin writes the SPICE
-file alone. The first run on the new pin must extract the layout.
+A first run has no checkpoint and extracts the layout; klt says so in the
+report's `layout_checkpoint`.
 
 ```sh
 (
@@ -170,8 +167,9 @@ On a timeout, inspect the downloaded shard under `s00/files/`. klt
 0.10.15 writes both `baseband_top.spice` and
 `baseband_top.spice.checkpoint.json` in `flow/lvs/.klt/lvs/` once
 extraction finishes. For a first run, leave `LVS_SHARD_FILES` unset. For
-a retry after the signoff migration enables `options.resume_extract`,
-set `LVS_SHARD_FILES` to that download's `s00/files` directory. The
+a retry,
+set `LVS_SHARD_FILES` to that download's `s00/files` directory. The request
+sets `options.resume_extract`. The
 submission above packs the pair from that run beside the verified inputs. Check
 `layout_checkpoint.resumed` in the resulting report. klt can fall back to
 a fresh extraction and still report a match. The downloaded checkpoint
@@ -193,7 +191,7 @@ are the submitting checkout's `HEAD` and `s00/run.json`
 | Layout | `layout/baseband_top.oas`, the committed item-2 stream (deck `sky130`, top `baseband_top`), every `sky130_fd_sc_hd__*` cell abstracted to its pins using labels and the library LEF |
 | Reference | the as-built `baseband_top.v` of the route, `form: gate-level-verilog`, pin orders from `sky130_fd_sc_hd` in `sky130A` |
 | Supply pins | `VPWR`, `VGND`, `VPB`, `VNB`, each with the net it must reach |
-| Extraction output | `options.keep_extracted: true` |
+| Extraction output | `options.keep_extracted: true`, `options.resume_extract: true` |
 | Compare settings | Hierarchy preserved, device combining disabled, top-level pins anchored (the form's default), `portable_paths: true` |
 
 The layout is the OASIS rather than the 174 MB GDS because it is the stream
@@ -210,7 +208,7 @@ names come from labels.
 The supply declaration comes from a reduced layout made with the committed
 stream's inverter, flip-flop and tap cell, placed on parent `met1` rails
 labelled `VDD` and `VSS`. The LEF supplies VNB where the cell's 64/59
-label alone is unread by the extractor. With klt 0.10.0 and KLayout 0.30.14
+label alone is unread by the extractor. With klt 0.10.15 and KLayout 0.30.14
 the fixture reported signal and power `match`, three checked instances,
 and empty `unchecked_expected_pins` and `excluded_pins`.
 
@@ -225,8 +223,12 @@ These are the expectations for the full run. Its rail names and coverage
 will be known when the comparison finishes. The checker requires all four
 pins, both body-pin methods, and matching verdicts for the full layout.
 
-The unedited control report and its two inputs live in
-`verification/tests/fixtures/lvs/`. To repeat it, use a scratch Git tree and
+The unedited control reports and their two inputs live in
+`verification/tests/fixtures/lvs/`: `report.json` (extracted, no checkpoint
+present), `report-resumed.json` (read from the checkpoint) and
+`report-wrong-rail.json` (resumed, VPB expected on `VSS`: signal `match`,
+power `mismatch`, exit 0). `klt lvs --check` on the resumed passing report
+verified all four input digests. To repeat it, use a scratch Git tree and
 the same relative paths as the driver. From the repository root, with
 `PDK_ROOT` exported as the absolute path to the pinned installation containing `sky130A/`, run
 
@@ -237,25 +239,28 @@ mkdir -p "$trial/flow/lvs" "$trial/layout" "$trial/flow/build/pnr/out"
 cp flow/lvs/request.json "$trial/flow/lvs/"
 cp verification/tests/fixtures/lvs/baseband_top.oas "$trial/layout/"
 cp verification/tests/fixtures/lvs/baseband_top.v "$trial/flow/build/pnr/out/"
-(cd "$trial" && uvx --from klayout-tools==0.10.0 --with klayout==0.30.14 klt lvs flow/lvs/request.json --format json > report.json)
+(cd "$trial" && uvx --from klayout-tools==0.10.15 --with klayout==0.30.14 klt lvs flow/lvs/request.json --format json > report.json)
 ```
 
-The converted reference circuit is `BASEBAND_TOP`. The layout top remains
-`baseband_top`. klt reports `klayout_version_mismatch: true` because
-0.10.0 was tested with KLayout 0.30.13. The checker verifies the actual
-klt and KLayout versions, the advisory flag and the PDK stamp. It also
-checks the released deck's content hash and the pin-order SPICE file's
-SHA-256 against the values measured with these pins. The driver checks
-the installed SPICE file before extraction.
+The converted reference circuit is `BASEBAND_TOP`. The layout top is
+`baseband_top` when extracted. A resumed run reads SPICE back and spells the
+layout top `BASEBAND_TOP` and the substrate pin `VSUBS`; the checker accepts
+that spelling only when `layout_checkpoint.resumed` is true and the
+checkpoint was written by the pinned builds. The checker verifies the klt and
+KLayout versions, the advisory flag (`klayout_version_mismatch: false`) and
+the PDK stamp. It also checks the released deck's content hash and the
+pin-order SPICE file's SHA-256 against the values measured with these pins.
+The driver checks the installed SPICE file before extraction.
 
-The fixture reported three unused device classes under `topology`, one
-power-only tap pruned and five boundary pins anchored. The checker permits
-those disclosures and `topology.reference_port_alias_joined` when present.
-It requires a complete pin-set difference on both sides, with matching
-counts and no truncation. The layout may have extra `VDD` and `VSS`
-ports, and the deck may synthesize `vsubs`. Every reference port must
-match. The checker verifies anchoring and the effective comparison options.
-The run record lists the observed warning categories and their counts.
+The extracted control reported three unused device classes under `topology`,
+one power-only tap pruned and five boundary pins anchored. The resumed one
+reported the last two only. The checker permits those disclosures and
+`topology.reference_port_alias_joined` when present. It requires a complete
+pin-set difference on both sides, with matching counts and no truncation. The
+layout may have extra `VDD` and `VSS` ports, and the deck may synthesize the
+substrate pin. Every reference port must match. The checker verifies anchoring
+and the effective comparison options. The run record lists the observed
+warning categories and their counts.
 
 The reference is the same run's as-built netlist rather than the item-1
 netlist itself: OpenROAD adds tie cells, the clock tree, 461 diodes and its
@@ -368,16 +373,10 @@ not known. Both gaps, and the missing checkpoint after extraction, are
 
 ## What remains
 
-1. Migrate the signoff pin and re-attest its evidence before the
-   [full batch compare](#the-signoff-run-on-the-batch-fleet).
-   The LVS control at 0.10.15 uses a new released deck hash,
-   `combine_devices_max_attempts: 25` and `klayout_version_mismatch: false`.
-   A resumed report also spells the layout top and substrate pin
-   `BASEBAND_TOP` and `VSUBS`. Update the checker against fresh controls for
-   the migrated pin. Collect a passing job and pass its completed directory
-   to `flow/lvs/run.sh record` as shown above.
-   For a stop or mismatch, keep the progress log and `run.json` and record
-   the failing stage or verdict.
+1. Collect the [2026-12-30 batch job](records/2026-12-30-klt-0.10.15-batch/attempt.json)
+   and pass its completed directory to `flow/lvs/run.sh record` as shown
+   above. For a stop or mismatch, keep the progress log, `run.json` and the
+   checkpoint pair, and record the failing stage or verdict before retrying.
 2. With the report committed: add `lvs-check` to `make lint`, a re-check step
    to `.github/workflows/signoff.yml`, and the item-4 paragraphs to
    `manifests/README.md`, `layout/README.md` and `README.md`. Those files are

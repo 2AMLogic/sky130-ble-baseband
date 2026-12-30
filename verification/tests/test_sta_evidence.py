@@ -100,7 +100,7 @@ def _report(request=REQUEST, digest=DEF_SHA, slacks=None, liberties=LIBERTIES):
         "macros": [],
         "clock_mode": "ideal" if verilog else "propagated",
         "clock_targets": {"clocks": [{"port": "clk", "period_ns": 31.25}], "clock_groups": []},
-        "clock_uncertainty": {"applied": True, "setup_ns": 0.25, "hold_ns": None},
+        "clock_uncertainty": {"applied": True, "setup_ns": 0.25, "hold_ns": None, "clocks": ["clk"]},
         "spef_path": None,
         "provenance": {
             "klt_version": sta_check.klt_pin(),

@@ -176,7 +176,13 @@ place.
 
 ## Pinned tool
 
-`klayout-tools==0.10.0`. Bumped from 0.9.2 in #372: at 0.9.2 the routed-DEF
+`klayout-tools==0.10.15`. Bumped from 0.10.0 in #41 for the item-4 LVS run:
+0.10.15 adds a compare-stage heartbeat and a resumable extraction checkpoint
+(2AMLogic/klayout-tools#11647). The cited FV reports, the routed STA report
+and the attestations of items 1, 2, 9 and 10 were regenerated with it. The
+netlist-estimate STA report is uncited and was regenerated too.
+
+0.10.0 had been bumped from 0.9.2 in #372: at 0.9.2 the routed-DEF
 `klt sta` run stops on the max-slew violator table
 (2AMLogic/klayout-tools#10054); the routed STA baseline in #42 needs the pin
 that fixes it, and the reporter's single-corner probe at 0.10.0 completed
@@ -199,13 +205,18 @@ them and what `reproduce` does across the two builds.
 
 The T1-T4 checklist the grader parses is **not vendored in this repo**: it
 is the `docs/design-evidence-tiers.md` bundled inside the pinned
-`klayout-tools==0.10.0` wheel —
-[`2AMLogic/klayout-tools@v0.10.0`](https://github.com/2AMLogic/klayout-tools/blob/v0.10.0/docs/design-evidence-tiers.md)
+`klayout-tools==0.10.15` wheel —
+[`2AMLogic/klayout-tools@v0.10.15`](https://github.com/2AMLogic/klayout-tools/blob/v0.10.15/docs/design-evidence-tiers.md)
 — so the pin alone selects it (decision
 [0012](../spec/decisions/0012-drop-vendored-tiers-doc.md); the earlier
 vendored copy was removed by the operator ruling of 2026-11-23). A pin bump
 can change the bundled checklist — and with it the record's item texts —
 which is one reason it regenerates the record in the same PR.
+
+**What the 0.10.0 → 0.10.15 bump changed in the record.** No item's status or
+reason changed. The `build` block and the checklist's content hash changed,
+with the text of items 3, 4, 6 and 11, the notes of items 7 and 11, and item
+5's `citations_graded` and `detail`.
 
 **What the 0.9.2 → 0.10.0 bump changed in the record.** No item's status or
 reason changed: items 1, 2, 9 and 10 stay `met`, item 5 stays `unmet` /
@@ -227,7 +238,7 @@ them passing.
 ## Regenerate
 
 ```console
-uvx --from "klayout-tools==0.10.0" klt signoff \
+uvx --from "klayout-tools==0.10.15" klt signoff \
     --manifest manifests/sky130-ble-baseband.json \
     --format json > manifests/sky130-ble-baseband.signoff.json
 ```
@@ -252,9 +263,9 @@ order emitted by `python3 verification/rtl_sources.py --all`. With the pinned
 Yosys and PDK installed, mint and check the envelope from the repo root:
 
 ```sh
-uvx --from "klayout-tools==0.10.0" klt signoff --attest 1 \
+uvx --from "klayout-tools==0.10.15" klt signoff --attest 1 \
     --inventory manifests/item1-inventory.json -o manifests/item1-attestation.json
-uvx --from "klayout-tools==0.10.0" klt signoff --attest 1 \
+uvx --from "klayout-tools==0.10.15" klt signoff --attest 1 \
     --inventory manifests/item1-inventory.json --check manifests/item1-attestation.json
 ```
 
@@ -582,7 +593,7 @@ rebased tree — never by hand-merging the JSON.
 Item 10 (run `make venv` first so its `local_only` checks can run):
 
 ```console
-uvx --from "klayout-tools==0.10.0" klt signoff --attest 10 \
+uvx --from "klayout-tools==0.10.15" klt signoff --attest 10 \
     --inventory manifests/hygiene-inventory.json \
     -o manifests/item10-attestation.json
 ```
@@ -591,7 +602,7 @@ Item 9 (its `cold_start` runs `make venv` itself, then every bench; allow
 ~10 minutes with the pinned tools on `PATH`):
 
 ```console
-uvx --from "klayout-tools==0.10.0" klt signoff --attest 9 \
+uvx --from "klayout-tools==0.10.15" klt signoff --attest 9 \
     --inventory manifests/testbench-inventory.json \
     -o manifests/item9-attestation.json
 ```
@@ -605,7 +616,7 @@ PR, in addition to the re-attest. Item 9 (its `cold_start` runs `make venv`
 itself, then every bench; allow ~10 minutes with the pinned tools on `PATH`):
 
 ```console
-uvx --from "klayout-tools==0.10.0" klt signoff --attest 9 \
+uvx --from "klayout-tools==0.10.15" klt signoff --attest 9 \
     --inventory manifests/testbench-inventory.json \
     -o manifests/item9-attestation.json
 ```
@@ -613,7 +624,7 @@ uvx --from "klayout-tools==0.10.0" klt signoff --attest 9 \
 Item 10 (run `make venv` first so its `local_only` checks can run):
 
 ```console
-uvx --from "klayout-tools==0.10.0" klt signoff --attest 10 \
+uvx --from "klayout-tools==0.10.15" klt signoff --attest 10 \
     --inventory manifests/hygiene-inventory.json \
     -o manifests/item10-attestation.json
 ```

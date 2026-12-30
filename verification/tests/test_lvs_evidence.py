@@ -152,6 +152,14 @@ def test_resumed_report_is_still_held_to_the_policy(path, value, message):
     _fails(_changed(_resumed_report(), **{path: value}), message=message)
 
 
+def test_wrong_rail_control_is_rejected_although_signal_lvs_matches():
+    """klt's own report of the fixture with VPB expected on VSS."""
+    report = json.loads((FIXTURE / "report-wrong-rail.json").read_text())
+    assert report["status"] == "match"
+    assert [finding["rule"] for finding in report["power_connectivity"]["findings"]] == ["power.unexpected_pin_net"]
+    _fails(report, message="power_connectivity.status")
+
+
 def test_positive_control_is_the_committed_request():
     report = lvs_check.check(_report(), lvs_check.policy())
     assert report["status"] == report["power_connectivity"]["status"] == "match"

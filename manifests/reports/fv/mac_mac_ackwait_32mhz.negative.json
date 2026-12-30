@@ -13,7 +13,7 @@
       "name": "timeout_when_no_ack",
       "status": "failed",
       "sim_time_ns": 276535.0,
-      "real_time_s": 0.9886140823364258,
+      "real_time_s": 2.448174238204956,
       "error_type": "AssertionError",
       "error_message": "timeout at 27648 expected=27649"
     },
@@ -21,25 +21,25 @@
       "name": "cancelled_by_ack",
       "status": "passed",
       "sim_time_ns": 286745.00000000006,
-      "real_time_s": 1.0572409629821777
+      "real_time_s": 2.02431321144104
     },
     {
       "name": "ack_on_expiry_edge_wins",
       "status": "passed",
       "sim_time_ns": 276735.0,
-      "real_time_s": 0.9882915019989014
+      "real_time_s": 1.8810045719146729
     },
     {
       "name": "no_wait_unless_ack_expected_and_abort",
       "status": "passed",
       "sim_time_ns": 277265.0,
-      "real_time_s": 1.0459113121032715
+      "real_time_s": 2.1888480186462402
     },
     {
       "name": "back_to_back_tx_restarts_wait",
       "status": "passed",
       "sim_time_ns": 326545.0,
-      "real_time_s": 1.2314550876617432
+      "real_time_s": 2.442249298095703
     }
   ],
   "coverage": null,
@@ -52,12 +52,12 @@
     "results_xml": {
       "path": "flow/build/fv/mac_mac_ackwait_32mhz.negative/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:d552e84e4c7b9bb9660481387cbb7099fadac95fcf44ecb2c15a583ff9b778ba"
+      "sha256": "sha256:7b4be3a1b33080518215888518e55e6c75a44e199db68862b1f44b94e5460bc8"
     },
     "test_log": {
       "path": "flow/build/fv/mac_mac_ackwait_32mhz.negative/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:8557e58ad7aa959c7986e1ef9c4a60c4f6f830bb136139341d84c6ea176dea7a"
+      "sha256": "sha256:96d21017ee9c6ca7dc43ab454656463b40975bc5ba069f55d6f21b294f342156"
     },
     "build_log": {
       "path": "flow/build/fv/mac_mac_ackwait_32mhz.negative/build_icarus.log",
@@ -75,6 +75,7 @@
     },
     "plusargs": [],
     "initial_state": null,
+    "runs": null,
     "sdf": null,
     "sources": [
       {
@@ -115,15 +116,15 @@
     ]
   },
   "provenance": {
-    "klt_version": "0.10.0",
-    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
-    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klt_version": "0.10.15",
+    "klt_git_commit": "1b91a1d15f443eec46f0f42506c2b3ff4dcd9fcf",
+    "klt_reinstall_spec": "klayout-tools==0.10.15",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
     "input": {
       "role": "source",
-      "content_hash": "sha256:a8e6c3b77e4dc641324ae27cbbbbe6744fa8fc4c5ae28862769bc886f7d98af4"
+      "content_hash": "sha256:3b2cbbc28ef735e2fc2fb8ea85c5cb48e9a31bf0d4bad96d7619b3391b01befd"
     },
     "request_sha256": "ebda0fa013d44548caf615108778f3e48362648bf5f62c9f638ead159ce1958d"
   }

@@ -1,0 +1,707 @@
+{
+  "schema_version": 3,
+  "engine": "klayout",
+  "layout": {
+    "path": "layout/baseband_top.oas",
+    "scope": "repo"
+  },
+  "abstract_cells": [
+    "sky130_fd_sc_hd__*"
+  ],
+  "abstract_cell_lef": [
+    "$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef"
+  ],
+  "abstracted_cells": [
+    {
+      "cell": "sky130_fd_sc_hd__dfxtp_1",
+      "instance_count": 1,
+      "lef_path": "$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef",
+      "nwell_body_pins": [
+        "VPB"
+      ],
+      "pin_count": 7,
+      "resolution_source": "in_cell_labels"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__inv_1",
+      "instance_count": 1,
+      "lef_path": "$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef",
+      "nwell_body_pins": [
+        "VPB"
+      ],
+      "pin_count": 6,
+      "resolution_source": "in_cell_labels"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__tapvpwrvgnd_1",
+      "instance_count": 1,
+      "lef_path": null,
+      "pin_count": 2,
+      "resolution_source": "in_cell_labels"
+    }
+  ],
+  "reference": {
+    "path": "flow/build/pnr/out/baseband_top.v",
+    "scope": "repo"
+  },
+  "top": "BASEBAND_TOP",
+  "reference_top": "BASEBAND_TOP",
+  "reference_conversion": {
+    "form": "gate-level-verilog",
+    "library": "sky130_fd_sc_hd",
+    "pdk": "sky130A",
+    "pdk_root": null,
+    "pin_order_files": null
+  },
+  "parameter_tolerance": null,
+  "options": {
+    "combine_devices": false,
+    "combine_devices_per_circuit": null,
+    "combine_devices_max_attempts": 25,
+    "flatten_layout": false,
+    "flatten_reference": false,
+    "netgen_setup": null,
+    "parameter_tolerance": null,
+    "compare_parameters": null,
+    "power_connectivity": {
+      "expected_nets": {
+        "VPWR": "VDD",
+        "VGND": "VSS",
+        "VPB": "VSS",
+        "VNB": "VGND,VSS"
+      }
+    },
+    "anchor_top_level_pins": null,
+    "strict_top_level_pin_count": false,
+    "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
+    "supply_nets": [
+      "GND",
+      "VCC",
+      "VDD",
+      "VGND",
+      "VPWR",
+      "VSS"
+    ],
+    "finfet_bulk": null,
+    "normalize_stacks": false
+  },
+  "hints_applied": null,
+  "constant_nets_applied": null,
+  "status": "match",
+  "power_connectivity": {
+    "status": "mismatch",
+    "reason": null,
+    "power_pins": [
+      "VGND",
+      "VNB",
+      "VPB",
+      "VPWR"
+    ],
+    "power_pins_derivation": {
+      "rule": "declared-by-every-instantiated-master",
+      "masters": [
+        "SKY130_FD_SC_HD__DFXTP_1",
+        "SKY130_FD_SC_HD__INV_1"
+      ],
+      "master_count": 2,
+      "corroborated": true,
+      "reason": null
+    },
+    "instance_count": 3,
+    "expected_nets": {
+      "VGND": "VSS",
+      "VNB": "VGND,VSS",
+      "VPB": "VSS",
+      "VPWR": "VDD"
+    },
+    "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "well_pin_method": {
+      "method": "abstract-well-conductor",
+      "pins": [
+        "VPB"
+      ]
+    },
+    "findings": [
+      {
+        "rule": "power.unexpected_pin_net",
+        "severity": "error",
+        "pin": "VPB",
+        "expected_net": "VSS",
+        "description": "standard-cell power/ground pin 'VPB' must reach net 'VSS' (options.power_connectivity.expected_nets) but 2 instance(s) reach a different net -- 'VDD' (2 instance(s), e.g. SKY130_FD_SC_HD__DFXTP_1_0). Confirm expected_nets still names the net this design's power domain actually uses; if this design has no power distribution network routed at all, the more likely fix is request.power in klt place-and-route rather than this option",
+        "instance_count": 2,
+        "nets": [
+          {
+            "net": "VDD",
+            "instance_count": 2,
+            "instances": [
+              {
+                "circuit": "BASEBAND_TOP",
+                "instance": "SKY130_FD_SC_HD__DFXTP_1_0",
+                "cell": "SKY130_FD_SC_HD__DFXTP_1"
+              },
+              {
+                "circuit": "BASEBAND_TOP",
+                "instance": "SKY130_FD_SC_HD__INV_1_0",
+                "cell": "SKY130_FD_SC_HD__INV_1"
+              }
+            ],
+            "instances_truncated": false
+          }
+        ]
+      }
+    ],
+    "finding_count": 1,
+    "substrate_pin_method": {
+      "method": "flat-device-bulk",
+      "pins": [
+        "VNB"
+      ]
+    }
+  },
+  "body_verification": {
+    "status": "unchecked",
+    "reason": "no MOS device was eligible for the body check: the layout's top circuit extracted no 'nfet' or 'pfet' device, under either the deck's generic class names or their compare_mos_flavour-suffixed variants (e.g. 'nfet__<flavour>'), so there was no body terminal to inspect and this run verified nothing about the device bodies",
+    "device_classes": [],
+    "device_count": 0,
+    "inspected_count": 0,
+    "findings": [],
+    "finding_count": 0
+  },
+  "top_level_pin_anchoring": {
+    "enabled": true,
+    "anchored_pin_count": 5
+  },
+  "device_parameter_coverage": [],
+  "mismatches_omitted": false,
+  "layout_checkpoint": {
+    "requested": true,
+    "resumed": true,
+    "path": {
+      "path": "flow/lvs/.klt/lvs/baseband_top.spice",
+      "scope": "repo"
+    },
+    "written_by": {
+      "klt_version": "0.10.15",
+      "klayout_version": "0.30.14"
+    },
+    "reason": null
+  },
+  "mismatch_count": 2,
+  "error_count": 0,
+  "category_counts": {
+    "topology.power_only_pruned": 1,
+    "topology.top_level_pins_anchored": 1
+  },
+  "category_error_counts": {},
+  "counts": {
+    "nets": {
+      "layout": 8,
+      "reference": 5,
+      "matched": 21
+    },
+    "devices": {
+      "layout": 0,
+      "reference": 0,
+      "matched": 0
+    },
+    "pins": {
+      "layout": 8,
+      "reference": 5,
+      "matched": 21
+    }
+  },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [
+      "VSUBS"
+    ],
+    "layout_only_pins": [
+      "VDD",
+      "VSS"
+    ],
+    "layout_only_pins_count": 2,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [
+    {
+      "datatype": 16,
+      "layer": 64,
+      "shapes": 2
+    },
+    {
+      "datatype": 59,
+      "layer": 64,
+      "shapes": 2
+    },
+    {
+      "datatype": 16,
+      "layer": 67,
+      "shapes": 6
+    },
+    {
+      "datatype": 16,
+      "layer": 68,
+      "shapes": 6
+    },
+    {
+      "datatype": 4,
+      "layer": 81,
+      "shapes": 3
+    },
+    {
+      "datatype": 44,
+      "layer": 83,
+      "shapes": 3
+    },
+    {
+      "datatype": 20,
+      "layer": 95,
+      "shapes": 2
+    },
+    {
+      "datatype": 16,
+      "layer": 122,
+      "shapes": 2
+    },
+    {
+      "datatype": 0,
+      "layer": 236,
+      "shapes": 2
+    }
+  ],
+  "warnings": [],
+  "device_classes": [
+    "nfet",
+    "pfet",
+    "pnp",
+    "sky130_fd_pr__model__cap_mim",
+    "sky130_fd_pr__model__cap_mim_m4",
+    "resistor",
+    "diode_pw2nd_05v5",
+    "diode_pw2nd_05v5_lvt",
+    "diode_pw2nd_05v5_nvt",
+    "diode_pw2nd_11v0",
+    "diode_pd2nw_05v5",
+    "diode_pd2nw_05v5_lvt",
+    "diode_pd2nw_05v5_hvt",
+    "diode_pd2nw_11v0",
+    "inductor",
+    "inductor3"
+  ],
+  "environment": {
+    "engine": "klayout",
+    "engine_version": "0.30.14",
+    "netgen_binary": null,
+    "layout_sha256": "12f0aba6e0536b66353c171474a747f3f4216e3d2612c341d0c86cd96510bf2d",
+    "reference_sha256": "2dec11e38925d584495996893186975affb99046653824fd85e92a8628109315",
+    "extracted_netlist": {
+      "path": "flow/lvs/.klt/lvs/baseband_top.spice",
+      "scope": "repo"
+    }
+  },
+  "provenance": {
+    "klt_version": "0.10.15",
+    "klt_git_commit": "1b91a1d15f443eec46f0f42506c2b3ff4dcd9fcf",
+    "klt_reinstall_spec": "klayout-tools==0.10.15",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "PDK_ROOT environment variable",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "ambiguous_sources": [
+        "search root: ~/.volare"
+      ],
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:50:02Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sky130",
+      "content_hash": "sha256:35f4e081620dbf5416ec0cdc3982552344c33d7a28a6c2027a001d6ff79a99e8",
+      "released": true
+    },
+    "input": {
+      "content_hash": "sha256:12f0aba6e0536b66353c171474a747f3f4216e3d2612c341d0c86cd96510bf2d",
+      "role": "layout"
+    },
+    "klayout_version_mismatch": false,
+    "pin_order_sources": [
+      {
+        "library": "sky130_fd_sc_hd",
+        "path": "$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cells": 437,
+        "sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3"
+      }
+    ]
+  },
+  "mismatches": [
+    {
+      "category": "topology.power_only_pruned",
+      "severity": "warning",
+      "description": "removed layout-side circuit(s) whose every declared pin is a power/ground pin of the reference library (a pin the library declares but the gate-level-Verilog reference never carries), and every instance of them, before comparing -- 1 circuit(s): SKY130_FD_SC_HD__TAPVPWRVGND_1 (see docs/cli/lvs.md, \"topology.power_only_pruned\")",
+      "side": "layout",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology.top_level_pins_anchored",
+      "severity": "warning",
+      "description": "5 top-level pin name(s) declared on both sides were anchored by name before comparing (options.anchor_top_level_pins): each one's layout net is asserted to match the reference net of the same-named pin, which the comparer's own topology-only net pairing does not otherwise require. Without it, two boundary nets with identical topology (e.g. two bits of a black-box macro's bus) are interchangeable and a swap between them compares clean -- see docs/cli/lvs.md, \"Top-level pin anchoring\"",
+      "side": "both",
+      "net": null,
+      "device": null,
+      "property": null,
+      "details": {
+        "pins": [
+          "A",
+          "CLK",
+          "D",
+          "Q",
+          "Y"
+        ],
+        "pin_count": 5,
+        "pins_truncated": false,
+        "layout_only_pins": [
+          "VDD",
+          "VSS",
+          "VSUBS"
+        ],
+        "layout_only_pin_count": 3,
+        "layout_only_pins_truncated": false
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    }
+  ],
+  "net_correspondence_omitted": false,
+  "net_correspondence_count": 21,
+  "net_correspondence": [
+    {
+      "layout": "VDD",
+      "layout_id": 13,
+      "layout_structural_id": null,
+      "layout_circuit": "BASEBAND_TOP",
+      "layout_anchor": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VGND",
+      "layout_id": 3,
+      "layout_structural_id": null,
+      "layout_circuit": "SKY130_FD_SC_HD__DFXTP_1",
+      "layout_anchor": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VGND",
+      "layout_id": 8,
+      "layout_structural_id": null,
+      "layout_circuit": "SKY130_FD_SC_HD__INV_1",
+      "layout_anchor": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VNB",
+      "layout_id": 4,
+      "layout_structural_id": null,
+      "layout_circuit": "SKY130_FD_SC_HD__DFXTP_1",
+      "layout_anchor": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VNB",
+      "layout_id": 9,
+      "layout_structural_id": null,
+      "layout_circuit": "SKY130_FD_SC_HD__INV_1",
+      "layout_anchor": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VPB",
+      "layout_id": 5,
+      "layout_structural_id": null,
+      "layout_circuit": "SKY130_FD_SC_HD__DFXTP_1",
+      "layout_anchor": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VPB",
+      "layout_id": 10,
+      "layout_structural_id": null,
+      "layout_circuit": "SKY130_FD_SC_HD__INV_1",
+      "layout_anchor": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VPWR",
+      "layout_id": 6,
+      "layout_structural_id": null,
+      "layout_circuit": "SKY130_FD_SC_HD__DFXTP_1",
+      "layout_anchor": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VPWR",
+      "layout_id": 11,
+      "layout_structural_id": null,
+      "layout_circuit": "SKY130_FD_SC_HD__INV_1",
+      "layout_anchor": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 14,
+      "layout_structural_id": null,
+      "layout_circuit": "BASEBAND_TOP",
+      "layout_anchor": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "VSUBS",
+      "layout_id": 19,
+      "layout_structural_id": null,
+      "layout_circuit": "BASEBAND_TOP",
+      "layout_anchor": null,
+      "reference": null,
+      "reference_id": null,
+      "reference_structural_id": null,
+      "reference_circuit": null,
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": true
+    },
+    {
+      "layout": "A",
+      "layout_id": 7,
+      "layout_structural_id": null,
+      "layout_circuit": "SKY130_FD_SC_HD__INV_1",
+      "layout_anchor": null,
+      "reference": "A",
+      "reference_id": 3,
+      "reference_structural_id": null,
+      "reference_circuit": "SKY130_FD_SC_HD__INV_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "A",
+      "layout_id": 15,
+      "layout_structural_id": null,
+      "layout_circuit": "BASEBAND_TOP",
+      "layout_anchor": null,
+      "reference": "A",
+      "reference_id": 5,
+      "reference_structural_id": null,
+      "reference_circuit": "BASEBAND_TOP",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "CLK",
+      "layout_id": 0,
+      "layout_structural_id": null,
+      "layout_circuit": "SKY130_FD_SC_HD__DFXTP_1",
+      "layout_anchor": null,
+      "reference": "CLK",
+      "reference_id": 0,
+      "reference_structural_id": null,
+      "reference_circuit": "SKY130_FD_SC_HD__DFXTP_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "CLK",
+      "layout_id": 16,
+      "layout_structural_id": null,
+      "layout_circuit": "BASEBAND_TOP",
+      "layout_anchor": null,
+      "reference": "CLK",
+      "reference_id": 7,
+      "reference_structural_id": null,
+      "reference_circuit": "BASEBAND_TOP",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "D",
+      "layout_id": 1,
+      "layout_structural_id": null,
+      "layout_circuit": "SKY130_FD_SC_HD__DFXTP_1",
+      "layout_anchor": null,
+      "reference": "D",
+      "reference_id": 1,
+      "reference_structural_id": null,
+      "reference_circuit": "SKY130_FD_SC_HD__DFXTP_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "D",
+      "layout_id": 17,
+      "layout_structural_id": null,
+      "layout_circuit": "BASEBAND_TOP",
+      "layout_anchor": null,
+      "reference": "D",
+      "reference_id": 6,
+      "reference_structural_id": null,
+      "reference_circuit": "BASEBAND_TOP",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Q",
+      "layout_id": 2,
+      "layout_structural_id": null,
+      "layout_circuit": "SKY130_FD_SC_HD__DFXTP_1",
+      "layout_anchor": null,
+      "reference": "Q",
+      "reference_id": 2,
+      "reference_structural_id": null,
+      "reference_circuit": "SKY130_FD_SC_HD__DFXTP_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Q",
+      "layout_id": 18,
+      "layout_structural_id": null,
+      "layout_circuit": "BASEBAND_TOP",
+      "layout_anchor": null,
+      "reference": "Q",
+      "reference_id": 9,
+      "reference_structural_id": null,
+      "reference_circuit": "BASEBAND_TOP",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Y",
+      "layout_id": 12,
+      "layout_structural_id": null,
+      "layout_circuit": "SKY130_FD_SC_HD__INV_1",
+      "layout_anchor": null,
+      "reference": "Y",
+      "reference_id": 4,
+      "reference_structural_id": null,
+      "reference_circuit": "SKY130_FD_SC_HD__INV_1",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    },
+    {
+      "layout": "Y",
+      "layout_id": 20,
+      "layout_structural_id": null,
+      "layout_circuit": "BASEBAND_TOP",
+      "layout_anchor": null,
+      "reference": "Y",
+      "reference_id": 8,
+      "reference_structural_id": null,
+      "reference_circuit": "BASEBAND_TOP",
+      "reference_anchor": null,
+      "pin": true,
+      "heuristic": false
+    }
+  ],
+  "device_correspondence": [],
+  "timing": {
+    "stages": {
+      "reference_conversion": 0.158,
+      "read_layout": 0.009,
+      "l2n_extract_netlist": 0.037,
+      "region_preparation": 0.015,
+      "netlist_postprocess": 0.071,
+      "device_extraction": 0.0,
+      "diagnostics": 0.0,
+      "unsupported_devices": 0.0,
+      "unmodeled_marker_diagnostic": 0.0,
+      "reference_preparation": 1.321,
+      "netlist_preparation": 0.0,
+      "compare": 0.011
+    },
+    "total_seconds": 1.8,
+    "unattributed_seconds": 0.178
+  }
+}

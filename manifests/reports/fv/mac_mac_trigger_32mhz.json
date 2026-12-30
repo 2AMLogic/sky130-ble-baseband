@@ -13,31 +13,31 @@
       "name": "fire_offset_constant_across_compare_values",
       "status": "passed",
       "sim_time_ns": 52975.0,
-      "real_time_s": 0.4274024963378906
+      "real_time_s": 0.6657705307006836
     },
     {
       "name": "tick_is_one_microsecond",
       "status": "passed",
       "sim_time_ns": 1635.0,
-      "real_time_s": 0.005926847457885742
+      "real_time_s": 0.008622884750366211
     },
     {
       "name": "tx_and_rx_modes_and_disarm",
       "status": "passed",
       "sim_time_ns": 5210.0,
-      "real_time_s": 0.022787094116210938
+      "real_time_s": 0.035369873046875
     },
     {
       "name": "cancel_wins_and_no_fire",
       "status": "passed",
       "sim_time_ns": 3895.0,
-      "real_time_s": 0.014168024063110352
+      "real_time_s": 0.030148029327392578
     },
     {
       "name": "random_compares",
       "status": "passed",
       "sim_time_ns": 60335.0,
-      "real_time_s": 0.42096805572509766
+      "real_time_s": 0.7390093803405762
     }
   ],
   "coverage": null,
@@ -50,12 +50,12 @@
     "results_xml": {
       "path": "flow/build/fv/mac_mac_trigger_32mhz/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:9a5329030f61bfadcf1ff3f6e84019935803ac8f172b529ded08987515b62f0a"
+      "sha256": "sha256:0d7f70180baeb2b7ac5293589e90123c480d0e5c816a8dd19941e7d27d3ff0aa"
     },
     "test_log": {
       "path": "flow/build/fv/mac_mac_trigger_32mhz/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:c7220bc61dc20a535bf29688bc18e6f1a708a025f3e6f0e14636d97682db036b"
+      "sha256": "sha256:fc49a173fa58a2be235e565853f447728e75bdf21315c0bd322033de8ff1239f"
     },
     "build_log": {
       "path": "flow/build/fv/mac_mac_trigger_32mhz/build_icarus.log",
@@ -72,6 +72,7 @@
     },
     "plusargs": [],
     "initial_state": null,
+    "runs": null,
     "sdf": null,
     "sources": [
       {
@@ -112,15 +113,15 @@
     ]
   },
   "provenance": {
-    "klt_version": "0.10.0",
-    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
-    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klt_version": "0.10.15",
+    "klt_git_commit": "1b91a1d15f443eec46f0f42506c2b3ff4dcd9fcf",
+    "klt_reinstall_spec": "klayout-tools==0.10.15",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
     "input": {
       "role": "source",
-      "content_hash": "sha256:a8e6c3b77e4dc641324ae27cbbbbe6744fa8fc4c5ae28862769bc886f7d98af4"
+      "content_hash": "sha256:3b2cbbc28ef735e2fc2fb8ea85c5cb48e9a31bf0d4bad96d7619b3391b01befd"
     },
     "request_sha256": "e591c15b85ba2db02bc34a534869de1223b1b811b639336e2517681eb983c447"
   }

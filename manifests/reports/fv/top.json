@@ -13,61 +13,61 @@
       "name": "top_le1m_tx",
       "status": "passed",
       "sim_time_ns": 51125.0,
-      "real_time_s": 1.4967842102050781
+      "real_time_s": 0.8605692386627197
     },
     {
       "name": "top_oqpsk_tx",
       "status": "passed",
       "sim_time_ns": 766565.0,
-      "real_time_s": 25.19764494895935
+      "real_time_s": 13.731947898864746
     },
     {
       "name": "top_oqpsk_tx_underflow",
       "status": "passed",
       "sim_time_ns": 1247985.0,
-      "real_time_s": 34.46532893180847
+      "real_time_s": 15.666701793670654
     },
     {
       "name": "top_le1m_rx",
       "status": "passed",
       "sim_time_ns": 120225.0,
-      "real_time_s": 7.706146478652954
+      "real_time_s": 3.2301313877105713
     },
     {
       "name": "top_oqpsk_rx",
       "status": "passed",
       "sim_time_ns": 281215.0,
-      "real_time_s": 20.903881788253784
+      "real_time_s": 9.90717625617981
     },
     {
       "name": "top_rx_phy_switch",
       "status": "passed",
       "sim_time_ns": 500685.0,
-      "real_time_s": 32.686832427978516
+      "real_time_s": 18.96216106414795
     },
     {
       "name": "top_oqpsk_auto_ack",
       "status": "passed",
       "sim_time_ns": 402185.0,
-      "real_time_s": 21.704928874969482
+      "real_time_s": 14.13132619857788
     },
     {
       "name": "top_oqpsk_filter_reject_dropped",
       "status": "passed",
       "sim_time_ns": 532845.0,
-      "real_time_s": 36.99065971374512
+      "real_time_s": 26.30099058151245
     },
     {
       "name": "top_le1m_addr_filter",
       "status": "passed",
       "sim_time_ns": 607595.0000000005,
-      "real_time_s": 39.095489263534546
+      "real_time_s": 22.9769549369812
     },
     {
       "name": "top_le1m_response",
       "status": "passed",
       "sim_time_ns": 168985.0,
-      "real_time_s": 7.922264337539673
+      "real_time_s": 4.8184216022491455
     }
   ],
   "coverage": null,
@@ -80,12 +80,12 @@
     "results_xml": {
       "path": "flow/build/fv/top/results_icarus.xml",
       "scope": "repo",
-      "sha256": "sha256:1fe8aebc5fd924a01d477f8671578dd0747de1b19e79fd4348e91f9df696e4ca"
+      "sha256": "sha256:f9249141f8bd814f0fc12ac90df50b73a01b226504502b2fbbdf60a3b4377afc"
     },
     "test_log": {
       "path": "flow/build/fv/top/test_icarus.log",
       "scope": "repo",
-      "sha256": "sha256:14c1f40402ed14fe31e799115335b97bcc465850fa74237338134a427c0f1dea"
+      "sha256": "sha256:b19dac2da4b44c6187166d4ed8f4ccb591faab5a32b79358143c894e2f105b92"
     },
     "build_log": {
       "path": "flow/build/fv/top/build_icarus.log",
@@ -98,6 +98,7 @@
     "parameters": {},
     "plusargs": [],
     "initial_state": null,
+    "runs": null,
     "sdf": null,
     "sources": [
       {
@@ -298,15 +299,15 @@
     ]
   },
   "provenance": {
-    "klt_version": "0.10.0",
-    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
-    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klt_version": "0.10.15",
+    "klt_git_commit": "1b91a1d15f443eec46f0f42506c2b3ff4dcd9fcf",
+    "klt_reinstall_spec": "klayout-tools==0.10.15",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
     "input": {
       "role": "source",
-      "content_hash": "sha256:6ead58d0dd5e8a1a9d64b12bf245a2fbebde7cd6b8ff8d1028b6b9540a2fba06"
+      "content_hash": "sha256:83fdf95ba160666dccb8105f3a707e91da67fd2e9157ac4a8fb2a0131e623acc"
     },
     "request_sha256": "f5b1622c718d5906a5efb9a9009fb786f3f9dd6e917c85d733da7830a92322c2"
   }

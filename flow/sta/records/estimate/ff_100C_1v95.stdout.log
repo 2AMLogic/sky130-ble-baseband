@@ -2,12 +2,52 @@ OpenROAD 26Q3-1510-g6cb3f2b704
 Features included (+) or not (-): +GPU +GUI +Python
 This program is licensed under the BSD-3 license. See the LICENSE file for details.
 Components of this program may be licensed under more restrictive licenses which must be honored.
-[INFO ODB-0227] LEF file: /home/loom/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef, created 14 layers, 25 vias
+[INFO ODB-0227] LEF file: /home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/techlef/sky130_fd_sc_hd__nom.tlef, created 14 layers, 25 vias
 [WARNING ODB-0220] WARNING (LEFPARS-2008): NOWIREEXTENSIONATPIN statement is obsolete in version 5.6 or later.
-The NOWIREEXTENSIONATPIN statement will be ignored. See file /home/loom/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef at line 2.
+The NOWIREEXTENSIONATPIN statement will be ignored. See file /home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef at line 2.
 
-[INFO ODB-0227] LEF file: /home/loom/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef, created 437 library cells
+[INFO ODB-0227] LEF file: /home/ubuntu/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef, created 437 library cells
 KLT_WIRE_LOAD_SESSION 26Q3-1510-g6cb3f2b704
+===KLT_STA_POWER_GROUPS_BEGIN===
+{
+  "Sequential": {
+    "internal": 3.61e-02,
+    "switching": 2.15e-06,
+    "leakage": 5.81e-04,
+    "total": 3.67e-02
+  },
+  "Combinational": {
+    "internal": 1.33e-04,
+    "switching": 1.71e-04,
+    "leakage": 6.80e-04,
+    "total": 9.83e-04
+  },
+  "Clock": {
+    "internal": 8.13e-03,
+    "switching": 8.03e-03,
+    "leakage": 6.82e-05,
+    "total": 1.62e-02
+  },
+  "Macro": {
+    "internal": 0.00e+00,
+    "switching": 0.00e+00,
+    "leakage": 0.00e+00,
+    "total": 0.00e+00
+  },
+  "Pad": {
+    "internal": 0.00e+00,
+    "switching": 0.00e+00,
+    "leakage": 0.00e+00,
+    "total": 0.00e+00
+  },
+  "Total": {
+    "internal": 4.44e-02,
+    "switching": 8.21e-03,
+    "leakage": 1.33e-03,
+    "total": 5.39e-02
+  }
+}
+===KLT_STA_POWER_GROUPS_END===
 ===KLT_STA_SETUP_VIOLATIONS_BEGIN===
 No paths found.
 
@@ -22,7 +62,138 @@ PATH	max	setup	1.801874205398235e-8	u_oq_be/u_corr/_52940_/Q	u_oq_be/u_corr/_526
 PATH	min	removal	1.4721934782357948e-10	u_host/_8_/Q	u_host/u_irq/_186_/RESET_B
 PATH	min	hold	2.0099602537904104e-10	u_rx_cordic/_10647_/Q	u_rx_cordic/_10644_/D
 ===KLT_STA_WORST_PATHS_END===
+===KLT_STA_REGISTER_NETS_BEGIN===
+NET	u_host/_8_/Q	u_host/rst_n
+NET	u_host/u_irq/_193_/RESET_B	u_host/int_raw[2]
+NET	u_oq_be/u_corr/_52940_/Q	u_oq_be/u_corr/_53753_[0]
+NET	u_oq_be/u_corr/_52609_/D	u_oq_be/u_corr/_53701_[0]
+NET	u_host/u_irq/_186_/RESET_B	u_host/int_enable[5]
+NET	u_rx_cordic/_10647_/Q	u_rx_cordic/a2[13]
+NET	u_rx_cordic/_10644_/D	u_rx_cordic/sa2_hi[13]
+===KLT_STA_REGISTER_NETS_END===
+===KLT_STA_MAX_SLEW_BEGIN===
+KLT_ELECTRICAL_OK
+===KLT_STA_MAX_SLEW_END===
+===KLT_STA_MAX_SLEW_CENSUS_BEGIN===
+KLT_LIMIT_CENSUS population=441108 limited=408409 unlimited=145 skipped=32554
+KLT_LIMIT_UNLIMITED PENABLE
+KLT_LIMIT_UNLIMITED PREADY
+KLT_LIMIT_UNLIMITED PSEL
+KLT_LIMIT_UNLIMITED PSLVERR
+KLT_LIMIT_UNLIMITED PWRITE
+KLT_LIMIT_CENSUS_OK
+===KLT_STA_MAX_SLEW_CENSUS_END===
+===KLT_STA_MAX_CAP_BEGIN===
+KLT_ELECTRICAL_OK
+===KLT_STA_MAX_CAP_END===
+===KLT_STA_MAX_CAP_CENSUS_BEGIN===
+KLT_LIMIT_CENSUS population=441108 limited=124670 unlimited=72 skipped=316366
+KLT_LIMIT_UNLIMITED PENABLE
+KLT_LIMIT_UNLIMITED PSEL
+KLT_LIMIT_UNLIMITED PWRITE
+KLT_LIMIT_UNLIMITED agc_settled
+KLT_LIMIT_UNLIMITED fe_ready
+KLT_LIMIT_CENSUS_OK
+===KLT_STA_MAX_CAP_CENSUS_END===
+===KLT_STA_MIN_PULSE_BEGIN===
+KLT_ELECTRICAL_OK
+===KLT_STA_MIN_PULSE_END===
+===KLT_STA_MIN_PULSE_CENSUS_BEGIN===
+KLT_LIMIT_CENSUS population=47164 limited=42070 unlimited=5094 skipped=0
+KLT_LIMIT_UNLIMITED ANTENNA_17/DIODE (low)
+KLT_LIMIT_UNLIMITED ANTENNA_17/DIODE (high)
+KLT_LIMIT_UNLIMITED ANTENNA_18/DIODE (low)
+KLT_LIMIT_UNLIMITED ANTENNA_18/DIODE (high)
+KLT_LIMIT_UNLIMITED ANTENNA_19/DIODE (low)
+KLT_LIMIT_CENSUS_OK
+===KLT_STA_MIN_PULSE_CENSUS_END===
+===KLT_STA_MIN_PERIOD_BEGIN===
+KLT_ELECTRICAL_OK
+===KLT_STA_MIN_PERIOD_END===
+===KLT_STA_MIN_PERIOD_CENSUS_BEGIN===
+KLT_LIMIT_CENSUS population=23582 limited=0 unlimited=23582 skipped=0
+KLT_LIMIT_UNLIMITED ANTENNA_17/DIODE
+KLT_LIMIT_UNLIMITED ANTENNA_18/DIODE
+KLT_LIMIT_UNLIMITED ANTENNA_19/DIODE
+KLT_LIMIT_UNLIMITED ANTENNA_20/DIODE
+KLT_LIMIT_UNLIMITED ANTENNA_21/DIODE
+KLT_LIMIT_CENSUS_OK
+===KLT_STA_MIN_PERIOD_CENSUS_END===
 ===KLT_STA_CONSTRAINT_COMPLETENESS_BEGIN===
+CHECK	input_ports_hex	73
+ITEM	input_ports_hex	50414444525b305d
+ITEM	input_ports_hex	50414444525b31305d
+ITEM	input_ports_hex	50414444525b31315d
+ITEM	input_ports_hex	50414444525b315d
+ITEM	input_ports_hex	50414444525b325d
+ITEM	input_ports_hex	50414444525b335d
+ITEM	input_ports_hex	50414444525b345d
+ITEM	input_ports_hex	50414444525b355d
+ITEM	input_ports_hex	50414444525b365d
+ITEM	input_ports_hex	50414444525b375d
+ITEM	input_ports_hex	50414444525b385d
+ITEM	input_ports_hex	50414444525b395d
+ITEM	input_ports_hex	50454e41424c45
+ITEM	input_ports_hex	5053454c
+ITEM	input_ports_hex	50535452425b305d
+ITEM	input_ports_hex	50535452425b315d
+ITEM	input_ports_hex	50535452425b325d
+ITEM	input_ports_hex	50535452425b335d
+ITEM	input_ports_hex	5057444154415b305d
+ITEM	input_ports_hex	5057444154415b31305d
+ITEM	input_ports_hex	5057444154415b31315d
+ITEM	input_ports_hex	5057444154415b31325d
+ITEM	input_ports_hex	5057444154415b31335d
+ITEM	input_ports_hex	5057444154415b31345d
+ITEM	input_ports_hex	5057444154415b31355d
+ITEM	input_ports_hex	5057444154415b31365d
+ITEM	input_ports_hex	5057444154415b31375d
+ITEM	input_ports_hex	5057444154415b31385d
+ITEM	input_ports_hex	5057444154415b31395d
+ITEM	input_ports_hex	5057444154415b315d
+ITEM	input_ports_hex	5057444154415b32305d
+ITEM	input_ports_hex	5057444154415b32315d
+ITEM	input_ports_hex	5057444154415b32325d
+ITEM	input_ports_hex	5057444154415b32335d
+ITEM	input_ports_hex	5057444154415b32345d
+ITEM	input_ports_hex	5057444154415b32355d
+ITEM	input_ports_hex	5057444154415b32365d
+ITEM	input_ports_hex	5057444154415b32375d
+ITEM	input_ports_hex	5057444154415b32385d
+ITEM	input_ports_hex	5057444154415b32395d
+ITEM	input_ports_hex	5057444154415b325d
+ITEM	input_ports_hex	5057444154415b33305d
+ITEM	input_ports_hex	5057444154415b33315d
+ITEM	input_ports_hex	5057444154415b335d
+ITEM	input_ports_hex	5057444154415b345d
+ITEM	input_ports_hex	5057444154415b355d
+ITEM	input_ports_hex	5057444154415b365d
+ITEM	input_ports_hex	5057444154415b375d
+ITEM	input_ports_hex	5057444154415b385d
+ITEM	input_ports_hex	5057444154415b395d
+ITEM	input_ports_hex	505752495445
+ITEM	input_ports_hex	6167635f736574746c6564
+ITEM	input_ports_hex	636c6b
+ITEM	input_ports_hex	66655f7265616479
+ITEM	input_ports_hex	7273745f6e
+ITEM	input_ports_hex	72785f695b305d
+ITEM	input_ports_hex	72785f695b315d
+ITEM	input_ports_hex	72785f695b325d
+ITEM	input_ports_hex	72785f695b335d
+ITEM	input_ports_hex	72785f695b345d
+ITEM	input_ports_hex	72785f695b355d
+ITEM	input_ports_hex	72785f695b365d
+ITEM	input_ports_hex	72785f695b375d
+ITEM	input_ports_hex	72785f715b305d
+ITEM	input_ports_hex	72785f715b315d
+ITEM	input_ports_hex	72785f715b325d
+ITEM	input_ports_hex	72785f715b335d
+ITEM	input_ports_hex	72785f715b345d
+ITEM	input_ports_hex	72785f715b355d
+ITEM	input_ports_hex	72785f715b365d
+ITEM	input_ports_hex	72785f715b375d
+ITEM	input_ports_hex	72785f736174
+ITEM	input_ports_hex	72785f76616c6964
 CHECK	unconstrained_endpoints	2376
 ITEM	unconstrained_endpoints	PRDATA[0]
 ITEM	unconstrained_endpoints	PRDATA[10]
