@@ -29,6 +29,7 @@ case "$1" in
 esac
 """)
     driver.chmod(0o755)
+    shutil.copy2(ROOT / "flow/declare_inputs.sh", repo / "flow")
     submitter = tmp_path / "2am/infra/aws/repo-script-submit.py"
     submitter.parent.mkdir(parents=True)
     return repo, submitter
@@ -45,7 +46,7 @@ def test_submit_stages_tracked_source_and_receipt_input(batch_checkout, monkeypa
     options = {"resume_extract": True} if checkpoint in ("restore", "missing_sidecar") else {}
     (repo / "flow/lvs/request.json").write_text(json.dumps({"options": options}))
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-    subprocess.run(["git", "add", "flow/lvs"], cwd=repo, check=True)
+    subprocess.run(["git", "add", "flow"], cwd=repo, check=True)
     subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                     "commit", "-qm", "fixture"], cwd=repo, check=True)
     submitter.write_text("""import sys
@@ -72,6 +73,7 @@ Path("submitted").write_text(sys.argv[sys.argv.index("--tarball") + 1])
     result.check_returncode()
     with tarfile.open(repo / (repo / "submitted").read_text()) as archive:
         assert archive.extractfile("flow/lvs/run.sh").read() == (repo / "flow/lvs/run.sh").read_bytes()
+        assert archive.extractfile("flow/declare_inputs.sh").read() == (repo / "flow/declare_inputs.sh").read_bytes()
         assert archive.extractfile("flow/build/pnr/out/baseband_top.v").read() == b"netlist\n"
         if checkpoint == "restore":
             assert archive.extractfile(str(spice)).read() == b"extraction"

@@ -284,7 +284,8 @@ def worker(tree, monkeypatch):
 
     # Exercise the normal export entry point with a small route and stand-in engine.
     for path in ("verification/fv/export_sdf.py", "verification/fv/check_post_layout.py",
-                 "verification/fv/envelope_check.py", "flow/pnr/pdk_check.py"):
+                 "verification/fv/envelope_check.py", "flow/pnr/pdk_check.py",
+                 "flow/declare_inputs.sh"):
         _write(tree, path, (REPO / path).read_bytes())
     pins = chk.flow_pins()
     pdk = tree / "pdk" / pins["PDK_VARIANT"]

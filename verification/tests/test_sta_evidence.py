@@ -385,7 +385,7 @@ def sta_checkout(tmp_path):
     shutil.copytree(ROOT / sta_check.REPORTS, tmp_path / sta_check.REPORTS)
     manifest = Path("manifests/sky130-ble-baseband.json")
     shutil.copy2(ROOT / manifest, tmp_path / manifest)
-    for path in ("flow/pnr", "flow/versions.mk", ".github", "verification", "Makefile"):
+    for path in ("flow/pnr", "flow/versions.mk", "flow/declare_inputs.sh", ".github", "verification", "Makefile"):
         (tmp_path / path).symlink_to(ROOT / path)
     return tmp_path
 
@@ -520,7 +520,7 @@ def sta_replay_checkout(sta_checkout):
         link = checkout / path
         link.unlink()
         shutil.copytree(ROOT / path, link, ignore=shutil.ignore_patterns("__pycache__"))
-    for path in ("flow/versions.mk", "Makefile"):
+    for path in ("flow/versions.mk", "flow/declare_inputs.sh", "Makefile"):
         link = checkout / path
         link.unlink()
         shutil.copy2(ROOT / path, link)
@@ -673,6 +673,8 @@ def test_successful_record_survives_other_geometry_failure(sta_replay_checkout):
     assert record["flow"] == success_execution["flow"]
     assert record["flow"]["head"] == run_head
     assert record["flow"]["files"]["flow/sta/run.sh"] == hashlib.sha256(driver_bytes).hexdigest()
+    assert record["flow"]["files"]["flow/declare_inputs.sh"] == hashlib.sha256(
+        (checkout / "flow/declare_inputs.sh").read_bytes()).hexdigest()
     assert record["started_utc"] == success_execution["started_utc"]
     for corner in record["corners"]:
         for file in corner["engine_log"].values():

@@ -88,7 +88,8 @@ def _flow():
     return {"head": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain")),
             "host": os.uname().nodename,
             "files": {name: _sha256(ROOT / name) for name in
-                      ("flow/sta/run.sh", "flow/sta/publish.py", "flow/sta/sta_check.py", "flow/sta/liberties.py")}}
+                      ("flow/sta/run.sh", "flow/sta/publish.py", "flow/sta/sta_check.py", "flow/sta/liberties.py",
+                       "flow/declare_inputs.sh")}}
 
 
 def execution_metadata(pin, openroad):

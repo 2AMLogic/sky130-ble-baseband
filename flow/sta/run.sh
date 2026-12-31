@@ -73,27 +73,11 @@ pins() {
     echo "pins OK: openroad $version, $VARIANT $(mk PDK_REV), six Liberty files as $LIBERTIES records"
 }
 
-# klt 0.10.15 reports a git-ignored input as external, with no path
-# (klayout-tools#9460), and nothing could then name or re-hash it. An
-# intent-to-add entry makes the receipt-verified scratch input a repository
-# path without committing it. It goes in a copy of the index private to this
-# run: the STA and LVS drivers declare the same netlist under separate locks,
-# and the checkout's index may hold entries staged by whoever runs this.
-declare_inputs() {
-    local index
-    index=$(git rev-parse --path-format=absolute --git-path index)
-    RUN_INDEX=$(mktemp -d)
-    trap 'rm -rf -- "$RUN_INDEX"' EXIT
-    # -p: a newer index mtime would hide same-second edits from git.
-    if [ -f "$index" ]; then cp -p -- "$index" "$RUN_INDEX/index"; fi
-    export GIT_INDEX_FILE="$RUN_INDEX/index"
-    git add --force --intent-to-add -- "$@"
-}
-
 run() { # <stem>
     local stem=$1 request request_sha rc=0 failed="$SCRATCH/$1.failed" completed="$SCRATCH/$1.completed"
     local execution="$SCRATCH/$1.execution.json"
     request=$(request_of "$stem")
+    . flow/declare_inputs.sh
     mkdir -p "$SCRATCH"
     # klt writes both requests' sessions beside the requests. Serialize runs
     # with publication until the current run has its own transcripts.

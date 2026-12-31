@@ -127,23 +127,6 @@ new_invocation() {
     echo "$dir"
 }
 
-# klt 0.10.15 reports a git-ignored input as external, with no path
-# (klayout-tools#9460), and the report could then not be published. An
-# intent-to-add entry makes each scratch input a repository path without
-# committing it. The entries go in a copy of the index kept in the invocation
-# directory: the STA and LVS drivers declare the same netlist under separate
-# locks, and the checkout's index may hold entries staged by whoever runs this.
-# Arguments: <invocation dir> <path>...
-declare_inputs() {
-    local index private=$PWD/$1/git-index
-    shift
-    index=$(git rev-parse --path-format=absolute --git-path index)
-    # -p: a newer index mtime would hide same-second edits from git.
-    if [ -f "$index" ]; then cp -p -- "$index" "$private"; fi
-    export GIT_INDEX_FILE="$private"
-    git add --force --intent-to-add -- "$@"
-}
-
 # The files every post-layout request reads as sources.
 GL_SOURCES=("$NETLIST" "$SCRATCH/pdk/primitives.v" "$SCRATCH/pdk/sky130_fd_sc_hd.v")
 
@@ -213,11 +196,12 @@ run_requests() {
 
 run() {
     local dir
+    . flow/declare_inputs.sh
     [ -s "$SCRATCH/sdf_export/export.json" ] || die "no export receipt; run 'run_post_layout.sh sdf' first"
     [ -s "$SDF" ] || die "no SDF at $SDF; run 'run_post_layout.sh sdf' first"
     dir=$(new_invocation run)
     icarus_preflight
-    declare_inputs "$dir" "${GL_SOURCES[@]}" "$SDF"
+    declare_inputs_at "$PWD/$dir/git-index" "${GL_SOURCES[@]}" "$SDF"
     run_requests "$dir" run "$REQUESTS"/*.json
 }
 
@@ -228,6 +212,7 @@ run() {
 # once a minute, the exit status and the input identities.
 pilot() {
     local req=$1 budget=${2:-3600} dir name klt_version
+    . flow/declare_inputs.sh
     [ -s "$SCRATCH/sdf_export/export.json" ] || die "no export receipt; run 'run_post_layout.sh sdf' first"
     [ -s "$SDF" ] || die "no SDF at $SDF; run 'run_post_layout.sh sdf' first"
     [ -f "$req" ] || die "no request $req"
@@ -236,7 +221,7 @@ pilot() {
     icarus_preflight
     klt_version=$(klt --version) || die "cannot run the pinned $KLT_PIN"
     name=$(basename "$req" .json)
-    declare_inputs "$dir" "${GL_SOURCES[@]}" "$SDF"
+    declare_inputs_at "$PWD/$dir/git-index" "${GL_SOURCES[@]}" "$SDF"
     export KLT_PIN COCOTB NUMPY
     export -f run_one klt sha
     exec python3 verification/fv/pilot_post_layout.py "$dir" "$req" "$(expected_exit run "$name")" \
@@ -249,11 +234,12 @@ pilot() {
 # under flow/build/.
 control() {
     local dir
+    . flow/declare_inputs.sh
     [ -s "$NETLIST" ] || die "no netlist at $NETLIST; run 'run_post_layout.sh inputs' first"
     dir=$(new_invocation control)
     icarus_preflight
     mkdir -p "$dir/requests"
-    declare_inputs "$dir" "${GL_SOURCES[@]}"
+    declare_inputs_at "$PWD/$dir/git-index" "${GL_SOURCES[@]}"
     ${PYTHON:-.venv/bin/python} - "$dir" "$@" <<'PY'
 import json, sys
 from pathlib import Path
