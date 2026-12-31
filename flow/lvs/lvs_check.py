@@ -30,9 +30,10 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "flow" / "pnr"), str(ROOT / "verification" / "fv")]
+sys.path[:0] = [str(ROOT / "flow" / "pnr"), str(ROOT / "verification" / "fv"), str(ROOT / "verification")]
 from envelope_check import host_path_problems  # noqa: E402
 from pdk_check import check_identity  # noqa: E402
+from tool_pins import read_klt_pin  # noqa: E402
 
 #: The item-4 policy, as the committed request states it.
 REQUEST = Path("flow/lvs/request.json")
@@ -84,7 +85,10 @@ def _pin(pattern, path):
 
 def klt_pin():
     """The klt build the signoff workflow installs."""
-    return _pin(r"pip install klayout-tools==(\S+)", ".github/workflows/signoff.yml")
+    try:
+        return read_klt_pin(ROOT)
+    except (OSError, ValueError) as exc:
+        _fail(str(exc))
 
 
 KLAYOUT_PIN = _pin(r'^KLAYOUT_PIN="([^"]+)"$', "flow/pnr/run.sh")
@@ -304,8 +308,9 @@ def check(report, request):
         _fail(f"power_connectivity checked {power.get('instance_count')!r} instances")
     provenance = report.get("provenance") or {}
     environment = report.get("environment") or {}
-    if provenance.get("klt_version") != klt_pin():
-        _fail(f"produced by klt {provenance.get('klt_version')!r}, not the signoff pin {klt_pin()}")
+    pin = klt_pin()
+    if provenance.get("klt_version") != pin:
+        _fail(f"produced by klt {provenance.get('klt_version')!r}, not the signoff pin {pin}")
     if provenance.get("klayout_version") != KLAYOUT_PIN or environment.get("engine_version") != KLAYOUT_PIN:
         _fail(f"produced by KLayout {provenance.get('klayout_version')!r} / "
               f"{environment.get('engine_version')!r}, not the pin {KLAYOUT_PIN}")

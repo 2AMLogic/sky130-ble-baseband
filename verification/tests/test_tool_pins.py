@@ -28,6 +28,7 @@ checker sits in the tree to be scanned. One real CLI run
 (`test_repo_pins_match_ci`) keeps the `__main__` entry point covered.
 """
 
+import importlib
 import subprocess
 import sys
 from pathlib import Path
@@ -128,6 +129,30 @@ def test_e_two_pin_lines_in_signoff_fail_naming_cause(tmp_path, capsys):
     assert "2 'pip install klayout-tools==' lines" in r.stderr
     assert "the version CI installs is ambiguous" in r.stderr
     assert "Traceback" not in r.stderr
+
+
+@pytest.mark.parametrize("flow,module_name,reader,label", [
+    ("pnr", "report_check", "_signoff_pin", "place-and-route"),
+    ("sta", "sta_check", "klt_pin", "STA"),
+    ("lvs", "lvs_check", "klt_pin", "LVS"),
+])
+def test_report_reader_uses_its_own_workflow(tmp_path, monkeypatch, flow, module_name, reader, label):
+    monkeypatch.syspath_prepend(SCRIPT.parents[1] / "flow" / flow)
+    checker = importlib.import_module(module_name)
+    monkeypatch.setattr(checker, "ROOT", tmp_path)
+    read_pin = getattr(checker, reader)
+    workflow = tmp_path / tool_pins.SIGNOFF
+    workflow.parent.mkdir(parents=True)
+    prefix = f"ERROR: {label} report: {tool_pins.SIGNOFF}:"
+    for contents, reason in [(None, "missing"), ("", "undefined"), (SIGNOFF_OK * 2, "ambiguous")]:
+        if contents is not None:
+            workflow.write_text(contents)
+        with pytest.raises(SystemExit) as exc:
+            read_pin()
+        assert str(exc.value).startswith(prefix)
+        assert reason in str(exc.value)
+    workflow.write_text(SIGNOFF_OK)
+    assert read_pin() == "0.8.0"
 
 
 def test_f_unpinned_mentions_are_not_flagged(tmp_path, capsys):
