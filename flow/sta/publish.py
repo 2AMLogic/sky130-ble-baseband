@@ -89,7 +89,7 @@ def _flow():
             "host": os.uname().nodename,
             "files": {name: _sha256(ROOT / name) for name in
                       ("flow/sta/run.sh", "flow/sta/publish.py", "flow/sta/sta_check.py", "flow/sta/liberties.py",
-                       "verification/tool_pins.py")}}
+                       "flow/route_artifact.sh", "verification/tool_pins.py")}}
 
 
 def execution_metadata(pin, openroad):

@@ -40,27 +40,10 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 mk() { sed -n "s/^$1 *:= *//p" flow/versions.mk; }
 lvs_py() { python3 -c 'import sys; sys.path.insert(0, "flow/lvs"); import lvs_check; print(getattr(lvs_check, sys.argv[1]))' "$1"; }
-digest() { python3 -c 'import sys; sys.path.insert(0, "flow/lvs"); import lvs_check; print(lvs_check.receipt_digest(sys.argv[1]))' "$1"; }
-
-# artifact <name>: the bytes the route-outputs receipt names under that
-# repository-relative name, from the artifact store unless a file on disk
-# already hashes to them.
-artifact() {
-    local name=$1 want
-    want=$(digest "$name")
-    if [ -f "$name" ] && [ "$(sha "$name")" = "$want" ]; then
-        echo "$name: on disk, matches the route-outputs receipt"
-        return
-    fi
-    mkdir -p "$(dirname "$name")"
-    klt artifact get "$(lvs_py RECEIPT)#$want" -o "$name" --force \
-        || die "cannot fetch $name from the artifact store; 'flow/pnr/run.sh route' regenerates it"
-    [ "$(sha "$name")" = "$want" ] || die "$name is not the bytes the route-outputs receipt names"
-    echo "$name: retrieved through the artifact broker, SHA-256 verified"
-}
 
 inputs() {
-    artifact "$NETLIST"
+    . flow/route_artifact.sh
+    route_artifact "$(lvs_py RECEIPT)" "$NETLIST"
 }
 
 pins() {

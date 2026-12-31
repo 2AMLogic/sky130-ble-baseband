@@ -80,7 +80,8 @@ def _flow():
     return {"head": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain")),
             "host": os.uname().nodename,
             "files": {name: _sha256(ROOT / name) for name in
-                      ("flow/lvs/run.sh", "flow/lvs/publish.py", "flow/lvs/lvs_check.py", "verification/tool_pins.py")}}
+                      ("flow/lvs/run.sh", "flow/lvs/publish.py", "flow/lvs/lvs_check.py",
+                       "flow/route_artifact.sh", "verification/tool_pins.py")}}
 
 
 def execution(klt, klayout, request_sha):
