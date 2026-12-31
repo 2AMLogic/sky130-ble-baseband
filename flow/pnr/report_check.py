@@ -39,6 +39,9 @@ from pathlib import Path
 from pdk_check import check_identity
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "verification"))
+from tool_pins import read_klt_pin  # noqa: E402
+
 REQUEST = Path("flow/pnr/request.json")
 VOLATILE = ("engine_logs",)  # per-run invocation ids, never verdict-bearing
 HOOK = Path("flow/pnr/global_route_hook.tcl")
@@ -99,7 +102,10 @@ KLAYOUT_PIN = _pin(r'^KLAYOUT_PIN="([^"]+)"$', "flow/pnr/run.sh")
 
 
 def _signoff_pin():
-    return _pin(r"pip install klayout-tools==(\S+)", ".github/workflows/signoff.yml")
+    try:
+        return read_klt_pin(ROOT)
+    except (OSError, ValueError) as exc:
+        _fail(str(exc))
 
 
 def is_recorded(path):

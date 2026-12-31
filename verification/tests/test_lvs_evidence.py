@@ -437,7 +437,7 @@ def lvs_publication(tmp_path, fixture_tree, monkeypatch):
 
     shutil.copytree(fixture_tree, tmp_path, dirs_exist_ok=True)
     for name in ("flow/lvs/run.sh", "flow/lvs/lvs_check.py", "flow/pnr/run.sh", "flow/pnr/pdk_check.py",
-                 "flow/versions.mk", "verification/fv/envelope_check.py", ".gitignore"):
+                 "flow/versions.mk", "verification/fv/envelope_check.py", "verification/tool_pins.py", ".gitignore"):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / name, tmp_path / name)
     monkeypatch.chdir(tmp_path)
@@ -556,14 +556,16 @@ def test_verdict_regeneration_can_record_an_unmet_item(lvs_publication):
 def test_untracked_driver_inputs_reach_the_staged_checker(lvs_publication):
     publish, grade = lvs_publication.publish, lvs_publication.grade
     # A run recorded before its driver is committed: the index holds none of the driver's inputs.
-    subprocess.run(["git", "rm", "-q", "--cached", *map(str, publish.DRIVER)], check=True)
+    inputs = [path.as_posix() for path in publish.DRIVER]
+    assert "verification/tool_pins.py" in inputs
+    subprocess.run(["git", "rm", "-q", "--cached", *inputs], check=True)
     tracked = set(subprocess.check_output(["git", "ls-files"], text=True).split())
-    assert not {path.as_posix() for path in publish.DRIVER} & tracked
+    assert tracked.isdisjoint(inputs)
     # The grader runs in the stage, so it can report which driver inputs stood beside the evidence.
-    listing = "{**" + repr(grade) + ", 'staged': sorted(os.listdir('flow/lvs'))}"
-    grader = [sys.executable, "-c", f"import json, os; print(json.dumps({listing}))"]
+    grader = [sys.executable, "-c", f"import json, os; grade = {grade!r}\n"
+              f"grade['staged'] = [path for path in {inputs!r} if os.path.isfile(path)]\nprint(json.dumps(grade))"]
     _publish(lvs_publication, grader=grader)
-    assert {path.name for path in publish.DRIVER} <= set(json.loads(publish.VERDICT.read_text())["staged"])
+    assert json.loads(publish.VERDICT.read_text())["staged"] == inputs
     subprocess.run(["bash", "flow/lvs/run.sh", "check"], check=True)
 
 

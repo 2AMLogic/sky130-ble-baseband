@@ -36,7 +36,8 @@ COMPLETED = SCRATCH / "completed"
 OUTBOX = SCRATCH / "publish"
 VERDICT = Path("manifests/sky130-ble-baseband.signoff.json")
 #: The files `flow/lvs/run.sh check` executes or reads.
-DRIVER = (Path("flow/lvs/run.sh"), Path("flow/lvs/lvs_check.py"), Path("flow/lvs/request.json"))
+DRIVER = (Path("flow/lvs/run.sh"), Path("flow/lvs/lvs_check.py"), Path("flow/lvs/request.json"),
+          Path("verification/tool_pins.py"))
 
 
 def _fail(message):
@@ -79,7 +80,7 @@ def _flow():
     return {"head": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain")),
             "host": os.uname().nodename,
             "files": {name: _sha256(ROOT / name) for name in
-                      ("flow/lvs/run.sh", "flow/lvs/publish.py", "flow/lvs/lvs_check.py")}}
+                      ("flow/lvs/run.sh", "flow/lvs/publish.py", "flow/lvs/lvs_check.py", "verification/tool_pins.py")}}
 
 
 def execution(klt, klayout, request_sha):

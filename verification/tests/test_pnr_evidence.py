@@ -205,8 +205,7 @@ REPORT = {
     "power": {"pdn": True, "tapcell_master": "sky130_fd_sc_hd__tapvpwrvgnd_1", "placed": {}},
     "provenance": {
         "pdk": {"name": VARIANT, "version": f"open_pdks {REVISION}", "source": "explicit"},
-        "klt_version": report_check._pin(r"pip install klayout-tools==(\S+)",
-                                         ".github/workflows/signoff.yml"),
+        "klt_version": report_check._signoff_pin(),
         "input": {"content_hash": "sha256:" + DIGEST, "role": "netlist"},
         "deck": {"content_hash": "sha256:" + "1" * 64},
     },
