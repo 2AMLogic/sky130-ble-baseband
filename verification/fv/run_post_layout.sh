@@ -66,29 +66,11 @@ VARIANT=$(mk PDK_VARIANT)
 LIBNAME=$(mk STD_CELL_LIB)
 MODELS=$PDK_ROOT/$VARIANT/libs.ref/$LIBNAME/verilog
 
-# artifact <name>: the bytes RECEIPT names under that repository-relative name,
-# from the artifact store unless a file on disk already hashes to them.
-artifact() {
-    local name=$1 want
-    want=$(python3 -c 'import json, sys; name = sys.argv[2]
-entries = [e for e in json.load(open(sys.argv[1]))["entries"] if e.get("name") == name]
-assert len(entries) == 1, name
-print(entries[0]["sha256"])' "$RECEIPT" "$name")
-    if [ -f "$name" ] && [ "$(sha "$name")" = "$want" ]; then
-        echo "$name: on disk, matches $RECEIPT"
-        return
-    fi
-    mkdir -p "$(dirname "$name")"
-    klt artifact get "$RECEIPT#$want" -o "$name" --force \
-        || die "cannot fetch $name from the artifact store; 'flow/pnr/run.sh route' regenerates it"
-    [ "$(sha "$name")" = "$want" ] || die "$name is not the bytes $RECEIPT names"
-    echo "$name: retrieved through the artifact broker, SHA-256 verified"
-}
-
 inputs() {
     python3 flow/pnr/pdk_check.py "$PDK_ROOT/$VARIANT" "$VARIANT" "$(mk PDK_REV)"
-    artifact flow/build/pnr/out/baseband_top.v
-    artifact flow/build/pnr/out/baseband_top_route.odb
+    . flow/route_artifact.sh
+    route_artifact "$RECEIPT" flow/build/pnr/out/baseband_top.v
+    route_artifact "$RECEIPT" flow/build/pnr/out/baseband_top_route.odb
     mkdir -p "$SCRATCH/pdk"
     cp "$MODELS/primitives.v" "$MODELS/sky130_fd_sc_hd.v" "$SCRATCH/pdk/"
     echo "cell models: $SCRATCH/pdk/{primitives,sky130_fd_sc_hd}.v from $MODELS"
