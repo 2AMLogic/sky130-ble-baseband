@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Private-index declaration of git-ignored inputs, sourced by flow/lvs/run.sh,
 # flow/sta/run.sh and verification/fv/run_post_layout.sh.
 #

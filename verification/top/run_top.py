@@ -27,10 +27,19 @@ HERE = Path(__file__).resolve().parent
 RTL = rtl_sources()
 
 
-def run_bench(module, build_dir, names, *, results_xml=None) -> int:
-    """Build baseband_top and run the cocotb bench `module` of this directory."""
+def results_path(build_dir) -> Path:
+    """The cocotb results file of the run in `build_dir`."""
+    return Path(build_dir).resolve() / "results.xml"
+
+
+def run_bench(module, build_dir, names) -> int:
+    """Build baseband_top and run the cocotb bench `module` of this directory.
+
+    Results go to results_path(build_dir), so runs with distinct build
+    directories can run in parallel."""
     return verdict(*run_cocotb("baseband_top", module, HERE, build_dir,
-                               RTL, testcase=names or None, results_xml=results_xml))
+                               RTL, testcase=names or None,
+                               results_xml=str(results_path(build_dir))))
 
 
 def main(build_dir: str, names) -> int:
@@ -41,9 +50,8 @@ def main(build_dir: str, names) -> int:
 
     env_key, reason, minimum = NEGATIVE_CRITERIA["top"]
     os.environ[env_key] = "1"
-    results = Path(build_dir).resolve() / "results.xml"
-    run_bench("test_top", build_dir, [], results_xml=str(results))
-    cases = ET.parse(results).findall(".//testcase")
+    run_bench("test_top", build_dir, [])
+    cases = ET.parse(results_path(build_dir)).findall(".//testcase")
     matched = set()
     for case in cases:
         name = case.get("name")

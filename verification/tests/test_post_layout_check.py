@@ -138,7 +138,8 @@ def tree(tmp_path, monkeypatch):
         {"name": chk.ODB, "sha256": ODB_SHA, "size": 3},
     ]}
     _write(tmp_path, chk.RECEIPT, receipt)
-    for pin_file in ("flow/versions.mk", "requirements.txt", "verification/fv/run_post_layout.sh"):
+    for pin_file in ("flow/versions.mk", "requirements.txt", "verification/fv/run_post_layout.sh",
+                     "flow/route_artifact.sh"):
         _write(tmp_path, pin_file, (REPO / pin_file).read_bytes())
     for oracle_file, text in ORACLE_FILES.items():
         _write(tmp_path, oracle_file, text)

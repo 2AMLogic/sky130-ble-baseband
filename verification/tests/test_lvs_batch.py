@@ -1,6 +1,8 @@
 """Exercise the documented LVS batch handoff offline in a clean submitting checkout."""
 
+import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -46,7 +48,12 @@ def test_submit_stages_tracked_source_and_receipt_input(batch_checkout, monkeypa
     options = {"resume_extract": True} if checkpoint in ("restore", "missing_sidecar") else {}
     (repo / "flow/lvs/request.json").write_text(json.dumps({"options": options}))
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-    subprocess.run(["git", "add", "flow"], cwd=repo, check=True)
+    dependencies = ("flow/route_artifact.sh", "verification/tool_pins.py")
+    for name in dependencies:
+        target = repo / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / name, target)
+    subprocess.run(["git", "add", "flow", "verification"], cwd=repo, check=True)
     subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                     "commit", "-qm", "fixture"], cwd=repo, check=True)
     submitter.write_text("""import sys
@@ -75,6 +82,8 @@ Path("submitted").write_text(sys.argv[sys.argv.index("--tarball") + 1])
         assert archive.extractfile("flow/lvs/run.sh").read() == (repo / "flow/lvs/run.sh").read_bytes()
         assert archive.extractfile("flow/declare_inputs.sh").read() == (repo / "flow/declare_inputs.sh").read_bytes()
         assert archive.extractfile("flow/build/pnr/out/baseband_top.v").read() == b"netlist\n"
+        for name in dependencies:
+            assert archive.extractfile(name).read() == (ROOT / name).read_bytes()
         if checkpoint == "restore":
             assert archive.extractfile(str(spice)).read() == b"extraction"
             assert archive.extractfile(str(sidecar)).read() == b"checkpoint"
@@ -144,3 +153,31 @@ Path("arguments").write_text("\\n".join(sys.argv[3:]))
 """)
     subprocess.run(["bash", "flow/lvs/run.sh", "record", "a download/completed"], cwd=repo, check=True)
     assert (repo / "arguments").read_text() == "publish\na download/completed"
+
+
+def test_shipped_netlist_is_accepted_without_the_broker(tmp_path):
+    """The batch worker has no broker: the unpacked job tree alone must satisfy `inputs`."""
+    for name in ("flow/lvs/run.sh", "flow/lvs/lvs_check.py", "flow/route_artifact.sh", "flow/pnr", "flow/versions.mk",
+                 "verification/fv", "verification/tool_pins.py"):
+        source, target = ROOT / name, tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if source.is_dir():
+            shutil.copytree(source, target, ignore=shutil.ignore_patterns("records", "__pycache__"))
+        else:
+            shutil.copy2(source, target)
+    netlist = tmp_path / "flow/build/pnr/out/baseband_top.v"
+    netlist.parent.mkdir(parents=True)
+    netlist.write_text("shipped netlist")
+    receipt = tmp_path / "flow/pnr/records/2026-12-20/attempt9-route-outputs-artifact.json"
+    receipt.parent.mkdir(parents=True)
+    receipt.write_text(json.dumps({"entries": [{"name": netlist.relative_to(tmp_path).as_posix(),
+                                                "sha256": hashlib.sha256(netlist.read_bytes()).hexdigest()}]}))
+    uvx = tmp_path / "bin/uvx"
+    uvx.parent.mkdir()
+    uvx.write_text("#!/bin/sh\ntouch broker-called\nexit 1\n")
+    uvx.chmod(0o755)
+    done = subprocess.run(["bash", "flow/lvs/run.sh", "inputs"], cwd=tmp_path, capture_output=True, text=True,
+                          env=dict(os.environ, PATH=f"{uvx.parent}{os.pathsep}{os.environ['PATH']}"))
+    assert done.returncode == 0, done.stderr
+    assert "on disk, matches" in done.stdout
+    assert not (tmp_path / "broker-called").exists()

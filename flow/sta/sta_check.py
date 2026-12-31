@@ -29,9 +29,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "flow" / "pnr"), str(ROOT / "verification" / "fv")]
+sys.path[:0] = [str(ROOT / "flow" / "pnr"), str(ROOT / "verification" / "fv"), str(ROOT / "verification")]
 from envelope_check import host_path_problems  # noqa: E402
 from pdk_check import check_identity  # noqa: E402
+from tool_pins import read_klt_pin  # noqa: E402
 
 #: The Used corners of `spec/timing-and-area.md` section 1, in its table's
 #: order; `flow/pnr/request.json` sweeps the same list.
@@ -70,7 +71,10 @@ def _pin(pattern, path):
 
 def klt_pin():
     """The klt build the signoff workflow installs."""
-    return _pin(r"pip install klayout-tools==(\S+)", ".github/workflows/signoff.yml")
+    try:
+        return read_klt_pin(ROOT)
+    except (OSError, ValueError) as exc:
+        _fail(str(exc))
 
 
 OPENROAD_PIN = _pin(r"^OPENROAD_VERSION *:= *(\S+)", "flow/versions.mk")
@@ -175,8 +179,9 @@ def check(report, request, liberties):
     if report.get("hdl_toplevel") != TOP:
         _fail(f"hdl_toplevel is {report.get('hdl_toplevel')!r}, not {TOP}")
     provenance = report.get("provenance") or {}
-    if provenance.get("klt_version") != klt_pin():
-        _fail(f"produced by klt {provenance.get('klt_version')!r}, not the signoff pin {klt_pin()}")
+    pin = klt_pin()
+    if provenance.get("klt_version") != pin:
+        _fail(f"produced by klt {provenance.get('klt_version')!r}, not the signoff pin {pin}")
     if report.get("engine_version") != OPENROAD_PIN:
         _fail(f"produced by openroad {report.get('engine_version')!r}, not the flow/versions.mk pin")
     pdk = provenance.get("pdk")

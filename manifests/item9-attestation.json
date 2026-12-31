@@ -192,7 +192,7 @@
         "role": "testbench",
         "path": "verification/top/run_top.py",
         "passed": true,
-        "content_hash": "sha256:0a5118f0d5423788ea49ea9901bdaa53ba82705e5513952aa11c1f793ab3a76c"
+        "content_hash": "sha256:22c3f1159c4de961efc41e50a2e0097d60f44ba441a2a19957c1c5e5997f9d50"
       },
       {
         "check": "present",

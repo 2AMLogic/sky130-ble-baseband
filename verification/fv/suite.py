@@ -37,7 +37,8 @@ from rtl_sources import (  # noqa: E402
     block_modules, block_sources, rtl_sources)
 import run_host  # noqa: E402
 import run_mac  # noqa: E402
-from fv.check_post_layout import NEGATIVE_TESTS  # noqa: E402
+from fv.check_post_layout import (  # noqa: E402
+    GL_ENV, MODELS, NEGATIVE_TESTS, NETLIST, REQUESTS, SDF)
 
 REQUESTS_DIR = ROOT / "manifests" / "requests" / "fv"
 REPORTS_DIR = ROOT / "manifests" / "reports" / "fv"
@@ -205,17 +206,14 @@ def request(bench, extra_env=None):
 # bench_top_one.py: the 123k-cell netlist simulates at a few hundred clock
 # cycles per second, so the ten tests run as ten processes, and every report
 # holds one test, never a deselected or skipped entry.
-POST_LAYOUT_REQUESTS_DIR = ROOT / "manifests" / "requests" / "post-layout"
-GL_NETLIST = "flow/build/pnr/out/baseband_top.v"
-GL_MODELS = ["flow/build/post-layout/pdk/primitives.v",
-             "flow/build/post-layout/pdk/sky130_fd_sc_hd.v"]
-GL_SDF = "flow/build/post-layout/baseband_top.sdf"
+# The request directory, netlist, models, SDF and fixed gate-level environment
+# are the ones check_post_layout.py requires, imported so the two cannot drift.
+POST_LAYOUT_REQUESTS_DIR = ROOT / REQUESTS
 # klt functional-verification's options.sdf: the typ member of the SDF
 # triplets, net delays only (the record says why the IOPATH population is
 # not annotated on the sky130 specify-branch models).
 GL_SDF_CORNER = "typ"
 GL_SDF_ENTRIES = "interconnect"
-GL_ENV = {"TOP_GATE_LEVEL": "1", "TOP_CLK_NS": "31.25"}
 
 
 def top_tests():
@@ -258,7 +256,7 @@ def post_layout_request(bench, extra_env=None, relative_to=None):
     return {
         "schema": "klt.functional_verification.request/1",
         "engine": "icarus",
-        "sources": _gl_paths([ROOT / GL_NETLIST, *(ROOT / m for m in GL_MODELS)], relative_to),
+        "sources": _gl_paths([ROOT / NETLIST, *(ROOT / m for m in MODELS)], relative_to),
         "hdl_toplevel": bench["hdl_toplevel"],
         "testbench": {
             "module": bench["module"],
@@ -267,7 +265,7 @@ def post_layout_request(bench, extra_env=None, relative_to=None):
         "options": {
             "timescale": ["1ns", "1ps"],
             "random_seed": RANDOM_SEED,
-            "sdf": {"file": _gl_paths([ROOT / GL_SDF], relative_to)[0], "corner": GL_SDF_CORNER,
+            "sdf": {"file": _gl_paths([ROOT / SDF], relative_to)[0], "corner": GL_SDF_CORNER,
                     "entries": GL_SDF_ENTRIES},
         },
         "env": env,

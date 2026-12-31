@@ -35,29 +35,13 @@ VARIANT=$(mk PDK_VARIANT)
 sta() { python3 -c 'import sys; sys.path.insert(0, "flow/sta"); import sta_check; print(getattr(sta_check, sys.argv[1]))' "$1"; }
 RECEIPT=$(sta RECEIPT)
 LIBERTIES=$(sta LIBERTIES)
-digest() { python3 -c 'import sys; sys.path.insert(0, "flow/sta"); import sta_check; print(sta_check.receipt_digest(sys.argv[1]))' "$1"; }
 # request_of <stem>: the committed request a stem names (routed -> flow/sta/request.json).
 request_of() { python3 -c 'import sys; sys.path.insert(0, "flow/sta"); import sta_check; print(sta_check.REQUESTS[sys.argv[1]])' "$1"; }
 
-# artifact <name>: the bytes RECEIPT names under that repository-relative name,
-# from the artifact store unless a file on disk already hashes to them.
-artifact() {
-    local name=$1 want
-    want=$(digest "$name")
-    if [ -f "$name" ] && [ "$(sha "$name")" = "$want" ]; then
-        echo "$name: on disk, matches $RECEIPT"
-        return
-    fi
-    mkdir -p "$(dirname "$name")"
-    klt artifact get "$RECEIPT#$want" -o "$name" --force \
-        || die "cannot fetch $name from the artifact store; 'flow/pnr/run.sh route' regenerates it"
-    [ "$(sha "$name")" = "$want" ] || die "$name is not the bytes $RECEIPT names"
-    echo "$name: retrieved through the artifact broker, SHA-256 verified"
-}
-
 inputs() {
-    artifact flow/build/pnr/out/baseband_top.def
-    artifact flow/build/pnr/out/baseband_top.v
+    . flow/route_artifact.sh
+    route_artifact "$RECEIPT" flow/build/pnr/out/baseband_top.def
+    route_artifact "$RECEIPT" flow/build/pnr/out/baseband_top.v
 }
 
 pins() {

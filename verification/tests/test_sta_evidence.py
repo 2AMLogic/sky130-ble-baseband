@@ -388,7 +388,8 @@ def sta_checkout(tmp_path):
     shutil.copytree(ROOT / sta_check.REPORTS, tmp_path / sta_check.REPORTS)
     manifest = Path("manifests/sky130-ble-baseband.json")
     shutil.copy2(ROOT / manifest, tmp_path / manifest)
-    for path in ("flow/pnr", "flow/versions.mk", "flow/declare_inputs.sh", ".github", "verification", "Makefile"):
+    for path in ("flow/pnr", "flow/route_artifact.sh", "flow/versions.mk", "flow/declare_inputs.sh", ".github",
+                 "verification", "Makefile"):
         (tmp_path / path).symlink_to(ROOT / path)
     return tmp_path
 
@@ -523,7 +524,7 @@ def sta_replay_checkout(sta_checkout):
         link = checkout / path
         link.unlink()
         shutil.copytree(ROOT / path, link, ignore=shutil.ignore_patterns("__pycache__"))
-    for path in ("flow/versions.mk", "flow/declare_inputs.sh", "Makefile"):
+    for path in ("flow/route_artifact.sh", "flow/versions.mk", "flow/declare_inputs.sh", "Makefile"):
         link = checkout / path
         link.unlink()
         shutil.copy2(ROOT / path, link)
@@ -603,7 +604,8 @@ esac
         tool.chmod(0o755)
     base_env = dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}", PDK_ROOT=str(pdk_root), STA_REPLAY=str(replay))
     subprocess.run(["git", "init", "-q"], cwd=checkout, check=True)
-    subprocess.run(["git", "add", "flow/sta", "flow/pnr", "flow/versions.mk", "flow/declare_inputs.sh", ".github",
+    subprocess.run(["git", "add", "flow/sta", "flow/pnr", "flow/route_artifact.sh", "flow/versions.mk",
+                    "flow/declare_inputs.sh", ".github",
                     "verification", "Makefile", "manifests"], cwd=checkout, check=True)
     subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.test",
                     "commit", "-qm", "fixture"], cwd=checkout, check=True)
@@ -713,6 +715,8 @@ def test_successful_record_survives_other_geometry_failure(sta_replay_checkout):
     assert record["flow"]["files"]["flow/sta/run.sh"] == hashlib.sha256(driver_bytes).hexdigest()
     assert record["flow"]["files"]["flow/declare_inputs.sh"] == hashlib.sha256(
         (checkout / "flow/declare_inputs.sh").read_bytes()).hexdigest()
+    helper = (checkout / "flow/route_artifact.sh").read_bytes()
+    assert record["flow"]["files"]["flow/route_artifact.sh"] == hashlib.sha256(helper).hexdigest()
     assert record["started_utc"] == success_execution["started_utc"]
     for corner in record["corners"]:
         for file in corner["engine_log"].values():
