@@ -79,7 +79,7 @@ pins() {
 
 lvs() {
     local rc=0 request_sha started finished
-    . flow/declare_inputs.sh
+    local helper_snapshot="$SCRATCH/declare_inputs.snapshot.sh"
     mkdir -p "$SCRATCH"
     exec 9>>"$SCRATCH/publish.lock"
     flock -x 9
@@ -87,7 +87,13 @@ lvs() {
     pins
     rm -rf "$COMPLETED"
     request_sha=$(sha "$REQUEST")
-    python3 flow/lvs/publish.py "$KLT_PIN" "$KLAYOUT_PIN" execution "$request_sha" > "$SCRATCH/execution.json"
+    # Hash and source the same copy while holding the run lock.
+    cp -- flow/declare_inputs.sh "$helper_snapshot"
+    python3 flow/lvs/publish.py "$KLT_PIN" "$KLAYOUT_PIN" execution "$request_sha" "$helper_snapshot" \
+        > "$SCRATCH/execution.json"
+    # shellcheck source=flow/declare_inputs.sh
+    . "$helper_snapshot"
+    rm -- "$helper_snapshot"
     declare_inputs "$NETLIST"
     started=$(date -u +%s)
     klt lvs "$REQUEST" --format json --progress \

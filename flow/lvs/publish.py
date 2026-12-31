@@ -1,6 +1,7 @@
 """Validate, stage, grade and publish an LVS run as item-4 evidence.
 
-    flow/lvs/publish.py KLT_PIN KLAYOUT_PIN execution REQUEST_SHA   the execution record, written before klt starts
+    flow/lvs/publish.py KLT_PIN KLAYOUT_PIN execution REQUEST_SHA HELPER_SNAPSHOT
+                                                                  the execution record, written before klt starts
     flow/lvs/publish.py KLT_PIN KLAYOUT_PIN publish [DIR]            a completed run: report, record, citation, verdict
     flow/lvs/publish.py KLT_PIN KLAYOUT_PIN verdict                  the verdict of record alone, from the tracked files
 
@@ -73,22 +74,22 @@ def _tools(report):
             "klayout": provenance["klayout_version"], "pdk": provenance["pdk"]["version"]}
 
 
-def _flow():
+def _flow(helper_snapshot):
     """The flow that ran: the checkout's HEAD, whether it was clean, and the driver files' own digests."""
     git = lambda *args: subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()  # noqa: E731
+    files = {name: _sha256(ROOT / name) for name in
+             ("flow/lvs/run.sh", "flow/lvs/publish.py", "flow/lvs/lvs_check.py")}
+    files["flow/declare_inputs.sh"] = _sha256(helper_snapshot)
     return {"head": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain")),
-            "host": os.uname().nodename,
-            "files": {name: _sha256(ROOT / name) for name in
-                      ("flow/lvs/run.sh", "flow/lvs/publish.py", "flow/lvs/lvs_check.py",
-                       "flow/declare_inputs.sh")}}
+            "host": os.uname().nodename, "files": files}
 
 
-def execution(klt, klayout, request_sha):
+def execution(klt, klayout, request_sha, helper_snapshot):
     """The execution record: captured before klt starts, so a report cannot be bound to a run it did not have."""
     return {
         "started_utc": _now(),
         "request_sha256": request_sha,
-        "flow": _flow(),
+        "flow": _flow(helper_snapshot),
         "tools": {"klt": klt.removeprefix("klayout-tools=="), "klayout": klayout,
                   "pdk": "open_pdks " + lvs_check.PDK_REVISION},
     }
@@ -208,10 +209,10 @@ def regenerate_verdict(klt):
 
 
 if __name__ == "__main__":
-    usage = ("usage: publish.py KLT_PIN KLAYOUT_PIN execution REQUEST_SHA | "
+    usage = ("usage: publish.py KLT_PIN KLAYOUT_PIN execution REQUEST_SHA HELPER_SNAPSHOT | "
              "publish.py KLT_PIN KLAYOUT_PIN {publish [DIR]|verdict}")
     args = sys.argv[1:]
-    modes = {"execution": 4, "publish": 3, "verdict": 3}
+    modes = {"execution": 5, "publish": 3, "verdict": 3}
     # publish alone takes one optional argument.
     if len(args) < 3 or args[2] not in modes or not (
             len(args) == modes[args[2]] or (args[2] == "publish" and len(args) == 4)):
@@ -221,7 +222,7 @@ if __name__ == "__main__":
         SCRATCH.mkdir(parents=True, exist_ok=True)
         if mode == "execution":
             # No lock: the driver holds it across its run and calls this first.
-            print(json.dumps(execution(pin, klayout, rest[0]), indent=2))
+            print(json.dumps(execution(pin, klayout, *rest), indent=2))
         else:
             klt = ["uvx", "--from", pin, "--with", f"klayout=={klayout}", "klt"]
             with (SCRATCH / "publish.lock").open("a") as lock:

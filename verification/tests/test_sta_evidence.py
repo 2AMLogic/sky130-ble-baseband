@@ -20,9 +20,12 @@ refused with the installed evidence and verdict byte-unchanged.
 """
 
 import copy
+import fcntl
 import hashlib
 import json
 import os
+import select
+import shlex
 import shutil
 import subprocess
 import sys
@@ -600,7 +603,7 @@ esac
         tool.chmod(0o755)
     base_env = dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}", PDK_ROOT=str(pdk_root), STA_REPLAY=str(replay))
     subprocess.run(["git", "init", "-q"], cwd=checkout, check=True)
-    subprocess.run(["git", "add", "flow/sta", "flow/pnr", "flow/versions.mk", ".github",
+    subprocess.run(["git", "add", "flow/sta", "flow/pnr", "flow/versions.mk", "flow/declare_inputs.sh", ".github",
                     "verification", "Makefile", "manifests"], cwd=checkout, check=True)
     subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.test",
                     "commit", "-qm", "fixture"], cwd=checkout, check=True)
@@ -613,6 +616,41 @@ esac
                                         *args], cwd=checkout, text=True).strip()
 
     return SimpleNamespace(checkout=checkout, run=run, git=git, env=base_env, replay=replay, report=report)
+
+
+def test_execution_records_the_helper_loaded_after_lock(sta_replay_checkout):
+    sta = sta_replay_checkout
+    helper = Path("flow/declare_inputs.sh")
+    original = (sta.checkout / helper).read_bytes()
+    updated = original.replace(b"declare_inputs() {\n", b'declare_inputs() {\n    touch "$STA_REPLAY/helper-ran"\n')
+    assert updated != original
+
+    # Signal at the lock call so the checkout changes before acquisition.
+    flock = sta.checkout / "bin/flock"
+    flock.write_text(f'#!/bin/sh\necho waiting-for-lock\nexec {shlex.quote(shutil.which("flock"))} "$@"\n')
+    flock.chmod(0o755)
+    scratch = sta.checkout / "flow/build/sta"
+    scratch.mkdir()
+    with (scratch / "publish.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with subprocess.Popen(["flow/sta/run.sh", "estimate"], cwd=sta.checkout, env=sta.env,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as driver:
+            try:
+                assert select.select([driver.stdout], [], [], 10)[0]
+                assert driver.stdout.readline() == "waiting-for-lock\n"
+                (sta.checkout / helper).write_bytes(updated)
+                sta.git("add", str(helper))
+                sta.git("commit", "-qm", "change helper while driver waits")
+                fcntl.flock(lock, fcntl.LOCK_UN)
+                _, stderr = driver.communicate(timeout=30)
+                assert driver.returncode == 0, stderr
+            finally:
+                if driver.poll() is None:
+                    driver.kill()
+
+    execution = json.loads((scratch / "estimate.completed/execution.json").read_text())
+    assert (sta.replay / "helper-ran").is_file(), "the driver ran the helper loaded before taking the lock"
+    assert execution["flow"]["files"][str(helper)] == hashlib.sha256(updated).hexdigest()
 
 
 @pytest.fixture

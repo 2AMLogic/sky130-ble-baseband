@@ -75,9 +75,8 @@ pins() {
 
 run() { # <stem>
     local stem=$1 request request_sha rc=0 failed="$SCRATCH/$1.failed" completed="$SCRATCH/$1.completed"
-    local execution="$SCRATCH/$1.execution.json"
+    local execution="$SCRATCH/$1.execution.json" helper_snapshot="$SCRATCH/declare_inputs.snapshot.sh"
     request=$(request_of "$stem")
-    . flow/declare_inputs.sh
     mkdir -p "$SCRATCH"
     # klt writes both requests' sessions beside the requests. Serialize runs
     # with publication until the current run has its own transcripts.
@@ -87,9 +86,14 @@ run() { # <stem>
     pins
     rm -rf "$LOGS" "$failed" "$completed"
     request_sha=$(sha "$request")
+    # Hash and source the same copy while holding the run lock.
+    cp -- flow/declare_inputs.sh "$helper_snapshot"
     python3 -c 'import json, sys; sys.path.insert(0, "flow/sta"); import publish
-print(json.dumps(publish.execution_metadata(sys.argv[1], sys.argv[2]), indent=2))' \
-        "$KLT_PIN" "$version" > "$execution"
+print(json.dumps(publish.execution_metadata(*sys.argv[1:]), indent=2))' \
+        "$KLT_PIN" "$version" "$helper_snapshot" > "$execution"
+    # shellcheck source=flow/declare_inputs.sh
+    . "$helper_snapshot"
+    rm -- "$helper_snapshot"
     declare_inputs flow/build/pnr/out/baseband_top.def flow/build/pnr/out/baseband_top.v
     klt sta "$request" --pdk "$VARIANT" --pdk-root "$PDK_ROOT" --format json \
         > "$SCRATCH/$stem.json" 2> "$SCRATCH/$stem.error.json" || rc=$?
