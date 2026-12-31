@@ -2,6 +2,10 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-31
+
+- **PR #96**: feat(sim): 802.15.4 CM-A source and seeded PER sweep
+
 ### 2026-10-28
 
 - **PR #93**: feat(sim): shard the LE 1M BER sweep by row and add a validating merge

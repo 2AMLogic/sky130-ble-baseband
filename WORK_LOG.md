@@ -9,6 +9,24 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-31
+- **Issue #423** (closed): Use one implementation for per-run intent-to-add entries
+- **PR #428**: Use one implementation for per-run intent-to-add entries
+- **Issue #425** (closed): Keep top cocotb result XML in each build directory
+- **PR #433**: test(top): keep cocotb results XML in each build directory
+- **Issue #419** (closed): Share route artifact retrieval across the three signoff drivers
+- **PR #431**: Share route artifact retrieval across the three signoff drivers
+- **Issue #427** (closed): Share gate-level request inputs with the post-layout evidence checker
+- **PR #430**: fv: share gate-level request inputs with the post-layout checker
+- **Issue #426** (closed): Reuse the klayout-tools version reader in report validators
+- **PR #429**: Share the signoff workflow pin reader across report checkers
+
+### 2026-12-30
+- **PR #424**: Verify the LVS run record and item-4 signoff citation
+- **PR #422**: lvs: record the reclaimed Spot run and resume it on demand
+- **PR #420**: signoff: migrate to klt 0.10.15 and submit the full-layout LVS run
+- **PR #418**: fix: retain LVS extraction across batch checkouts
+
 ### 2026-12-29
 - **PR #416**: chore(loom): resync installed Loom to v0.20.203
 - **PR #414**: chore(loom): resync installed Loom to v0.20.200
@@ -360,8 +378,4 @@ triage role. Newest first.
 ### 2026-11-01
 
 - **PR #98**: Bump Repo Skills 0.24.7 -> 0.25.1
-
-### 2026-10-31
-
-- **PR #96**: feat(sim): 802.15.4 CM-A source and seeded PER sweep
 
