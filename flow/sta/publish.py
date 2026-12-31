@@ -82,21 +82,22 @@ def _tools(report):
             "openroad": report["engine_version"], "pdk": report["provenance"]["pdk"]["version"]}
 
 
-def _flow():
+def _flow(helper_snapshot):
     """The flow that ran: the checkout's HEAD, whether it was clean, and the driver files' own digests."""
     git = lambda *args: subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()  # noqa: E731
+    files = {name: _sha256(ROOT / name) for name in
+             ("flow/sta/run.sh", "flow/sta/publish.py", "flow/sta/sta_check.py", "flow/sta/liberties.py",
+              "flow/route_artifact.sh", "verification/tool_pins.py")}
+    files["flow/declare_inputs.sh"] = _sha256(helper_snapshot)
     return {"head": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain")),
-            "host": os.uname().nodename,
-            "files": {name: _sha256(ROOT / name) for name in
-                      ("flow/sta/run.sh", "flow/sta/publish.py", "flow/sta/sta_check.py", "flow/sta/liberties.py",
-                       "flow/route_artifact.sh", "verification/tool_pins.py")}}
+            "host": os.uname().nodename, "files": files}
 
 
-def execution_metadata(pin, openroad):
+def execution_metadata(pin, openroad, helper_snapshot):
     """Snapshot the execution environment immediately before invoking klt."""
     return {
         "started_utc": _now(),
-        "flow": _flow(),
+        "flow": _flow(helper_snapshot),
         "tools": {"klt": pin.removeprefix("klayout-tools=="), "openroad": openroad,
                   "pdk": "open_pdks " + sta_check.PDK_REVISION},
     }
