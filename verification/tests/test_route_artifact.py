@@ -45,6 +45,7 @@ def checkout(tmp_path):
     skip = shutil.ignore_patterns("records", "__pycache__", ".klt", "build")
     shutil.copytree(ROOT / "flow", repo / "flow", ignore=skip)
     shutil.copytree(ROOT / "verification/fv", repo / "verification/fv", ignore=skip)
+    shutil.copy2(ROOT / "verification/tool_pins.py", repo / "verification")
     shutil.copy2(ROOT / "requirements.txt", repo)
 
     pins = _versions()
@@ -119,9 +120,10 @@ def test_receipt_must_name_the_artifact_once(checkout, driver, count):
 
 
 @pytest.mark.parametrize("flow", ["lvs", "sta"])
-def test_execution_provenance_digests_the_helper(monkeypatch, flow):
+def test_execution_provenance_digests_shared_dependencies(monkeypatch, flow):
     publish = importlib.import_module(f"flow.{flow}.publish")
     # Publication tests may have imported it from, or pointed it at, a scratch checkout.
     monkeypatch.setattr(publish, "ROOT", ROOT)
-    digest = hashlib.sha256((ROOT / "flow/route_artifact.sh").read_bytes()).hexdigest()
-    assert publish._flow()["files"]["flow/route_artifact.sh"] == digest
+    files = publish._flow()["files"]
+    for name in ("flow/route_artifact.sh", "verification/tool_pins.py"):
+        assert files[name] == hashlib.sha256((ROOT / name).read_bytes()).hexdigest()

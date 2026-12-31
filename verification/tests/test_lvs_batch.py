@@ -47,8 +47,12 @@ def test_submit_stages_tracked_source_and_receipt_input(batch_checkout, monkeypa
     options = {"resume_extract": True} if checkpoint in ("restore", "missing_sidecar") else {}
     (repo / "flow/lvs/request.json").write_text(json.dumps({"options": options}))
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-    shutil.copy2(ROOT / "flow/route_artifact.sh", repo / "flow")
-    subprocess.run(["git", "add", "flow/lvs", "flow/route_artifact.sh"], cwd=repo, check=True)
+    dependencies = ("flow/route_artifact.sh", "verification/tool_pins.py")
+    for name in dependencies:
+        target = repo / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / name, target)
+    subprocess.run(["git", "add", "flow/lvs", *dependencies], cwd=repo, check=True)
     subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                     "commit", "-qm", "fixture"], cwd=repo, check=True)
     submitter.write_text("""import sys
@@ -76,7 +80,8 @@ Path("submitted").write_text(sys.argv[sys.argv.index("--tarball") + 1])
     with tarfile.open(repo / (repo / "submitted").read_text()) as archive:
         assert archive.extractfile("flow/lvs/run.sh").read() == (repo / "flow/lvs/run.sh").read_bytes()
         assert archive.extractfile("flow/build/pnr/out/baseband_top.v").read() == b"netlist\n"
-        assert archive.extractfile("flow/route_artifact.sh").read() == (ROOT / "flow/route_artifact.sh").read_bytes()
+        for name in dependencies:
+            assert archive.extractfile(name).read() == (ROOT / name).read_bytes()
         if checkpoint == "restore":
             assert archive.extractfile(str(spice)).read() == b"extraction"
             assert archive.extractfile(str(sidecar)).read() == b"checkpoint"
@@ -150,8 +155,8 @@ Path("arguments").write_text("\\n".join(sys.argv[3:]))
 
 def test_shipped_netlist_is_accepted_without_the_broker(tmp_path):
     """The batch worker has no broker: the unpacked job tree alone must satisfy `inputs`."""
-    for name in ("flow/lvs/run.sh", "flow/lvs/lvs_check.py", "flow/route_artifact.sh", "flow/pnr", "verification/fv",
-                 "flow/versions.mk"):
+    for name in ("flow/lvs/run.sh", "flow/lvs/lvs_check.py", "flow/route_artifact.sh", "flow/pnr", "flow/versions.mk",
+                 "verification/fv", "verification/tool_pins.py"):
         source, target = ROOT / name, tmp_path / name
         target.parent.mkdir(parents=True, exist_ok=True)
         if source.is_dir():

@@ -107,7 +107,8 @@ def _tracked_files(root):
     return names
 
 
-def _expected_pin(root):
+def read_klt_pin(root: Path) -> str:
+    """Return the klayout-tools version installed by this checkout's signoff workflow."""
     path = root / SIGNOFF
     if not path.is_file():
         raise ValueError(f"{SIGNOFF}: missing; the version CI installs is "
@@ -131,7 +132,7 @@ def _audit(root=ROOT):
     literal in a single run. Recorded-provenance sites are counted apart and
     never compared with the pin.
     """
-    pin = _expected_pin(root)
+    pin = read_klt_pin(root)
     problems, scanned, sites, recorded = [], 0, 0, 0
     for rel in _tracked_files(root):
         if _excluded(rel):
