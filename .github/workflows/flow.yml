@@ -32,15 +32,10 @@ jobs:
           set -uo pipefail
           logdir="${RUNNER_TEMP:-/tmp}/flow-logs"
           mkdir -p "$logdir"
-          trap 'rm -f verification/top/top_latency*.result.xml' EXIT
 
-          # Four balanced groups with disjoint flow/build/ subdirectories and
-          # disjoint cocotb results XML paths:
-          #   - top-latency & top-latency-negative set PYTEST_CURRENT_TEST so
-          #     cocotb writes verification/top/<name>.result.xml instead of
-          #     colliding with test-top's verification/top/results.xml.
-          #   - test-top-negative passes an explicit results_xml under
-          #     flow/build/top/sim_neg/results.xml.
+          # Four balanced groups with disjoint flow/build/ subdirectories:
+          #   - the top and latency runs write their cocotb results XML into
+          #     their own build directory (verification/top/run_top.py).
           #   - Only lint generates/reads flow/build/filelists/*.f.
           run_group() {
             local name="$1"; shift
@@ -51,9 +46,9 @@ jobs:
           }
 
           run_group top-latency \
-            env PYTEST_CURRENT_TEST=top_latency make test-top-latency ALLOW_TOOL_DRIFT=1 &
+            make test-top-latency ALLOW_TOOL_DRIFT=1 &
           run_group top \
-            bash -c 'make test-top ALLOW_TOOL_DRIFT=1 && PYTEST_CURRENT_TEST=top_latency_neg make test-top-latency-negative ALLOW_TOOL_DRIFT=1' &
+            bash -c 'make test-top ALLOW_TOOL_DRIFT=1 && make test-top-latency-negative ALLOW_TOOL_DRIFT=1' &
           run_group top-neg-le1m-rx \
             make test-top-negative test-le1m-rx test-le1m-rx-negative ALLOW_TOOL_DRIFT=1 &
           run_group oqpsk-host-mac-tx-lint \
