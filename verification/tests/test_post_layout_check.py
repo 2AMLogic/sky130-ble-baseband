@@ -28,6 +28,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fv"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check_post_layout as chk  # noqa: E402
+import scalar_netlist  # noqa: E402
 
 NEGATIVES = ["top_le1m_tx", "top_le1m_rx", "top_oqpsk_tx", "top_oqpsk_rx"]
 TESTS = NEGATIVES + ["top_rx_phy_switch"]
@@ -43,7 +44,12 @@ def _sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-NETLIST_SHA = _sha(b"netlist")
+# A routed netlist in the flat write_verilog form, and the netlist the simulator reads.
+NETLIST_BYTES = (b"module baseband_top (clk);\n input clk;\n\n wire [1:0] v ;\n\n"
+                 b" cell u1 (.A(clk),\n    .Y(v [1]));\n cell u2 (.A(v [1]));\nendmodule\n")
+NETLIST_SHA = _sha(NETLIST_BYTES)
+SIM_BYTES = scalar_netlist.derive(NETLIST_BYTES.decode())[0].encode()
+SIM_SHA = _sha(SIM_BYTES)
 ODB_SHA = _sha(b"odb")
 
 
@@ -71,7 +77,7 @@ def _sdf(wires):
 SDF_BYTES = _sdf("(INTERCONNECT u1.Z u2.A (0))\n   (INTERCONNECT u2.Z out (1:2:3))")
 SDF_SHA = _sha(SDF_BYTES)
 SOURCES = [{"path": path, "sha256": digest, "scope": "repo"} for path, digest in zip(
-    [chk.NETLIST, *chk.MODELS], [NETLIST_SHA, _sha(b"primitives"), _sha(b"std cells")])]
+    [chk.SIM_NETLIST, *chk.MODELS], [SIM_SHA, _sha(b"primitives"), _sha(b"std cells")])]
 SOURCE_HASH = "sha256:" + _sha("".join(sorted(e["sha256"] for e in SOURCES)).encode())
 
 
@@ -134,12 +140,12 @@ def tree(tmp_path, monkeypatch):
     # The driver declares its ignored inputs in a copy of the git index.
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     receipt = {"entries": [
-        {"name": chk.NETLIST, "sha256": NETLIST_SHA, "size": 7},
+        {"name": chk.NETLIST, "sha256": NETLIST_SHA, "size": len(NETLIST_BYTES)},
         {"name": chk.ODB, "sha256": ODB_SHA, "size": 3},
     ]}
     _write(tmp_path, chk.RECEIPT, receipt)
     for pin_file in ("flow/versions.mk", "requirements.txt", "verification/fv/run_post_layout.sh",
-                     "flow/route_artifact.sh"):
+                     "flow/route_artifact.sh", chk.DERIVATION_TOOL):
         _write(tmp_path, pin_file, (REPO / pin_file).read_bytes())
     for oracle_file, text in ORACLE_FILES.items():
         _write(tmp_path, oracle_file, text)
@@ -157,7 +163,7 @@ def tree(tmp_path, monkeypatch):
     record = {
         "schema": chk.SCHEMA, "archive": str(HISTORY), "invocation": str(RUN_DIR), "route_outputs_receipt": chk.RECEIPT.as_posix(),
         "inputs": {
-            "netlist": {"path": chk.NETLIST, "sha256": NETLIST_SHA, "bytes": 7},
+            "netlist": {"path": chk.NETLIST, "sha256": NETLIST_SHA, "bytes": len(NETLIST_BYTES)},
             "odb": {"path": chk.ODB, "sha256": ODB_SHA, "bytes": 3},
             "cell_models": models,
             "liberty": {"corner": "tt_025C_1v80", "file": "sky130_fd_sc_hd__tt_025C_1v80.lib", "sha256": _sha(b"lib")},
@@ -181,6 +187,8 @@ def tree(tmp_path, monkeypatch):
         "oracle": {"files": oracle_files, "sha256": chk.oracle_sha256(oracle_files)},
         "runs": {},
     }
+    record["simulation_netlist"] = _derivation(tmp_path)
+    _write(tmp_path, HISTORY / chk.DERIVATION_ARCHIVE, record["simulation_netlist"])
     export = record["sdf_export"]
     captured = export.copy()
     captured["transcript"] = {"sha256": _sha(log)}
@@ -217,6 +225,18 @@ def tree(tmp_path, monkeypatch):
                                    for t in TESTS]}}
     _write(tmp_path, chk.MANIFEST, manifest)
     return tmp_path
+
+
+def _derivation(root):
+    """scalar_netlist.py's record of the fixture pair; the checkout keeps neither netlist (as in CI)."""
+    routed = _write(root, chk.NETLIST, NETLIST_BYTES)
+    derived = _write(root, chk.SIM_NETLIST, SIM_BYTES)
+    problems, counts, digests = scalar_netlist.compare(NETLIST_BYTES.decode(), SIM_BYTES.decode())
+    assert not problems and counts["pins_moved"] == 2
+    record = scalar_netlist.record_of(chk.NETLIST, chk.SIM_NETLIST, counts, digests)
+    routed.unlink()
+    derived.unlink()
+    return record
 
 
 def _point_at(monkeypatch, root):
@@ -296,7 +316,7 @@ def worker(tree, monkeypatch):
     _write(cells, f"lib/{pins['STD_CELL_LIB']}__{pins['LIB_CORNER']}.lib", b"lib")
     for path in chk.MODELS:
         _write(cells, "verilog/" + Path(path).name, Path(path).read_bytes())
-    _write(tree, chk.NETLIST, b"netlist")
+    _write(tree, chk.NETLIST, NETLIST_BYTES)
     _write(tree, chk.ODB, b"odb")
     _write(tree, "engine.sdf", SDF_BYTES)
     _write(tree, "engine.log", gzip.decompress((REPO / HISTORY / "sdf_export.log.gz").read_bytes()))
@@ -319,7 +339,8 @@ cat engine.log
 def _bind_fixture_run(worker):
     """Associate the synthetic run fixture with the just-created export."""
     receipt = _load(worker.EXPORT_RECEIPT)
-    entries = [receipt["inputs"]["netlist"], *receipt["inputs"]["cell_models"]]
+    entries = [_load(chk.DERIVATION)["derived"], *receipt["inputs"]["cell_models"]]
+    _write(worker.ROOT, RUN_DIR / "derivation.sha256", chk.sha256(chk.DERIVATION) + "\n")
     _write(worker.ROOT, RUN_DIR / "sources.sha256",
            "".join(f"{entry['sha256']}  {entry['path']}\n" for entry in entries))
     _write(worker.ROOT, RUN_DIR / "export.sha256", chk.sha256(worker.EXPORT_RECEIPT) + "\n")
@@ -430,6 +451,63 @@ def test_record_not_bound_to_the_receipt_is_refused(tree, capsys):
     record["inputs"]["netlist"]["sha256"] = "0" * 64
     _resave(tree / chk.RECORD, record)
     _fails(capsys, "is not the bytes")
+
+
+@pytest.mark.parametrize(("change", "diagnostic"), [
+    (lambda block: block["routed"].update(sha256="0" * 64), "simulation_netlist.routed is not the routed netlist"),
+    (lambda block: block["derived"].update(path=chk.NETLIST), f"must be a record for {chk.SIM_NETLIST}"),
+    (lambda block: block.update(tool_sha256="0" * 64), "was not derived by this checkout's"),
+    (lambda block: block["connectivity_sha256"].update(derived="0" * 64), "one digest for both netlists"),
+    (lambda block: block["counts"].update(alias_assigns_added=0), "one scalar wire and one alias per moved"),
+    (lambda block: block.update(schema="other"), "record of the simulated netlist"),
+])
+def test_simulated_netlist_must_be_the_recorded_derivation_of_the_routed_one(tree, capsys, change, diagnostic):
+    record = _load(tree / chk.RECORD)
+    change(record["simulation_netlist"])
+    _resave(tree / chk.RECORD, record)
+    _fails(capsys, diagnostic)
+
+
+def test_record_without_a_simulated_netlist_is_refused(tree, capsys):
+    record = _load(tree / chk.RECORD)
+    del record["simulation_netlist"]
+    _resave(tree / chk.RECORD, record)
+    _fails(capsys, "record of the simulated netlist")
+
+
+def test_derivation_script_or_archived_record_drift_is_refused(tree, capsys):
+    with (tree / chk.DERIVATION_TOOL).open("a") as script:
+        script.write("# edited after the runs\n")
+    _fails(capsys, "was not derived by this checkout's")
+    _write(tree, chk.DERIVATION_TOOL, (REPO / chk.DERIVATION_TOOL).read_bytes())
+    assert chk.main([]) == 0
+    capsys.readouterr()
+    archived = _load(tree / HISTORY / chk.DERIVATION_ARCHIVE)
+    archived["counts"]["pins_moved"] += 1
+    _resave(tree / HISTORY / chk.DERIVATION_ARCHIVE, archived)
+    _fails(capsys, f"simulation_netlist differs from {HISTORY / chk.DERIVATION_ARCHIVE}")
+
+
+def test_simulated_netlist_on_disk_not_the_recorded_one_is_refused(tree, capsys):
+    _write(tree, chk.SIM_NETLIST, SIM_BYTES + b"// edited\n")
+    _fails(capsys, "simulation_netlist.derived")
+
+
+def test_report_of_the_routed_netlist_itself_is_refused(tree, capsys):
+    """A run that compiled the routed netlist, not its derivation, is not this record's run."""
+    def routed(report):
+        report["environment"]["sources"][0].update(path=chk.NETLIST, sha256=NETLIST_SHA)
+    _edit_report(tree, TESTS[0], routed)
+    _fails(capsys, "environment.sources differs from the ordered simulation netlist")
+
+
+def test_publication_refuses_an_edited_simulated_netlist(worker, capsys):
+    previous = snapshot(Path("manifests"))
+    with Path(chk.SIM_NETLIST).open("a") as netlist:
+        netlist.write("// edited after the derivation\n")
+    with pytest.raises(SystemExit, match="is not the recorded derivation"):
+        worker.main()
+    assert snapshot(Path("manifests")) == previous
 
 
 def test_sdf_on_disk_not_the_recorded_one_is_refused(tree, capsys):
@@ -1112,6 +1190,35 @@ def test_pilot_stops_the_simulator_at_its_budget_and_records_the_stages(worker, 
     assert row["klt_generated"]["klt_sdf_safe.sdf"]["interconnect"] == 2
     assert row["pilot"]["outcome"] == "timeout"
     assert chk.sha256(row["pilot"]["path"]) == row["pilot"]["sha256"]
+
+
+def test_pilot_sample_names_the_sdf_the_simulator_is_reading(tmp_path):
+    """$sdf_annotate prints nothing while it works; the read offset is the progress there is."""
+    import pilot_post_layout as pilot
+
+    sdf = tmp_path / "klt_sdf_safe.sdf"
+    sdf.write_bytes(b"x" * 10000)
+    reader = subprocess.Popen(
+        [sys.executable, "-c", "import sys, time\nf = open(sys.argv[1], 'rb', buffering=0)\nf.read(4096)\n"
+                               "print('reading', flush=True)\ntime.sleep(60)", str(sdf)],
+        stdout=subprocess.PIPE)
+    try:
+        reader.stdout.readline()
+        assert pilot.sdf_progress(reader.pid) == {"file": "klt_sdf_safe.sdf", "offset": 4096, "bytes": 10000}
+    finally:
+        reader.kill()
+        reader.wait()
+    assert pilot.sdf_progress(reader.pid) is None
+    assert pilot.sdf_progress(os.getpid()) is None
+
+    reading = {"file": "klt_sdf_safe.sdf", "offset": 1, "bytes": 2}
+    stamp = "t{}".format
+    assert pilot.annotation_stage([(1, "0", 1, None), (2, "0", 1, reading), (3, "0", 1, reading)], stamp) == {
+        "annotation_first_seen": "t2", "annotation_last_seen": "t3", "annotation_finished": False}
+    assert pilot.annotation_stage([(1, "0", 1, reading), (2, "0", 1, None)], stamp) == {
+        "annotation_first_seen": "t1", "annotation_last_seen": "t1", "annotation_finished": True}
+    assert pilot.annotation_stage([(1, "0", 1, None)], stamp) == {
+        "annotation_first_seen": None, "annotation_last_seen": None, "annotation_finished": None}
 
 
 def test_pilot_deadline_applies_after_vvp_exits(worker, monkeypatch):

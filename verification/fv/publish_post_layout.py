@@ -34,6 +34,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "verification" / "fv"), str(ROOT / "flow" / "sta")]
 
 import check_post_layout as chk  # noqa: E402
+import scalar_netlist  # noqa: E402
 from export_sdf import EXPORT, LOG, RECEIPT as EXPORT_RECEIPT, SCRATCH, SPEF  # noqa: E402
 import suite  # noqa: E402
 
@@ -52,9 +53,12 @@ def export_record(stage, archive):
     # Use the receipt sealed by the OpenROAD invocation. The staged checker
     # compares it to the archive, route receipt, checkout pins and scratch bytes.
     for path in (EXPORT_RECEIPT, EXPORT / LOG, *(EXPORT / n for n in chk.EXPORT_SCRIPTS),
-                 chk.NETLIST, chk.ODB, *chk.MODELS, chk.SDF, SPEF):
+                 chk.NETLIST, chk.ODB, *chk.MODELS, chk.SDF, SPEF, chk.SIM_NETLIST, chk.DERIVATION):
         if not Path(path).is_file():
             _fail(f"missing {path}; regenerate the export with 'run_post_layout.sh sdf'")
+    # The simulated netlist on disk is the recorded derivation of the routed one.
+    if scalar_netlist.main(["check", chk.NETLIST, chk.SIM_NETLIST, chk.DERIVATION]):
+        _fail(f"{chk.SIM_NETLIST} is not the recorded derivation; run 'run_post_layout.sh inputs'")
     problems = []
     receipt = chk.load(EXPORT_RECEIPT, problems, "the OpenROAD export receipt")
     if problems:
@@ -73,7 +77,9 @@ def export_record(stage, archive):
     for name in chk.EXPORT_SCRIPTS:
         shutil.copyfile(EXPORT / name, bundle / name)
     export["transcript"]["path"] = (archive / f"{LOG}.gz").as_posix()
-    return {"archive": archive.as_posix(), "inputs": receipt.get("inputs"), "sdf_export": export}
+    shutil.copyfile(chk.DERIVATION, bundle / chk.DERIVATION_ARCHIVE)
+    return {"archive": archive.as_posix(), "inputs": receipt.get("inputs"),
+            "simulation_netlist": json.loads(Path(chk.DERIVATION).read_text()), "sdf_export": export}
 
 
 def current_invocation(kind, record):
@@ -83,10 +89,11 @@ def current_invocation(kind, record):
         directory = chk.invocation_path(value, kind)
         if directory is None:
             return None
-        inputs = record["inputs"]
-        entries = [inputs["netlist"], *inputs["cell_models"]]
+        entries = chk.simulated_sources(record)
         expected = "".join(f"{entry['sha256']}  {entry['path']}\n" for entry in entries)
         if (directory / "sources.sha256").read_text() != expected:
+            return None
+        if (directory / "derivation.sha256").read_text().strip() != _sha(chk.DERIVATION):
             return None
         if kind == "run" and (
                 (directory / "export.sha256").read_text().strip() != _sha(EXPORT_RECEIPT)
@@ -319,8 +326,11 @@ def attempt_run(stage, bundle, directory, name, request, *, control=False):
                              last_line=text.strip().splitlines()[-1][:160] if data.strip() else "")
     if not control:
         generated = {}
-        for filename in ("klt_sdf_interconnect_only.sdf", "klt_sdf_safe.sdf", "klt_sdf_deferred_bus_ports.sdf",
-                         "klt_sdf_annotate.v", "klt_sdf_dut_wrapper.v"):
+        # Each SDF pass klt ran, in order: the entry counts show what it set aside and what the
+        # simulator was given (the safe and the deferred-bus-port files of klt_sdf_annotate.v).
+        for filename in ("klt_sdf_interconnect_only.sdf", "klt_sdf_alias_dropped.sdf",
+                         "klt_sdf_internal_bus_net_dropped.sdf", "klt_sdf_safe.sdf",
+                         "klt_sdf_deferred_bus_ports.sdf", "klt_sdf_annotate.v", "klt_sdf_dut_wrapper.v"):
             path = output / filename
             data = snapshot_bytes(path)
             if data is not None:

@@ -45,6 +45,10 @@ def checkout(tmp_path):
     skip = shutil.ignore_patterns("records", "__pycache__", ".klt", "build")
     shutil.copytree(ROOT / "flow", repo / "flow", ignore=skip)
     shutil.copytree(ROOT / "verification/fv", repo / "verification/fv", ignore=skip)
+    # The artifacts here hold their own path, not a netlist, so a copy stands in for the
+    # post-layout driver's derivation of the simulation netlist (test_scalar_netlist.py has that).
+    (repo / "verification/fv/scalar_netlist.py").write_text(
+        "import shutil, sys\nshutil.copyfile(sys.argv[2], sys.argv[3])\n")
     shutil.copy2(ROOT / "verification/tool_pins.py", repo / "verification")
     shutil.copy2(ROOT / "requirements.txt", repo)
 

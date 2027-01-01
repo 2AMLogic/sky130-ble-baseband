@@ -9,7 +9,10 @@ klt, OpenROAD, the PDK or a simulator. It fails unless:
   SDF to the item-2 route outputs -- the as-built netlist and the routed
   database carry the digests of the route-outputs receipt -- to the pinned
   Liberty corner (flow/sta/liberties.json), to the committed OpenRCX rules
-  and to the pinned PDK revision, names the clock, the corner and the
+  and to the pinned PDK revision, binds the netlist the simulator read to
+  that as-built netlist (`simulation_netlist`: scalar_netlist.py's record of
+  a derivation in which only net naming changed, by the committed script),
+  names the clock, the corner and the
   extraction, and records the STA basis of the same OpenROAD session (worst
   setup and hold slack, violator counts) and the read_spef driver counts and the export scripts and transcript;
 - every post-layout request is the one `suite.py` generates, and every
@@ -62,6 +65,13 @@ MANIFEST = Path("manifests/sky130-ble-baseband.json")
 RTL_TOP = Path("manifests/reports/fv/top.json")
 NETLIST = "flow/build/pnr/out/baseband_top.v"
 ODB = "flow/build/pnr/out/baseband_top_route.odb"
+# The netlist the simulator reads: the routed netlist with every pin on an internal vector bit
+# moved to a scalar wire (scalar_netlist.py), and the record binding the two files.
+SIM_NETLIST = "flow/build/post-layout/baseband_top.scalar.v"
+DERIVATION = "flow/build/post-layout/baseband_top.scalar.json"
+DERIVATION_TOOL = "verification/fv/scalar_netlist.py"
+DERIVATION_SCHEMA = "sky130-ble-baseband.simulation_netlist/1"
+DERIVATION_ARCHIVE = "simulation_netlist.json"
 SDF = "flow/build/post-layout/baseband_top.sdf"
 MODELS = ["flow/build/post-layout/pdk/primitives.v", "flow/build/post-layout/pdk/sky130_fd_sc_hd.v"]
 EXPORT_SCRIPTS = ("sdf_export_env.tcl", "sdf_export_run.tcl", "sdf_export.tcl")
@@ -211,6 +221,52 @@ def archive_path(record):
     return None
 
 
+def simulation_netlist_problems(record, problems, evidence_root):
+    """The simulated netlist is scalar_netlist.py's derivation of the receipt-bound routed one."""
+    block = record.get("simulation_netlist")
+    label = f"{RECORD}: simulation_netlist"
+    if not isinstance(block, dict) or block.get("schema") != DERIVATION_SCHEMA:
+        problems.append(f"{label} must be the {DERIVATION_SCHEMA} record of the simulated netlist")
+        return
+    if block.get("routed") != record["inputs"].get("netlist"):
+        problems.append(f"{label}.routed is not the routed netlist of inputs.netlist")
+    derived = block.get("derived")
+    if not isinstance(derived, dict) or derived.get("path") != SIM_NETLIST:
+        problems.append(f"{label}.derived must be a record for {SIM_NETLIST}")
+    else:
+        _entry_problems("simulation_netlist.derived", derived, problems)
+    tool = ROOT / DERIVATION_TOOL
+    if block.get("tool") != DERIVATION_TOOL or not tool.is_file() or block.get("tool_sha256") != sha256(tool):
+        problems.append(f"{label} was not derived by this checkout's {DERIVATION_TOOL}")
+    digests = block.get("connectivity_sha256")
+    if not isinstance(digests, dict) or not _digest(digests.get("routed")) \
+            or digests.get("routed") != digests.get("derived"):
+        problems.append(f"{label}.connectivity_sha256 must be one digest for both netlists")
+    counts = block.get("counts")
+    moved = counts.get("vector_bits_moved") if isinstance(counts, dict) else None
+    if not is_count(moved) or any(counts.get(key) != moved for key in (
+            "scalar_wires_added", "alias_assigns_added")) or not is_count(counts.get("pins_moved")):
+        problems.append(f"{label}.counts must record one scalar wire and one alias per moved vector bit")
+    archive = archive_path(record)
+    if archive is not None:
+        path = archive / DERIVATION_ARCHIVE
+        if load(evidence_root / path, problems, "the archived derivation record") != block:
+            problems.append(f"{label} differs from {path}")
+
+
+def simulated_sources(record):
+    """The ordered {path, sha256} entries every request compiles, or None when the record lacks them."""
+    inputs, block = record.get("inputs"), record.get("simulation_netlist")
+    if not isinstance(inputs, dict) or not isinstance(inputs.get("cell_models"), list) \
+            or not isinstance(block, dict):
+        return None
+    entries = [block.get("derived"), *inputs["cell_models"]]
+    if not all(isinstance(e, dict) and isinstance(e.get("path"), str) and _digest(e.get("sha256"))
+               for e in entries):
+        return None
+    return entries
+
+
 def record_problems(record, problems, evidence_root, *, allow_zero_delay=False):
     if not isinstance(record, dict):
         problems.append(f"{RECORD}: expected a record object")
@@ -246,6 +302,7 @@ def record_problems(record, problems, evidence_root, *, allow_zero_delay=False):
     else:
         for m in models:
             _entry_problems("inputs.cell_models", m, problems)
+    simulation_netlist_problems(record, problems, evidence_root)
     try:
         pins = flow_pins()
     except (OSError, ValueError) as exc:
@@ -370,17 +427,14 @@ def input_problems(label, report, record, request, problems):
     request_hash = hashlib.sha256(canonical).hexdigest()
     if not isinstance(doc, dict) or provenance.get("request_sha256") != request_hash:
         problems.append(f"{label}: provenance.request_sha256 differs from the canonical request")
-    inputs = record.get("inputs")
-    if not isinstance(inputs, dict) or not isinstance(inputs.get("cell_models"), list):
+    entries = simulated_sources(record)
+    if entries is None:
         return  # reported by record_problems
-    entries = [inputs.get("netlist"), *inputs["cell_models"]]
-    if not all(isinstance(e, dict) and isinstance(e.get("path"), str) and _digest(e.get("sha256"))
-               for e in entries):
-        return
     sources = [{"path": e["path"], "scope": "repo", "sha256": e["sha256"]} for e in entries]
     env = report.get("environment")
     if not isinstance(env, dict) or env.get("sources") != sources:
-        problems.append(f"{label}: environment.sources differs from the ordered netlist and cell models")
+        problems.append(f"{label}: environment.sources differs from the ordered simulation netlist "
+                        "and cell models")
     # Sorted by digest value; the build order is checked on environment.sources above.
     digests = "".join(sorted(e["sha256"] for e in entries))
     combined = "sha256:" + hashlib.sha256(digests.encode()).hexdigest()
@@ -659,7 +713,7 @@ def main(argv):
         for p in problems:
             print(f"ERROR: {p}", file=sys.stderr)
         return 1
-    print(f"post-layout OK: {count} top tests passed on the routed netlist with the SDF "
+    print(f"post-layout OK: {count} top tests passed on the routed netlist (scalar-wire derivation) with the SDF "
           f"back-annotated (typ, interconnect entries), {len(NEGATIVE_TESTS)} negative controls failed for "
           f"the right reason, item 7 cites the {count} reports under {REPORTS}/")
     return 0
