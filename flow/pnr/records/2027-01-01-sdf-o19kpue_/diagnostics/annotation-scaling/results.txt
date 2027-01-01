@@ -1,0 +1,6 @@
+instances  interconnect_entries  vvp_plain_cpu_s  vvp_annotated_cpu_s  annotation_cpu_s  ms_per_entry
+     5000                  4999             0.26                 1.55              1.30         0.259
+    10000                  9999             0.52                 6.54              6.02         0.602
+    20000                 19999             1.11                24.50             23.39         1.169
+    40000                 39999             2.12                87.46             85.34         2.134
+rc=0

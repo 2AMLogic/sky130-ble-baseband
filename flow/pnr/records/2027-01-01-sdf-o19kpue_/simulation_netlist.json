@@ -1,0 +1,30 @@
+{
+  "schema": "sky130-ble-baseband.simulation_netlist/1",
+  "issue": 44,
+  "tool": "verification/fv/scalar_netlist.py",
+  "tool_sha256": "9864573ab67cc518fe1e8782610b12834d856b056537fa7535c357cd4f8c7480",
+  "routed": {
+    "path": "flow/build/pnr/out/baseband_top.v",
+    "sha256": "11953b6029b9454f81386f546f5be4b225e026460eaee8613b36325431af905e",
+    "bytes": 24019078
+  },
+  "derived": {
+    "path": "flow/build/post-layout/baseband_top.scalar.v",
+    "sha256": "bb58e0b5073b6356b254d0ce486d46bade783b025b36e76b80d0a1a7729a8ce8",
+    "bytes": 26120568
+  },
+  "change": "every pin on a bit of an internal vector wire moved to a scalar wire of its own; one alias assign per bit keeps the vector driven",
+  "counts": {
+    "instances": 130965,
+    "pins": 438393,
+    "internal_vectors": 2812,
+    "vector_bits_moved": 22201,
+    "pins_moved": 62713,
+    "scalar_wires_added": 22201,
+    "alias_assigns_added": 22201
+  },
+  "connectivity_sha256": {
+    "routed": "e19cafe47f9a8bb97de3c82288536af7182ef365b10e68721e36ea11888c3b84",
+    "derived": "e19cafe47f9a8bb97de3c82288536af7182ef365b10e68721e36ea11888c3b84"
+  }
+}
