@@ -29,6 +29,21 @@ def digest_without_date(path):
     return digest.hexdigest()
 
 
+def sdf_progress(pid):
+    """The SDF the simulator holds open and its read offset in it: how far $sdf_annotate has
+    got. None once it holds none (annotation is over, or has not begun)."""
+    try:
+        for fd in os.listdir(f"/proc/{pid}/fd"):
+            target = os.readlink(f"/proc/{pid}/fd/{fd}")
+            if target.endswith(".sdf"):
+                fields = dict(line.split(":", 1) for line in Path(f"/proc/{pid}/fdinfo/{fd}").read_text().splitlines())
+                return {"file": os.path.basename(target), "offset": int(fields["pos"]),
+                        "bytes": os.path.getsize(target)}
+    except (OSError, KeyError, ValueError):
+        pass
+    return None
+
+
 def simulator_env(directory, launch):
     vvp = shutil.which("vvp")
     if vvp is None:
@@ -56,7 +71,17 @@ os.execv(vvp, [vvp, *sys.argv[1:]])
     return {**os.environ, "PATH": str(bin_dir) + os.pathsep + os.environ.get("PATH", os.defpath)}
 
 
-def main(directory, request, expected, budget, klt_version, export_receipt):
+def annotation_stage(samples, stamp):
+    """When the simulator was seen reading an SDF, and whether it was later seen past it."""
+    reading = [index for index, sample in enumerate(samples) if sample[3] is not None]
+    if not reading:
+        return {"annotation_first_seen": None, "annotation_last_seen": None, "annotation_finished": None}
+    return {"annotation_first_seen": stamp(samples[reading[0]][0]),
+            "annotation_last_seen": stamp(samples[reading[-1]][0]),
+            "annotation_finished": reading[-1] + 1 < len(samples)}
+
+
+def main(directory, request, expected, budget, klt_version, export_receipt, derivation):
     name = Path(request).name.removesuffix(".json")
     reports = Path(directory) / "reports"
     launch = reports / f"{name}.pilot.launch"
@@ -100,7 +125,7 @@ def main(directory, request, expected, budget, klt_version, export_receipt):
                     break
                 if next_sample is None or now >= next_sample:
                     processes = subprocess.run(
-                        ["ps", "-s", str(worker.pid), "-o", "stat=,comm=,time=,rss="],
+                        ["ps", "-s", str(worker.pid), "-o", "stat=,comm=,time=,rss=,pid="],
                         capture_output=True, text=True,
                     )
                     for line in processes.stdout.splitlines():
@@ -112,10 +137,13 @@ def main(directory, request, expected, budget, klt_version, export_receipt):
                         if command == "vvp" and sim_started is not None:
                             if sim_seen is None:
                                 sim_seen = now
-                            cpu, rss = usage
-                            samples.append((now, cpu, int(rss)))
-                            sample_log.write(f"{int(started_at + now - start)} {cpu} {rss}\n")
-                            next_sample = now + 60
+                            cpu, rss, pid = usage
+                            sdf = sdf_progress(pid)
+                            samples.append((now, cpu, int(rss), sdf))
+                            sample_log.write(f"{int(started_at + now - start)} {cpu} {rss} "
+                                             f"{json.dumps(sdf)}\n")
+                            # Every 5 s through load and annotation, then once a minute.
+                            next_sample = now + (5 if now - sim_seen < 300 else 60)
                             break
                 # Enforce the same deadline when vvp has exited and klt is still working.
                 sleep_s = 0.2 if deadline is None else min(0.2, deadline - time.monotonic())
@@ -160,6 +188,8 @@ def main(directory, request, expected, budget, klt_version, export_receipt):
                   "cocotb": os.environ["COCOTB"], "numpy": os.environ["NUMPY"]},
         "inputs": {
             "netlist_sha256": chk.sha256(chk.NETLIST),
+            "simulation_netlist_sha256": chk.sha256(chk.SIM_NETLIST),
+            "derivation_sha256": chk.sha256(derivation),
             "cell_models_sha256": [chk.sha256(path) for path in chk.MODELS],
             "sdf": {**chk.sdf_entry(sdf), "sha256_without_date": digest_without_date(sdf)},
             "export_receipt_sha256": chk.sha256(export_receipt),
@@ -173,9 +203,11 @@ def main(directory, request, expected, budget, klt_version, export_receipt):
             "to_build_s": round(build - start, 3) if build is not None else None,
             "build_s": build_s,
             "simulator_s": round(end - sim_started, 3) if sim_started is not None else None,
+            **annotation_stage(samples, stamp),
         },
-        "simulator_samples": [{"at": stamp(t), "cpu_time": cpu, "rss_kb": rss}
-                              for t, cpu, rss in samples],
+        # "sdf" is the file $sdf_annotate is reading and its offset; null outside annotation.
+        "simulator_samples": [{"at": stamp(t), "cpu_time": cpu, "rss_kb": rss, "sdf": sdf}
+                              for t, cpu, rss, sdf in samples],
     }
     out = reports / f"{name}.pilot.json"
     temporary = out.with_suffix(".tmp")
@@ -193,5 +225,5 @@ def main(directory, request, expected, budget, klt_version, export_receipt):
 
 
 if __name__ == "__main__":
-    directory, request, expected, budget, klt_version, export_receipt = sys.argv[1:]
-    sys.exit(main(directory, request, expected, int(budget), klt_version, export_receipt))
+    directory, request, expected, budget, klt_version, export_receipt, derivation = sys.argv[1:]
+    sys.exit(main(directory, request, expected, int(budget), klt_version, export_receipt, derivation))

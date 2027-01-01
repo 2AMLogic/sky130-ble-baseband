@@ -1,0 +1,28 @@
+pilot: outcome timeout, budget 3600 s, simulator 3600.001 s, annotation finished: False; SDF files seen open: ['klt_sdf_safe.sdf']
+klt_sdf_safe.sdf: 55107532 bytes, 284544 INTERCONNECT entries; 109 samples
+cpu_s  entries_read  of_entries  offset_bytes  of_bytes
+   29           643       0.002         65536     0.001
+   74         16439       0.058       1875968     0.034
+  118         27380       0.096       3170304     0.058
+  162         35836       0.126       4112384     0.075
+  204         42388       0.149       4841472     0.088
+  248         48189       0.169       5488640     0.100
+  291         53497       0.188       6086656     0.110
+  820         88479       0.311      10051584     0.182
+ 1344        114406       0.402      13008896     0.236
+ 1855        131747       0.463      14974976     0.272
+ 2388        151840       0.534      17252352     0.313
+ 2923        166291       0.584      18898944     0.343
+ 3440        177648       0.624      20119552     0.365
+cpu milliseconds per entry over each tenth of the entries read:
+        0..  17764:    3.0
+    17764..  35529:    4.5
+    35529..  53294:    7.3
+    53294..  71059:   15.0
+    71059..  88824:   15.3
+    88824.. 106588:   20.0
+   106588.. 124353:   23.5
+   124353.. 142118:   25.2
+   142118.. 159883:   33.8
+   159883.. 177648:   43.2
+fit cpu_s = 69.9 + -1.721*k + 0.11398*k^2 (k = thousands of entries); at all 284544 entries: 8808 s (extrapolated)

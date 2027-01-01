@@ -38,7 +38,7 @@ from rtl_sources import (  # noqa: E402
 import run_host  # noqa: E402
 import run_mac  # noqa: E402
 from fv.check_post_layout import (  # noqa: E402
-    GL_ENV, MODELS, NEGATIVE_TESTS, NETLIST, REQUESTS, SDF)
+    GL_ENV, MODELS, NEGATIVE_TESTS, REQUESTS, SDF, SIM_NETLIST)
 
 REQUESTS_DIR = ROOT / "manifests" / "requests" / "fv"
 REPORTS_DIR = ROOT / "manifests" / "reports" / "fv"
@@ -196,7 +196,11 @@ def request(bench, extra_env=None):
 # regenerates: the netlist and the database come from the artifact store
 # against the route-outputs receipt, the two model files are copies of the
 # pinned PDK's, and the SDF is OpenROAD's write_sdf of the extracted
-# detailed-route parasitics. The paths are written relative to the request
+# detailed-route parasitics. The simulator reads the routed netlist through
+# scalar_netlist.py's derivation (every pin on an internal vector bit on a
+# scalar wire of its own, which Icarus needs to insert that net's
+# interconnect delay); no instance, cell or pin differs, so the SDF is the
+# routed design's own. The paths are written relative to the request
 # directory, where klt functional-verification resolves them.
 # Only the integrated top bench applies: the routed top has one fixed
 # elaboration (baseband_top at 32 MHz, FIFO_DEPTH 288), so the per-block
@@ -246,8 +250,9 @@ def _gl_paths(paths, relative_to):
 
 
 def post_layout_request(bench, extra_env=None, relative_to=None):
-    """The gate-level request of one post-layout row: the routed netlist,
-    the PDK cell models, the SDF, and the one test the row names. Paths are
+    """The gate-level request of one post-layout row: the simulation netlist
+    derived from the routed one, the PDK cell models, the SDF, and the one
+    test the row names. Paths are
     relative to the post-layout request directory, where klt resolves them."""
     relative_to = POST_LAYOUT_REQUESTS_DIR if relative_to is None else relative_to
     env = dict(GL_ENV)
@@ -256,7 +261,7 @@ def post_layout_request(bench, extra_env=None, relative_to=None):
     return {
         "schema": "klt.functional_verification.request/1",
         "engine": "icarus",
-        "sources": _gl_paths([ROOT / NETLIST, *(ROOT / m for m in MODELS)], relative_to),
+        "sources": _gl_paths([ROOT / SIM_NETLIST, *(ROOT / m for m in MODELS)], relative_to),
         "hdl_toplevel": bench["hdl_toplevel"],
         "testbench": {
             "module": bench["module"],

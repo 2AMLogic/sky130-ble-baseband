@@ -2,7 +2,7 @@
   "schema": "klt.functional_verification.request/1",
   "engine": "icarus",
   "sources": [
-    "../../../flow/build/pnr/out/baseband_top.v",
+    "../../../flow/build/post-layout/baseband_top.scalar.v",
     "../../../flow/build/post-layout/pdk/primitives.v",
     "../../../flow/build/post-layout/pdk/sky130_fd_sc_hd.v"
   ],

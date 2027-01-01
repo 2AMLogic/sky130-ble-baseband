@@ -396,12 +396,14 @@ suite is declared in `verification/fv/suite.py` (`POST_LAYOUT`,
 
 ```console
 make fv-post-layout-inputs   # netlist + routed ODB from the artifact store against the route-outputs receipt,
-                             # the pinned PDK's two Verilog cell models, the OpenRCX rules
+                             # the pinned PDK's two Verilog cell models, the OpenRCX rules, and the
+                             # simulation netlist derived from the routed one (scalar_netlist.py)
 make fv-post-layout-sdf      # OpenROAD: OpenRCX SPEF of the routed database -> read_spef -> write_sdf
 make fv-post-layout-run      # one klt functional-verification process per request, 10 at a time
 make fv-post-layout-pilot    # one annotated request (POST_LAYOUT_PILOT, default top_le1m_tx), one worker in a session
                              # of its own, stopped POST_LAYOUT_PILOT_BUDGET s (default 3600) after the simulator launches;
                              # <invocation>/reports/<request>.pilot.json keeps the stage marks and simulator samples
+                             # (CPU time, memory, and the read offset in the SDF being annotated)
 make fv-post-layout-record   # validate, publish reports + record under reports/post-layout/, cite item 7
 flow/sta/run.sh verdict      # regenerate the verdict of record (git add the new files first)
 make fv-post-layout-check    # the committed evidence; pure Python
@@ -457,6 +459,36 @@ rejects runs with this diagnostic (klayout-tools#10083). The publication
 checker subtracts klt's all-zero interconnect drops, including internal bus
 bit arcs, from the exported total when recording the retained count.
 
+**The simulation netlist.** The simulator does not read the routed netlist
+itself but `flow/build/post-layout/baseband_top.scalar.v`, which
+`verification/fv/scalar_netlist.py` derives from it during
+`make fv-post-layout-inputs`. Icarus 13.0 cannot insert the interconnect
+delay of a net that is one bit of a multi-bit internal wire (the 2026-12-21
+pilot below), and the correction klayout-tools documents
+(2AMLogic/klayout-tools#11977, #12252) is to connect every pin on such a bit
+to a scalar wire. The derivation does that and nothing else: 62,713 instance
+pins on 22,201 bits of the 2,812 internal vector wires move to scalar wires
+named `\<vector>[<bit>] `, and one `assign <vector>[<bit>] = \<vector>[<bit>] ;`
+per bit keeps the vector driven, so the names the bench probes still resolve.
+The routed netlist (`11953b60…`) and the SDF are not edited. An
+`INTERCONNECT` entry names instance pins, and no instance, cell or pin name
+differs, so the SDF of the routed design applies as written. The script's
+`check` is the proof that only net naming changed: it parses the two files
+separately and refuses any other difference (a pin on another net, a changed
+cell, instance, port, declaration or assign, a pin left on a vector bit), and
+it compares one digest of the connectivity that carries no internal net name.
+The derivation record (`baseband_top.scalar.json`: both file digests, the
+derived one `bb58e0b5…`, the counts, the script's own digest and the
+connectivity digest) is checked by the driver before every run, archived as
+`simulation_netlist.json` beside each attempt or evidence record, and
+required by `check_post_layout.py`: a report must have compiled the derived
+netlist the record names, the record's routed side must be the receipt's
+netlist, and the script must be the checkout's. The zero-delay controls read
+the same derived netlist. `verification/tests/test_scalar_netlist.py` holds
+the refusals and, on the pinned Icarus, the one entry that failed on
+2026-12-21: rejected on the routed shape, applied with its 8 ps on the
+derived one.
+
 **The harness.** Synthesis flattened the hierarchy, so the bench reads its
 internal probes through `top_env.sig()`, a map from the RTL hierarchical name
 to the flat netlist's net (`u_rxa.ev_end` → `ev_end`, `u_txp.oq_done` →
@@ -479,9 +511,12 @@ the standalone `le1m_*` and `oqpsk_*` blocks) and `top_latency`, a
 cycle-count measurement bench rather than a functional trace; their evidence
 stays the pre-layout set under item 5.
 
-**Status (2026-12-21).** Item 7 reads `unmet` / `no_evidence`: no annotated
+**Status (2027-01-01).** Item 7 reads `unmet` / `no_evidence`: no annotated
 run has completed, so nothing is cited and `make fv-post-layout-check` is not
-yet in `make lint` or the signoff job.
+yet in `make lint` or the signoff job. The insertion failure of 2026-12-21 is
+corrected by the simulation netlist above. What stops the run now is the time
+Icarus takes to annotate (the 2027-01-01 pilot below,
+2AMLogic/klayout-tools#12559).
 
 **The first attempt (2026-12-20, klt 0.9.2; the driver now uses the
 repository pin, klt 0.10.15).** What is committed is the reproducible
@@ -573,10 +608,61 @@ increment. Run each independently with
 `verification/fv/run_post_layout.sh control NAME`, with probe logging and
 a declared budget. The filter failures also need independent diagnosis.
 
-**What remains for item 7.** Use `diagnostics/repro/` to resolve the
-nonzero-delay insertion failure above and qualify an annotated pilot within
-the declared budget. Finish the four zero-delay controls above, then run the
-full matrix and negative pilots and publish the passing evidence.
+**The pilot on the derived netlist (2027-01-01).** `make fv-post-layout-pilot`
+again, `top_le1m_tx` only, on the simulation netlist above and a fresh export
+of the same routed database (its date-stripped digest is the 2026-12-21
+pilot's, `115a195c…`), with klt 0.10.15 (a published release that holds
+klayout-tools#10083), Icarus 13.0 and cocotb 2.0.1, one worker, 3,600 s after
+the simulator launched. The record is
+`flow/pnr/records/2027-01-01-sdf-o19kpue_` (`attempt.json`,
+`simulation_netlist.json`, `top_le1m_tx/pilot.json`, and
+`diagnostics/README.md` for what follows).
+
+- **Outcome: timeout during annotation.** klt's SDF passes took 222 s and
+  the Icarus build 32 s; `vvp` launched at 19:31:32Z, began `$sdf_annotate`
+  31 s later and was still in it when it was stopped at 20:31:32Z, having
+  used 57 min 20 s of CPU. No test clock was simulated, there is no report,
+  and the negative pilot was therefore not run.
+- **Annotation diagnostics: none.** No `VPI error`, `SDF ERROR` or
+  `SDF WARNING` in the transcript. The entry that failed on 2026-12-21 is
+  entry 1,784 of the file the simulator was given and it read past it in the
+  first minute. The derivation corrects the insertion failure for every
+  entry the run reached.
+- **Applied and set aside.** Of the 310,447 `INTERCONNECT` entries klt set
+  aside 7 and then 22,997, every one zero at every corner, and gave the
+  simulator 284,544 and 2,899 in its two `$sdf_annotate` calls; no entry
+  with a nonzero delay was set aside. The 303,378 `IOPATH` and 21,035
+  `TIMINGCHECK` entries are outside the `interconnect` population as before.
+  When it was stopped the simulator had read 177,648 of the 284,544 entries
+  of the first file (62 %) and had not begun the second.
+- **Annotation time.** The supervisor now samples the simulator's read
+  offset in the SDF it is annotating, which is the only progress Icarus
+  shows. The CPU time per entry rose throughout, from 3.0 ms over the first
+  tenth of the entries read to 43.2 ms over the last; a quadratic fit puts
+  the end of the first file at about 2.4 CPU-hours, an extrapolation of a
+  rate that was still rising. The earlier attempts gave the simulator the
+  same netlist and at least as many entries for no longer, so by this
+  measure they too were stopped in annotation and not in simulation; their
+  records could not show it.
+- **Why.** Icarus resolves each endpoint of an entry by a linear search of
+  the scope (`vpi_handle_by_name`, vvp's `find_name`), and the routed
+  netlist is one flat scope of 130,965 instances and about 130,800 nets.
+  `diagnostics/annotation-scaling/` reproduces the growth without the PDK: a
+  flat chain twice as long takes about four times as long to annotate.
+- **Conditions.** The step ran in a control group limited to one CPU on a
+  16-CPU host whose one-minute load average was 30 to 129 over the last 45
+  minutes of the run; the simulator had 57 min 20 s of CPU in the hour and
+  nothing else of weight ran in the step. A first launch the same evening
+  was cancelled after 953 s because a diagnostic process had shared that one
+  CPU with it (`diagnostics/cancelled-first-run/`); it is not a measurement.
+
+**What remains for item 7.** The insertion failure is corrected. The
+annotated run now needs a way to apply about 287,000 interconnect entries to
+a flat netlist of this size inside the pilot budget, which Icarus 13.0 as klt
+drives it does not offer: 2AMLogic/klayout-tools#12559 describes the limit and
+what could lift it. With that, rerun the positive pilot and then its negative.
+The four zero-delay controls above stay independent of it; then the full
+matrix, the publication and the `met` grade.
 
 ### A hygiene artifact changed
 

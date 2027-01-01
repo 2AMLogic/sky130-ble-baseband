@@ -5,7 +5,9 @@
 # SDF back-annotated, and publish the klt functional-verification evidence.
 #
 #   run_post_layout.sh inputs    netlist + routed database from the artifact store (checked
-#                                against the route-outputs receipt), PDK cell models, OpenRCX rules
+#                                against the route-outputs receipt), PDK cell models, OpenRCX rules,
+#                                and the simulation netlist derived from the routed one
+#                                (scalar_netlist.py: pins on internal vector bits on scalar wires)
 #   run_post_layout.sh sdf       OpenROAD: extract the detailed-route SPEF, read it, write the SDF
 #   run_post_layout.sh requests  regenerate manifests/requests/post-layout/
 #   run_post_layout.sh run       klt functional-verification on every post-layout request
@@ -41,6 +43,8 @@ SCRATCH=flow/build/post-layout
 REQUESTS=manifests/requests/post-layout
 REPORTS=manifests/reports/post-layout
 NETLIST=flow/build/pnr/out/baseband_top.v
+SIM_NETLIST=$SCRATCH/baseband_top.scalar.v
+DERIVATION=$SCRATCH/baseband_top.scalar.json
 SDF=$SCRATCH/baseband_top.sdf
 export PDK_ROOT=${PDK_ROOT:-$HOME/.ciel/ciel/sky130/versions/$(sed -n 's/^PDK_REV *:= *//p' flow/versions.mk)}
 
@@ -74,6 +78,15 @@ inputs() {
     mkdir -p "$SCRATCH/pdk"
     cp "$MODELS/primitives.v" "$MODELS/sky130_fd_sc_hd.v" "$SCRATCH/pdk/"
     echo "cell models: $SCRATCH/pdk/{primitives,sky130_fd_sc_hd}.v from $MODELS"
+    python3 verification/fv/scalar_netlist.py derive "$NETLIST" "$SIM_NETLIST" "$DERIVATION"
+}
+
+# The netlist the simulator reads is the recorded derivation of the routed
+# netlist on disk, by the committed script: checked before every run.
+simulation_netlist() {
+    [ -s "$SIM_NETLIST" ] || die "no simulation netlist at $SIM_NETLIST; run 'run_post_layout.sh inputs' first"
+    python3 verification/fv/scalar_netlist.py check "$NETLIST" "$SIM_NETLIST" "$DERIVATION" >/dev/null \
+        || die "$SIM_NETLIST is not the recorded derivation of $NETLIST; run 'run_post_layout.sh inputs'"
 }
 
 sdf() {
@@ -99,7 +112,8 @@ new_invocation() {
     set -e
     dir=$(mktemp -d "$SCRATCH/$kind.XXXXXXXX")
     mkdir -p "$dir/reports"
-    sha256sum "$NETLIST" "$SCRATCH/pdk/primitives.v" "$SCRATCH/pdk/sky130_fd_sc_hd.v" > "$dir/sources.sha256"
+    sha256sum "$SIM_NETLIST" "$SCRATCH/pdk/primitives.v" "$SCRATCH/pdk/sky130_fd_sc_hd.v" > "$dir/sources.sha256"
+    sha "$DERIVATION" > "$dir/derivation.sha256"
     if [ "$kind" = run ]; then
         sha "$SCRATCH/sdf_export/export.json" > "$dir/export.sha256"
         sha "$SDF" > "$dir/sdf.sha256"
@@ -110,7 +124,7 @@ new_invocation() {
 }
 
 # The files every post-layout request reads as sources.
-GL_SOURCES=("$NETLIST" "$SCRATCH/pdk/primitives.v" "$SCRATCH/pdk/sky130_fd_sc_hd.v")
+GL_SOURCES=("$SIM_NETLIST" "$SCRATCH/pdk/primitives.v" "$SCRATCH/pdk/sky130_fd_sc_hd.v")
 
 # Capture the bench identity before publishing the request's start marker.
 # At completion, .oracle confirms the digest still matches the starting files.
@@ -181,6 +195,7 @@ run() {
     . flow/declare_inputs.sh
     [ -s "$SCRATCH/sdf_export/export.json" ] || die "no export receipt; run 'run_post_layout.sh sdf' first"
     [ -s "$SDF" ] || die "no SDF at $SDF; run 'run_post_layout.sh sdf' first"
+    simulation_netlist
     dir=$(new_invocation run)
     icarus_preflight
     declare_inputs_at "$PWD/$dir/git-index" "${GL_SOURCES[@]}" "$SDF"
@@ -199,6 +214,7 @@ pilot() {
     [ -s "$SDF" ] || die "no SDF at $SDF; run 'run_post_layout.sh sdf' first"
     [ -f "$req" ] || die "no request $req"
     [[ "$budget" =~ ^[1-9][0-9]*$ ]] && [ "$budget" -le 3600 ] || die "the budget is 1..3600 seconds"
+    simulation_netlist
     dir=$(new_invocation run)
     icarus_preflight
     klt_version=$(klt --version) || die "cannot run the pinned $KLT_PIN"
@@ -207,17 +223,18 @@ pilot() {
     export KLT_PIN COCOTB NUMPY
     export -f run_one klt sha
     exec python3 verification/fv/pilot_post_layout.py "$dir" "$req" "$(expected_exit run "$name")" \
-        "$budget" "$klt_version" "$SCRATCH/sdf_export/export.json"
+        "$budget" "$klt_version" "$SCRATCH/sdf_export/export.json" "$DERIVATION"
 }
 
 # control [NAME...]: every test of the top bench, or the named tests, on the
-# routed netlist at zero delay, one process each, no SDF -- the control the
+# same simulation netlist at zero delay, one process each, no SDF -- the control the
 # attempt record keeps beside the annotated runs. Scratch request documents
 # under flow/build/.
 control() {
     local dir
     . flow/declare_inputs.sh
     [ -s "$NETLIST" ] || die "no netlist at $NETLIST; run 'run_post_layout.sh inputs' first"
+    simulation_netlist
     dir=$(new_invocation control)
     icarus_preflight
     mkdir -p "$dir/requests"
