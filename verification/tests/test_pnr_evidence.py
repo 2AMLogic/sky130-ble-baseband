@@ -45,6 +45,7 @@ FLOW_PNR = Path(__file__).resolve().parents[2] / "flow" / "pnr"
 REPO_ROOT = FLOW_PNR.parents[1]
 sys.path.insert(0, str(FLOW_PNR))
 import check_route_input  # noqa: E402
+import evidence_io  # noqa: E402
 import report_check  # noqa: E402
 import attest  # noqa: E402
 
@@ -193,12 +194,19 @@ def test_a_tie_cell_driving_both_values_is_a_conflict(tmp_path):
 
 DIGEST = "0" * 64
 REQUEST = FLOW_PNR / "request.json"
-VARIANT = report_check._pin(r"^PDK_VARIANT *:= *(\S+)", "flow/versions.mk")
-REVISION = report_check._pin(r"^PDK_REV *:= *(\S+)", "flow/versions.mk")
+
+
+def _pin(pattern):
+    """A flow/versions.mk pin, read the way the gate reads it."""
+    return evidence_io.read_pin(REPO_ROOT, pattern, "flow/versions.mk", report_check._fail)
+
+
+VARIANT = _pin(r"^PDK_VARIANT *:= *(\S+)")
+REVISION = _pin(r"^PDK_REV *:= *(\S+)")
 REPORT = {
     "status": "ok",
     "stage_reached": "route",
-    "engine_version": report_check._pin(r"^OPENROAD_VERSION *:= *(\S+)", "flow/versions.mk"),
+    "engine_version": _pin(r"^OPENROAD_VERSION *:= *(\S+)"),
     "hdl_toplevel": "baseband_top",
     "request_sha256": hashlib.sha256(REQUEST.read_bytes()).hexdigest(),
     "congestion": {"completeness": {"signal_net_count": 2, "unrouted_net_count": 0}},

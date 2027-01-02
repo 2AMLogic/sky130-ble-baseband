@@ -129,5 +129,5 @@ def test_execution_provenance_digests_shared_dependencies(monkeypatch, flow):
     # Publication tests may have imported it from, or pointed it at, a scratch checkout.
     monkeypatch.setattr(publish, "ROOT", ROOT)
     files = publish._flow(ROOT / "flow/declare_inputs.sh")["files"]
-    for name in ("flow/route_artifact.sh", "verification/tool_pins.py"):
+    for name in ("flow/pnr/evidence_io.py", "flow/route_artifact.sh", "verification/tool_pins.py"):
         assert files[name] == hashlib.sha256((ROOT / name).read_bytes()).hexdigest()

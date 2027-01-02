@@ -18,7 +18,6 @@ The JSON record printed on success carries both digests and counts what the
 source had beyond that.
 """
 
-import hashlib
 import json
 import sys
 from collections import Counter
@@ -27,20 +26,14 @@ from pathlib import Path
 import klayout
 import klayout.db as db
 
+from evidence_io import sha256_file
+
 # The pinned writer's defaults, set explicitly: they decide the committed bytes.
 OPTIONS = {"strict_mode": True, "compression_level": 2, "standard_properties": True}
 
 
 def _fail(message):
     sys.exit(f"ERROR: OASIS conversion: {message}")
-
-
-def _sha256(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as stream:
-        for chunk in iter(lambda: stream.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _key(shape):
@@ -139,9 +132,9 @@ def convert(gds, oasis):
         "tool": "klayout",
         "version": klayout.__version__,
         "options": OPTIONS,
-        "source_sha256": _sha256(gds),
+        "source_sha256": sha256_file(gds),
         "source_bytes": Path(gds).stat().st_size,
-        "sha256": _sha256(oasis),
+        "sha256": sha256_file(oasis),
         "bytes": Path(oasis).stat().st_size,
         **verify(read(gds), read(oasis)),
     }

@@ -21,9 +21,7 @@ the signoff CI job runs it without a PDK or klt.
 """
 
 import argparse
-import hashlib
 import json
-import re
 import sys
 from collections import Counter
 from datetime import date
@@ -32,6 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "flow" / "pnr"), str(ROOT / "verification" / "fv"), str(ROOT / "verification")]
 from envelope_check import host_path_problems  # noqa: E402
+from evidence_io import read_pin, sha256_file  # noqa: E402
 from pdk_check import check_identity  # noqa: E402
 from tool_pins import read_klt_pin  # noqa: E402
 
@@ -76,13 +75,6 @@ def _fail(message):
     sys.exit(f"ERROR: LVS report: {message}")
 
 
-def _pin(pattern, path):
-    found = re.findall(pattern, (ROOT / path).read_text(), re.M)
-    if len(found) != 1:
-        _fail(f"{path}: expected exactly one {pattern!r} match, found {len(found)}")
-    return found[0].strip()
-
-
 def klt_pin():
     """The klt build the signoff workflow installs."""
     try:
@@ -91,18 +83,10 @@ def klt_pin():
         _fail(str(exc))
 
 
-KLAYOUT_PIN = _pin(r'^KLAYOUT_PIN="([^"]+)"$', "flow/pnr/run.sh")
-PDK_VARIANT = _pin(r"^PDK_VARIANT *:= *(\S+)", "flow/versions.mk")
-PDK_REVISION = _pin(r"^PDK_REV *:= *(\S+)", "flow/versions.mk")
+KLAYOUT_PIN = read_pin(ROOT, r'^KLAYOUT_PIN="([^"]+)"$', "flow/pnr/run.sh", _fail)
+PDK_VARIANT = read_pin(ROOT, r"^PDK_VARIANT *:= *(\S+)", "flow/versions.mk", _fail)
+PDK_REVISION = read_pin(ROOT, r"^PDK_REV *:= *(\S+)", "flow/versions.mk", _fail)
 LEF = f"$PDK_ROOT/{PDK_VARIANT}/libs.ref/{LIBRARY}/lef/{LIBRARY}.lef"
-
-
-def _sha256(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as stream:
-        for chunk in iter(lambda: stream.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _load(path):
@@ -156,7 +140,7 @@ def receipt_digest(name):
 def stream_digest():
     """The SHA-256 of the committed stream, as the item-2 envelope and the P&R
     response's conversion record bind it and as the bytes hash."""
-    digest = _sha256(ROOT / STREAM)
+    digest = sha256_file(ROOT / STREAM)
     bound = _load(ROOT / ITEM2)["provenance"]["input"]["content_hash"]
     if bound != "sha256:" + digest:
         _fail(f"{STREAM} hashes to {digest} but {ITEM2} binds {bound}")
@@ -400,11 +384,11 @@ def check_record(report_path, report, record, record_dir):
     if schema == RECORD_SCHEMA or "layout_checkpoint_resumed" in record:
         if record.get("layout_checkpoint_resumed") is not report["layout_checkpoint"]["resumed"]:
             _fail("the record's layout_checkpoint_resumed differs from the report")
-    if record.get("progress") != {"path": PROGRESS_LOG, "sha256": _sha256(record_dir / PROGRESS_LOG)}:
+    if record.get("progress") != {"path": PROGRESS_LOG, "sha256": sha256_file(record_dir / PROGRESS_LOG)}:
         _fail("the record's progress digest or path differs from the archived log")
-    if record.get("request") != {"path": REQUEST.as_posix(), "sha256": _sha256(ROOT / REQUEST)}:
+    if record.get("request") != {"path": REQUEST.as_posix(), "sha256": sha256_file(ROOT / REQUEST)}:
         _fail(f"the record's request is {record.get('request')!r}, not the committed request's bytes")
-    own = {"path": REPORT.as_posix(), "sha256": _sha256(ROOT / report_path),
+    own = {"path": REPORT.as_posix(), "sha256": sha256_file(ROOT / report_path),
            "bytes": (ROOT / report_path).stat().st_size}
     if record.get("report") != own:
         _fail(f"the record's report is {record.get('report')!r}, not the committed report's bytes {own!r}")

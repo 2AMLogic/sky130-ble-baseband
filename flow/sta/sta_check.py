@@ -21,16 +21,15 @@ OpenROAD.
 """
 
 import argparse
-import hashlib
 import json
 import math
-import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "flow" / "pnr"), str(ROOT / "verification" / "fv"), str(ROOT / "verification")]
 from envelope_check import host_path_problems  # noqa: E402
+from evidence_io import read_pin, sha256_file  # noqa: E402
 from pdk_check import check_identity  # noqa: E402
 from tool_pins import read_klt_pin  # noqa: E402
 
@@ -62,13 +61,6 @@ def _fail(message):
     sys.exit(f"ERROR: STA report: {message}")
 
 
-def _pin(pattern, path):
-    found = re.findall(pattern, (ROOT / path).read_text(), re.M)
-    if len(found) != 1:
-        _fail(f"{path}: expected exactly one {pattern!r} match, found {len(found)}")
-    return found[0].strip()
-
-
 def klt_pin():
     """The klt build the signoff workflow installs."""
     try:
@@ -77,17 +69,9 @@ def klt_pin():
         _fail(str(exc))
 
 
-OPENROAD_PIN = _pin(r"^OPENROAD_VERSION *:= *(\S+)", "flow/versions.mk")
-PDK_VARIANT = _pin(r"^PDK_VARIANT *:= *(\S+)", "flow/versions.mk")
-PDK_REVISION = _pin(r"^PDK_REV *:= *(\S+)", "flow/versions.mk")
-
-
-def _sha256(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as stream:
-        for chunk in iter(lambda: stream.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+OPENROAD_PIN = read_pin(ROOT, r"^OPENROAD_VERSION *:= *(\S+)", "flow/versions.mk", _fail)
+PDK_VARIANT = read_pin(ROOT, r"^PDK_VARIANT *:= *(\S+)", "flow/versions.mk", _fail)
+PDK_REVISION = read_pin(ROOT, r"^PDK_REV *:= *(\S+)", "flow/versions.mk", _fail)
 
 
 def _load(path):
@@ -326,14 +310,16 @@ def check_record(record_path, report_path, request_path, named_path=None):
     request = record.get("request") or {}
     if request.get("path") != Path(request_path).as_posix():
         _fail(f"{record_path} names request {request.get('path')!r}, not {request_path}")
-    if request.get("sha256") != _sha256(request_path):
-        _fail(f"{record_path} names request sha256 {request.get('sha256')!r}, not the file's {_sha256(request_path)}")
+    if request.get("sha256") != sha256_file(request_path):
+        _fail(f"{record_path} names request sha256 {request.get('sha256')!r}, "
+              f"not the file's {sha256_file(request_path)}")
     named = record.get("report") or {}
     named_path = named_path or Path(report_path).as_posix()
     if named.get("path") != named_path:
         _fail(f"{record_path} names the report {named.get('path')!r}, not {named_path}")
-    if named.get("sha256") != _sha256(report_path):
-        _fail(f"{record_path} names report sha256 {named.get('sha256')!r}, not the file's {_sha256(report_path)}")
+    if named.get("sha256") != sha256_file(report_path):
+        _fail(f"{record_path} names report sha256 {named.get('sha256')!r}, "
+              f"not the file's {sha256_file(report_path)}")
     if named.get("bytes") != Path(report_path).stat().st_size:
         _fail(f"{record_path} names {named.get('bytes')!r} report bytes, not the file's "
               f"{Path(report_path).stat().st_size}")

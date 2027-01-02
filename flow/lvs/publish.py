@@ -30,6 +30,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve
 import attest  # noqa: E402
 import lvs_check  # noqa: E402
 import signoff  # noqa: E402
+from evidence_io import sha256_file  # noqa: E402
 
 ROOT = lvs_check.ROOT
 SCRATCH = Path("flow/build/lvs")
@@ -38,19 +39,11 @@ OUTBOX = SCRATCH / "publish"
 VERDICT = Path("manifests/sky130-ble-baseband.signoff.json")
 #: The files `flow/lvs/run.sh check` executes or reads.
 DRIVER = (Path("flow/lvs/run.sh"), Path("flow/lvs/lvs_check.py"), Path("flow/lvs/request.json"),
-          Path("verification/tool_pins.py"))
+          Path("flow/pnr/evidence_io.py"), Path("verification/tool_pins.py"))
 
 
 def _fail(message):
     sys.exit(f"ERROR: LVS publication: {message}")
-
-
-def _sha256(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as stream:
-        for chunk in iter(lambda: stream.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _now():
@@ -78,10 +71,10 @@ def _tools(report):
 def _flow(helper_snapshot):
     """The flow that ran: the checkout's HEAD, whether it was clean, and the driver files' own digests."""
     git = lambda *args: subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()  # noqa: E731
-    files = {name: _sha256(ROOT / name) for name in
-             ("flow/lvs/run.sh", "flow/lvs/publish.py", "flow/lvs/lvs_check.py",
+    files = {name: sha256_file(ROOT / name) for name in
+             ("flow/lvs/run.sh", "flow/lvs/publish.py", "flow/lvs/lvs_check.py", "flow/pnr/evidence_io.py",
               "flow/route_artifact.sh", "verification/tool_pins.py")}
-    files["flow/declare_inputs.sh"] = _sha256(helper_snapshot)
+    files["flow/declare_inputs.sh"] = sha256_file(helper_snapshot)
     return {"head": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain")),
             "host": os.uname().nodename, "files": files}
 
@@ -149,7 +142,7 @@ def publish(klt, completed=COMPLETED):
         },
         "warnings": lvs_check.warning_categories(report),
         "warning_counts": report["category_counts"],
-        "progress": {"path": lvs_check.PROGRESS_LOG, "sha256": _sha256(completed / lvs_check.PROGRESS_LOG)},
+        "progress": {"path": lvs_check.PROGRESS_LOG, "sha256": sha256_file(completed / lvs_check.PROGRESS_LOG)},
     }
     outbox = OUTBOX.resolve()
     shutil.rmtree(outbox, ignore_errors=True)

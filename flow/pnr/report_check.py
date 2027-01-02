@@ -26,7 +26,6 @@ and an attest never do: a new report must be made by the signoff pin.
 """
 
 import argparse
-import hashlib
 import json
 import math
 import os
@@ -36,6 +35,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from evidence_io import read_pin, sha256_file
 from pdk_check import check_identity
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -58,16 +58,8 @@ def _fail(message):
     sys.exit(f"ERROR: place-and-route report: {message}")
 
 
-def _sha256(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as stream:
-        for chunk in iter(lambda: stream.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def _hook_binding():
-    return {"path": HOOK.as_posix(), "sha256": _sha256(ROOT / HOOK)}
+    return {"path": HOOK.as_posix(), "sha256": sha256_file(ROOT / HOOK)}
 
 
 def bind_hook(report):
@@ -91,14 +83,7 @@ def bind_hook(report):
     report["global_route_hook"] = binding
 
 
-def _pin(pattern, path):
-    found = re.findall(pattern, (ROOT / path).read_text(), re.M)
-    if len(found) != 1:
-        _fail(f"{path}: expected exactly one {pattern!r} match, found {len(found)}")
-    return found[0].strip()
-
-
-KLAYOUT_PIN = _pin(r'^KLAYOUT_PIN="([^"]+)"$', "flow/pnr/run.sh")
+KLAYOUT_PIN = read_pin(ROOT, r'^KLAYOUT_PIN="([^"]+)"$', "flow/pnr/run.sh", _fail)
 
 
 def _signoff_pin():
@@ -126,7 +111,7 @@ def check(report, route_input_sha256, request=REQUEST, *, hook=True, recorded=Fa
         _fail(f"expected a positive measured signal_net_count, got {total!r}")
     if type(unrouted) is not int or unrouted != 0:
         _fail(f"expected a measured unrouted_net_count of zero, got {unrouted!r}")
-    if report.get("request_sha256") != _sha256(request):
+    if report.get("request_sha256") != sha256_file(request):
         _fail(f"request_sha256 {report.get('request_sha256')!r} does not match {request}")
     if hook and report.get("global_route_hook") != _hook_binding():
         _fail(f"global_route_hook {report.get('global_route_hook')!r} is not the committed {HOOK}")
@@ -135,8 +120,8 @@ def check(report, route_input_sha256, request=REQUEST, *, hook=True, recorded=Fa
     if not isinstance(pdk, dict):
         _fail("missing PDK identity in provenance.pdk")
     check_identity(pdk.get("name"), pdk.get("version"),
-                   _pin(r"^PDK_VARIANT *:= *(\S+)", "flow/versions.mk"),
-                   _pin(r"^PDK_REV *:= *(\S+)", "flow/versions.mk"))
+                   read_pin(ROOT, r"^PDK_VARIANT *:= *(\S+)", "flow/versions.mk", _fail),
+                   read_pin(ROOT, r"^PDK_REV *:= *(\S+)", "flow/versions.mk", _fail))
     # KLT 0.9.2 omits compatibility on a matching installation.
     compatibility = pdk.get("compatibility", {"status": "match"})
     if not isinstance(compatibility, dict) or compatibility.get("status") != "match":
@@ -147,7 +132,7 @@ def check(report, route_input_sha256, request=REQUEST, *, hook=True, recorded=Fa
     if klt != pin and not (recorded and klt == RECORDED_KLT):
         _fail(f"produced by klt {klt}, not the signoff pin {pin}"
               + (f" nor the recorded {RECORDED_KLT} of {RECORDED_REPORT}" if recorded else ""))
-    if report.get("engine_version") != _pin(r"^OPENROAD_VERSION *:= *(\S+)", "flow/versions.mk"):
+    if report.get("engine_version") != read_pin(ROOT, r"^OPENROAD_VERSION *:= *(\S+)", "flow/versions.mk", _fail):
         _fail(f"produced by openroad {report.get('engine_version')}, not the flow/versions.mk pin")
     if report.get("hdl_toplevel") != "baseband_top":
         _fail(f"hdl_toplevel is {report.get('hdl_toplevel')!r}")
@@ -256,8 +241,8 @@ def compare(fresh, committed, stream):
         _fail(f"differs from the committed report in {differing}"
               + _cross_version(fresh, committed, differing))
     fresh_sha = fresh["stream"]["sha256"]
-    if fresh_sha != _sha256(stream):
-        _fail(f"stream sha256 {fresh_sha} is not the committed stream's {_sha256(stream)}")
+    if fresh_sha != sha256_file(stream):
+        _fail(f"stream sha256 {fresh_sha} is not the committed stream's {sha256_file(stream)}")
     return f"reproduces the committed report and the stream sha256 {fresh_sha}"
 
 
@@ -268,7 +253,7 @@ def route_stream(report, stream):
         _fail(f"gds_path {location!r} does not name {stream}")
     if not Path(stream).is_file() or not Path(stream).stat().st_size:
         _fail(f"missing or empty route stream {stream}")
-    return _sha256(stream)
+    return sha256_file(stream)
 
 
 def check_route_stream(report, gds):
@@ -282,7 +267,7 @@ def check_stream(report, stream):
     record = stream_record(report)
     if not Path(stream).is_file():
         _fail(f"missing stream {stream}")
-    digest = _sha256(stream)
+    digest = sha256_file(stream)
     if digest != record["sha256"]:
         _fail(f"{stream} sha256 {digest} does not match report stream sha256 {record['sha256']!r}")
     if Path(stream).stat().st_size != record["bytes"]:
@@ -308,7 +293,7 @@ def main(argv):
     # offline verification of the committed report accepts its recorded build.
     recorded = not args.record_stream and is_recorded(args.report)
     if args.record_stream:
-        report.setdefault("request_sha256", _sha256(args.request))
+        report.setdefault("request_sha256", sha256_file(args.request))
         # An incomplete route is named before its log is read for the hook.
         check(report, args.route_input_sha256, args.request, hook=False)
         bind_hook(report)
