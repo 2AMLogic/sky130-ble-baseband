@@ -5,6 +5,11 @@ changes nothing else, and `compare` is the proof of that: each test below
 edits a derived netlist the way a wrong derivation would and expects the
 difference to be named. The last test runs the pinned Icarus on both shapes
 with one INTERCONNECT entry, where it is the version flow/versions.mk pins.
+
+The parser reads one statement at a time and keeps no list of the file's
+tokens (issue #441). The delimiter tests hold it to what reading every
+statement first refused, by the same message: a missing, repeated or stray
+`module`, `endmodule` or `;`, and text after the module that is not a comment.
 """
 
 import json
@@ -12,6 +17,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tracemalloc
 from pathlib import Path
 
 import pytest
@@ -127,6 +133,108 @@ def test_an_added_wire_that_is_not_scalar_is_refused():
     text, _ = _derived()
     with pytest.raises(sn.NetlistError):
         sn.compare(ROUTED, text.replace(" wire \\one[0] ;", " wire [1:0] \\one[0] ;"))
+
+
+ONE_MODULE = "expected one module ... endmodule"
+ONE_ONLY = "expected exactly one module"
+WIRE = ROUTED.index("wire _0_;")
+WIRE_END = WIRE + len("wire _0_;")
+
+
+@pytest.mark.parametrize("old, new, message", [
+    ("endmodule\n", "", ONE_MODULE),                                              # never closed
+    ("module top (a,\n    out1,\n    bus,\n    q);\n", "", ONE_MODULE),            # never opened
+    ("endmodule\n", "endmodule\nendmodule\n", ONE_ONLY),                          # closed twice
+    (" input a;", "module top (a);\n input a;", ONE_ONLY),                        # opened twice
+    ("endmodule\n", "endmodule\n wire late;\n", ONE_MODULE),                      # a statement after the end
+    ("endmodule\n", "endmodule\n;\n", ONE_MODULE),
+    ("module top", " wire early;\nmodule top", ONE_MODULE),                       # a statement before the header
+    (" assign q[1] = plain[7];", " assign q[1] = plain[7]", f"unreadable text at byte {len(ROUTED) - 1}"),
+    (" wire _0_;", " wire _0_", f"unsupported declaration at byte {WIRE}"),       # it runs into the next one
+    (" wire _0_;", " wire _0_;;", f"expected an identifier at byte {WIRE_END}, found ';'"),
+    ("endmodule\n", "endmodule\n@\n", f"unreadable text at byte {len(ROUTED)}: '@\\n'"),
+    ("endmodule\n", "endmodule\ngarbage\n", f"unreadable text at byte {len(ROUTED) + 8}"),
+    ("endmodule\n", "endmodule\n/* open\n", f"unreadable text at byte {len(ROUTED)}: '/* open\\n'"),
+])
+def test_a_missing_repeated_or_stray_delimiter_is_refused(old, new, message):
+    assert ROUTED.count(old) == 1
+    with pytest.raises(sn.NetlistError) as refusal:
+        sn.derive(ROUTED.replace(old, new))
+    assert str(refusal.value) == message
+
+
+@pytest.mark.parametrize("before, after", [
+    ("", "// trailing\n"),
+    ("", "// trailing, and no newline"),
+    ("", "/* a block\n comment */\n"),
+    ("// generated\n/* by a tool */\n", "// trailing\n"),
+])
+def test_comments_around_the_module_are_read_and_kept(before, after):
+    derived, bits = _derived()
+    text, moved = sn.derive(before + ROUTED + after)
+    assert (text, moved) == (before + derived + after, bits)
+    assert sn.compare(before + ROUTED + after, text) == sn.compare(ROUTED, derived)
+    assert sn.compare(ROUTED, text)[0] == []
+
+
+@pytest.mark.parametrize("unsupported", [" wire _0_, _1_;", " wire [;"])      # the second is cut short
+@pytest.mark.parametrize("tail, message", [
+    ("@", "unreadable text at byte"),
+    (" wire late;\n", ONE_MODULE),
+    ("module other (a);\n input a;\nendmodule\n", ONE_ONLY),
+])
+def test_the_whole_text_is_read_before_a_statement_of_the_body_is_refused(unsupported, tail, message):
+    """An unsupported statement is named only when the text is one readable module, as before #441."""
+    with pytest.raises(sn.NetlistError, match=re.escape(message)):
+        sn.parse(ROUTED.replace(" wire _0_;", unsupported) + tail)
+
+
+@pytest.mark.parametrize("tail, message", [
+    ("endmodule\n", ONE_ONLY),
+    (" wire late;\n", ONE_MODULE),
+    ("@\n", "unreadable text at byte"),
+])
+def test_text_after_the_derived_module_is_refused(tail, message):
+    with pytest.raises(sn.NetlistError, match=re.escape(message)):
+        sn.compare(ROUTED, _derived()[0] + tail)
+
+
+def test_statements_are_read_one_at_a_time():
+    text = "module top (a);\n input a;\n @"
+    stream = sn.statements(text)
+    assert [token[1] for token in next(stream)] == ["module", "top", "(", "a", ")", ";"]
+    assert [token[1] for token in next(stream)] == ["input", "a", ";"]
+    with pytest.raises(sn.NetlistError, match=f"unreadable text at byte {text.index('@')}"):
+        next(stream)
+
+
+def test_parse_does_not_hold_the_tokens_of_the_whole_file():
+    """The peak of a parse is the parsed design and one statement, not the design and every token."""
+    count = 2000
+    cells = "".join(f" repro_inv \\u/_{k}_  (.A({'a' if k == 0 else f'v[{k}]'}),\n"
+                    f"    .Y({'y' if k == count - 1 else f'v[{k + 1}]'}));\n" for k in range(count))
+    text = f"module top (a,\n    y);\n input a;\n output y;\n\n wire [{count - 1}:1] v;\n\n{cells}endmodule\n"
+    tracing = tracemalloc.is_tracing()
+    tracemalloc.start()
+    try:
+        before = tracemalloc.get_traced_memory()[0]
+        tracemalloc.reset_peak()
+        net = sn.parse(text)
+        held, peak = (size - before for size in tracemalloc.get_traced_memory())
+    finally:
+        if not tracing:
+            tracemalloc.stop()
+    assert len(net["instances"]) == count
+    # Holding every token beside the design made the peak several times what is kept.
+    assert peak < 1.5 * held, (peak, held)
+
+
+def test_a_statement_cut_short_is_refused_by_the_command(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    Path("routed.v").write_text(ROUTED.replace(" wire _0_;", " wire [;"))
+    assert sn.main(["derive", "routed.v", "derived.v", "record.json"]) == 1
+    assert capsys.readouterr().err.startswith("ERROR: simulation netlist: ")
+    assert not Path("derived.v").exists() and not Path("record.json").exists()
 
 
 def test_check_refuses_a_changed_file_record_or_script(tmp_path, monkeypatch, capsys):
