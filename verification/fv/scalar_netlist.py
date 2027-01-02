@@ -54,8 +54,13 @@ def sha256(path):
 
 
 def statements(text):
-    """The module's statements as lists of (kind, text, start, end) tokens."""
-    found, current, position = [], [], 0
+    """The module's statements in order, each a list of (kind, text, start, end) tokens.
+
+    A generator: the caller reads one statement and drops it before the next, so the tokens of
+    the whole file are never held at once. Unreadable text and a last statement that does not
+    end are refused when the scan reaches them, so a caller must read to the end.
+    """
+    current, position = [], 0
     for match in TOKEN.finditer(text):
         if match.start() != position:
             raise NetlistError(f"unreadable text at byte {position}: {text[position:position + 40]!r}")
@@ -65,11 +70,10 @@ def statements(text):
             continue
         current.append((kind, match.group(), match.start(), match.end()))
         if match.group() == ";" or (match.group() == "endmodule" and len(current) == 1):
-            found.append(current)
+            yield current
             current = []
     if position != len(text) or current:
         raise NetlistError(f"unreadable text at byte {position}")
-    return found
 
 
 def name_of(token):
@@ -107,59 +111,83 @@ def declaration(tokens):
     return span, name_of(tokens[at])
 
 
-def parse(text):
-    """The flat module: header, ports, wires, instances and assigns, with source spans."""
-    found = statements(text)
-    if len(found) < 2 or found[0][0][1] != "module" or found[-1][0][1] != "endmodule":
-        raise NetlistError("expected one module ... endmodule")
-    if sum(s[0][1] in ("module", "endmodule") for s in found) != 2:
-        raise NetlistError("expected exactly one module")
-    header = [t[1] for t in found[0]]
-    net = {"header": header, "ports": {}, "wires": {}, "instances": [], "assigns": [],
-           "last_wire_end": None, "endmodule_start": found[-1][0][2]}
-    for tokens in found[1:-1]:
-        head = tokens[0][1]
-        if tokens[0][0] == SIMPLE and head in DIRECTIONS:
-            span, name = declaration(tokens)
-            if name in net["ports"]:
-                raise NetlistError(f"port {name!r} declared twice")
-            net["ports"][name] = (head, span)
-        elif tokens[0][0] == SIMPLE and head == "wire":
-            span, name = declaration(tokens)
-            if name in net["wires"] or name in net["ports"]:
-                raise NetlistError(f"wire {name!r} declared twice")
-            net["wires"][name] = span
-            net["last_wire_end"] = tokens[-1][3]
-        elif tokens[0][0] == SIMPLE and head == "assign":
-            left, left_span, at = reference(tokens, 1)
-            if tokens[at][1] != "=":
-                raise NetlistError(f"unsupported assign at byte {tokens[0][2]}")
-            right, right_span, at = reference(tokens, at + 1)
-            if tokens[at][1] != ";":
-                raise NetlistError(f"unsupported assign at byte {tokens[0][2]}")
-            net["assigns"].append(((left, left_span), (right, right_span)))
-        else:
-            cell, instance = name_of(tokens[0]), name_of(tokens[1])
-            if tokens[2][1] != "(":
-                raise NetlistError(f"unsupported statement at byte {tokens[0][2]}")
-            pins, at = [], 3
-            while tokens[at][1] != ")":
-                if tokens[at][1] != "." or tokens[at + 2][1] != "(":
-                    raise NetlistError(f"unsupported connection in {instance!r}")
-                pin = name_of(tokens[at + 1])
-                at += 3
-                ref = span = None
+def module_item(net, tokens):
+    """One statement of the module body, added to `net`: a declaration, an assign or an instance."""
+    head = tokens[0][1]
+    if tokens[0][0] == SIMPLE and head in DIRECTIONS:
+        span, name = declaration(tokens)
+        if name in net["ports"]:
+            raise NetlistError(f"port {name!r} declared twice")
+        net["ports"][name] = (head, span)
+    elif tokens[0][0] == SIMPLE and head == "wire":
+        span, name = declaration(tokens)
+        if name in net["wires"] or name in net["ports"]:
+            raise NetlistError(f"wire {name!r} declared twice")
+        net["wires"][name] = span
+        net["last_wire_end"] = tokens[-1][3]
+    elif tokens[0][0] == SIMPLE and head == "assign":
+        left, left_span, at = reference(tokens, 1)
+        if tokens[at][1] != "=":
+            raise NetlistError(f"unsupported assign at byte {tokens[0][2]}")
+        right, right_span, at = reference(tokens, at + 1)
+        if tokens[at][1] != ";":
+            raise NetlistError(f"unsupported assign at byte {tokens[0][2]}")
+        net["assigns"].append(((left, left_span), (right, right_span)))
+    else:
+        cell, instance = name_of(tokens[0]), name_of(tokens[1])
+        if tokens[2][1] != "(":
+            raise NetlistError(f"unsupported statement at byte {tokens[0][2]}")
+        pins, at = [], 3
+        while tokens[at][1] != ")":
+            if tokens[at][1] != "." or tokens[at + 2][1] != "(":
+                raise NetlistError(f"unsupported connection in {instance!r}")
+            pin = name_of(tokens[at + 1])
+            at += 3
+            ref = span = None
+            if tokens[at][1] != ")":
+                ref, span, at = reference(tokens, at)
                 if tokens[at][1] != ")":
-                    ref, span, at = reference(tokens, at)
-                    if tokens[at][1] != ")":
-                        raise NetlistError(f"unsupported expression on {instance!r}.{pin}")
-                pins.append((pin, ref, span))
+                    raise NetlistError(f"unsupported expression on {instance!r}.{pin}")
+            pins.append((pin, ref, span))
+            at += 1
+            if tokens[at][1] == ",":
                 at += 1
-                if tokens[at][1] == ",":
-                    at += 1
-            if [t[1] for t in tokens[at:]] != [")", ";"]:
-                raise NetlistError(f"unsupported statement at byte {tokens[0][2]}")
-            net["instances"].append((cell, instance, pins))
+        if [t[1] for t in tokens[at:]] != [")", ";"]:
+            raise NetlistError(f"unsupported statement at byte {tokens[0][2]}")
+        net["instances"].append((cell, instance, pins))
+
+
+def parse(text):
+    """The flat module: header, ports, wires, instances and assigns, with source spans.
+
+    One pass over statements(), holding the tokens of one statement at a time. What is refused
+    is what reading every statement first refused, in that order: unreadable text anywhere,
+    then anything but one `module ... endmodule`, then the first unsupported statement of the
+    body. So the body's first refusal is held until the text has been read to its end.
+    """
+    net = {"header": None, "ports": {}, "wires": {}, "instances": [], "assigns": [],
+           "last_wire_end": None, "endmodule_start": None}
+    count = boundaries = 0
+    first = last = refusal = None
+    for tokens in statements(text):
+        last = tokens[0][1]
+        boundary = last in ("module", "endmodule")
+        count, boundaries = count + 1, boundaries + boundary
+        if count == 1:
+            first, net["header"] = last, [t[1] for t in tokens]
+        elif boundary:
+            net["endmodule_start"] = tokens[0][2]
+        elif first == "module" and boundaries == 1 and refusal is None:
+            try:
+                module_item(net, tokens)
+            except Exception as exc:  # raised below, unless the rest of the text is refused first
+                refusal = exc
+    if count < 2 or first != "module" or last != "endmodule":
+        raise NetlistError("expected one module ... endmodule")
+    if boundaries != 2:
+        raise NetlistError("expected exactly one module")
+    if refusal is not None:
+        raise refusal
     return net
 
 
