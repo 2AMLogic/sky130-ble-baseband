@@ -3,6 +3,7 @@
     flow/sta/sta_check.py REPORT --request REQUEST
     flow/sta/sta_check.py REPORT --request REQUEST --manifest MANIFEST
     flow/sta/sta_check.py REPORT --request REQUEST --record RECORD
+    flow/sta/sta_check.py --committed MANIFEST
 
 Fails when the request does not carry the section-2 policy
 (`spec/timing-and-area.md`: the six Used corners, 31.25 ns, 0.25 ns setup
@@ -16,6 +17,11 @@ cites the report under item 5 with the artifact's digest and nothing else
 under `manifests/reports/sta/`; a netlist estimate that closes timing is
 refused there, because the routed-DEF report is the signoff artifact.
 `--record` fails unless the committed run record names the request and report's own bytes.
+`--committed` is what `flow/sta/run.sh check` runs, as one process from the
+repository root: the report MANIFEST cites under item 5 against its own
+request, that citation and its run record, then every other committed report
+against its request alone, in `REQUESTS` order. A missing, unsupported or
+failing citation fails; a report that is not cited may be absent.
 Read-only and stdlib-only: the signoff CI job runs it without a PDK, klt or
 OpenROAD.
 """
@@ -54,6 +60,7 @@ REQUESTS = {"routed": Path("flow/sta/request.json"), "estimate": Path("flow/sta/
 RECEIPT = Path("flow/pnr/records/2026-12-20/attempt9-route-outputs-artifact.json")
 LIBERTIES = Path("flow/sta/liberties.json")
 REPORTS = Path("manifests/reports/sta")
+RECORDS = Path("flow/sta/records")
 #: OpenSTA reports 1e30 for a design it never timed; klt keeps the number.
 SENTINEL = 1e30
 
@@ -348,23 +355,58 @@ def summary(report, report_path):
             f"{verdict} at {PERIOD_NS} ns")
 
 
+def check_report(report_path, request_path, manifest_path=None, record_path=None):
+    """Check one report file against its request, and its citation and run record when named; return its summary."""
+    request = _load(request_path)
+    report = check(_load(report_path), request, committed_liberties())
+    if manifest_path:
+        check_citation(report, Path(report_path).as_posix(), manifest_path)
+    if record_path:
+        check_record(record_path, report_path, request_path)
+    return summary(report, report_path)
+
+
+def check_committed(manifest_path):
+    """Yield the summary of each committed report as it passes: the one MANIFEST cites first, held
+    to its citation and run record, then any other report under REPORTS, in REQUESTS order."""
+    cited = sta_citation(manifest_path)["file"]
+    if not Path(cited).is_file():
+        sys.exit(f"ERROR: missing cited STA report: {cited}")
+    stem = Path(cited).stem
+    yield check_report(cited, REQUESTS[stem].as_posix(), manifest_path, (RECORDS / stem / "record.json").as_posix())
+    for stem, request in REQUESTS.items():
+        report = (REPORTS / f"{stem}.json").as_posix()
+        if report != cited and Path(report).is_file():
+            yield check_report(report, request.as_posix())
+
+
 def main(argv):
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("report")
-    parser.add_argument("--request", required=True)
+    parser = argparse.ArgumentParser(
+        description=__doc__.splitlines()[0],
+        usage="%(prog)s REPORT --request REQUEST [--manifest MANIFEST] [--record RECORD]\n"
+              "       %(prog)s --committed MANIFEST")
+    parser.add_argument("report", nargs="?")
+    parser.add_argument("--request")
     parser.add_argument("--manifest")
     parser.add_argument("--record")
+    parser.add_argument("--committed", metavar="MANIFEST")
     args = parser.parse_args(argv)
+    single = (args.report, args.request, args.manifest, args.record)
+    if args.committed is not None:
+        if any(value is not None for value in single):
+            parser.error("--committed takes the manifest and nothing else")
+    elif args.report is None or args.request is None:
+        parser.error("REPORT and --request are required")
     try:
-        request = _load(args.request)
-        report = check(_load(args.report), request, committed_liberties())
-        if args.manifest:
-            check_citation(report, Path(args.report).as_posix(), args.manifest)
-        if args.record:
-            check_record(args.record, args.report, args.request)
+        if args.committed is not None:
+            # Written as each report passes: a later report's failure then follows these
+            # summaries in a merged log, whatever the interpreter buffers.
+            for line in check_committed(args.committed):
+                print(line, flush=True)
+        else:
+            print(check_report(*single))
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         _fail(str(exc))
-    print(summary(report, args.report))
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@
 # run tree flow/sta/.klt/, which every run starts clean. Tools are the
 # flow/versions.mk pins and the klayout-tools signoff pin; PDK_ROOT overrides
 # the PDK root. `record` and `check` need no engine: the signoff CI job runs
-# `check` on bare Python.
+# `check` on bare Python, as one process of sta_check.py's --committed mode.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -24,6 +24,9 @@ KLT_PIN="klayout-tools==0.10.15"
 MANIFEST=manifests/sky130-ble-baseband.json
 SCRATCH=flow/build/sta
 LOGS=flow/sta/.klt
+# `check` leaves here, ahead of the live flow's PDK, receipt and Liberty setup:
+# sta_check.py owns the report paths, the request map and the citation rules.
+[ "${1:-}" != check ] || exec python3 flow/sta/sta_check.py --committed "$MANIFEST"
 export PDK_ROOT=${PDK_ROOT:-$HOME/.ciel/ciel/sky130/versions/$(sed -n 's/^PDK_REV *:= *//p' flow/versions.mk)}
 
 klt() { uvx --from "$KLT_PIN" klt "$@"; }
@@ -105,22 +108,6 @@ print("\n".join(message.splitlines()[-3:]))' "$SCRATCH/$stem.error.json" >&2
     mv "$execution" "$completed/execution.json"
 }
 
-check() {
-    local stem report cited
-    cited=$(python3 -c 'import sys; sys.path.insert(0, "flow/sta"); import sta_check
-print(sta_check.sta_citation(sys.argv[1])["file"])' "$MANIFEST")
-    [ -f "$cited" ] || die "missing cited STA report: $cited"
-    stem=${cited##*/}
-    stem=${stem%.json}
-    python3 flow/sta/sta_check.py "$cited" --request "$(request_of "$stem")" \
-        --manifest "$MANIFEST" --record "flow/sta/records/$stem/record.json"
-    for stem in routed estimate; do
-        report=manifests/reports/sta/$stem.json
-        [[ "$report" != "$cited" && -f "$report" ]] || continue
-        python3 flow/sta/sta_check.py "$report" --request "$(request_of "$stem")"
-    done
-}
-
 case "${1:-}" in
     inputs) inputs ;;
     sta) run routed ;;
@@ -129,6 +116,5 @@ case "${1:-}" in
         case "${1:-}" in routed|estimate) ;; *) die "usage: flow/sta/run.sh record {routed|estimate} [--failed NAME]" ;; esac
         python3 flow/sta/publish.py "$KLT_PIN" "$@" ;;
     verdict) python3 flow/sta/publish.py "$KLT_PIN" verdict ;;
-    check) check ;;
     *) die "usage: flow/sta/run.sh {inputs|sta|estimate|record|verdict|check}" ;;
 esac

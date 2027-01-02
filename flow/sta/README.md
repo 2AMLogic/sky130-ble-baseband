@@ -25,7 +25,7 @@ simulated.
 | `flow/sta/request.json` | The signoff request (`klt.sta.request/1`): the routed DEF (`geometry_source: routed`), the six Used corners, 31.25 ns, 0.25 ns setup uncertainty, propagated clock. |
 | `flow/sta/estimate.json` | The netlist-estimate request: the as-built netlist (`geometry_source: netlist_estimate`), an ideal clock (klt rejects a propagated clock where there is no clock tree), and the Liberty's own wire-load model (`Small`, mode `top`) named explicitly. |
 | `flow/sta/run.sh` | The driver: `inputs`, `sta`, `estimate`, `record`, `verdict`, `check`. |
-| `flow/sta/sta_check.py` | Reads a report against its request, the route-outputs receipt, `liberties.json`, the block manifest's citation and the run record. Standard library only. |
+| `flow/sta/sta_check.py` | Reads a report against its request, the route-outputs receipt, `liberties.json`, the block manifest's citation and the run record. `--committed MANIFEST` reads all the committed evidence in one process. Standard library only. |
 | `flow/sta/electrical_check.py`, `flow/sta/electrical.json` | Holds both committed reports to the pinned electrical-check coverage and violation counts. |
 | `flow/sta/publish.py` | Validate, stage, grade and publish a run. |
 | `flow/sta/liberties.py`, `flow/sta/liberties.json` | Writes, and is, the SHA-256 of each of the six Used Liberty files. |
@@ -105,7 +105,9 @@ Run it instead of a bare `klt signoff` whenever `flow/build/` holds a routed art
 on the routed-DEF report. Timing closure requires measured, nonnegative
 setup and hold slack at every Used corner.
 
-CI runs `flow/sta/run.sh check` (`make sta-check`). For the cited report it
+CI runs `flow/sta/run.sh check` (`make sta-check`), which is one Python
+process: `flow/sta/sta_check.py --committed` on the block manifest, started
+before the driver's PDK, receipt and Liberty setup. For the cited report it
 fails unless the request is the section-2 policy (the six Used corners in the spec's order, 31.25 ns,
 0.25 ns setup uncertainty, no additional timing constraints), the
 report was made by the pinned klt and OpenROAD on the pinned PDK, it times
