@@ -10,12 +10,13 @@ the constants they drive, no other constant bit in any connection,
 and tie cells where the item-1 netlist had constant drivers.
 """
 
-import hashlib
 import json
 import re
 import sys
 from collections import Counter
 from pathlib import Path
+
+from evidence_io import sha256_file
 
 TIE = "sky130_fd_sc_hd__conb_1"
 CELL = re.compile(r"^\s+(\S+)\s+(\S+)\s*\(\s*$")
@@ -303,14 +304,6 @@ def _stat(path, module):
     return int(cells.group(1)), float(area.group(1))
 
 
-def _sha256(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as stream:
-        for chunk in iter(lambda: stream.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def main(item1, route_input, stat_item1, stat_route_input, cell_ports):
     original, prepared = _parse(item1), _parse(route_input)
     if SIGNED.search(Path(route_input).read_text()):
@@ -331,9 +324,9 @@ def main(item1, route_input, stat_item1, stat_route_input, cell_ports):
     cells, area = _stat(stat_item1, "baseband_top")
     prepared_cells, prepared_area = _stat(stat_route_input, "baseband_top")
     return {
-        "item1_sha256": _sha256(item1),
+        "item1_sha256": sha256_file(item1),
         "item1_bytes": Path(item1).stat().st_size,
-        "route_input_sha256": _sha256(route_input),
+        "route_input_sha256": sha256_file(route_input),
         "route_input_bytes": Path(route_input).stat().st_size,
         "modules": len(original),
         "signed_declarations_stripped": len(SIGNED.findall(Path(item1).read_text())),
