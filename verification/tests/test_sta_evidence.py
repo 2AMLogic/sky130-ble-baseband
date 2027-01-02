@@ -9,7 +9,9 @@ constraints the report must echo, the deck identities and an absolute host
 path. The two committed requests are checked against the same policy so an
 edited request cannot relax a constraint unnoticed, the citation rule is
 driven on a manifest (a netlist estimate that closes timing is never
-citable), and the record rule on the report's own bytes.
+citable), and the record rule on the report's own bytes. The driver's offline
+`check` is held to one Python process that reads the cited report first, then
+any other committed report.
 
 The publisher is then driven end to end on a checkout whose klt and grader
 are stubs: a publication installs the report, the record, the citation and
@@ -465,6 +467,42 @@ def test_shell_check_requires_the_recorded_request(cited_checkout):
     assert done.returncode and "constraints.output_load_pf" in done.stderr
 
 
+def test_shell_check_reads_the_evidence_in_one_python_process(cited_checkout, tmp_path_factory):
+    """The driver's `check` is one interpreter start: the cited report with its citation and record,
+    then the other committed report when there is one, each summary out before the next check."""
+    shim = tmp_path_factory.mktemp("python-shim")
+    launches = shim / "launches"
+    # One NUL-terminated entry per interpreter start, whatever its arguments hold.
+    (shim / "python3").write_text(
+        f'#!/bin/sh\nprintf \'%s\\0\' "$*" >> {shlex.quote(str(launches))}\nexec {shlex.quote(sys.executable)} "$@"\n')
+    (shim / "python3").chmod(0o755)
+    env = dict(os.environ, PATH=f"{shim}:{os.environ['PATH']}")
+
+    def check():
+        launches.write_text("")
+        done = subprocess.run(["flow/sta/run.sh", "check"], cwd=cited_checkout, env=env, text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        return done.returncode, done.stdout.splitlines(), launches.read_text().split("\0")[:-1]
+
+    cited = sta_check.sta_citation(cited_checkout / "manifests/sky130-ble-baseband.json")["file"]
+    other, = (f"{sta_check.REPORTS}/{stem}.json" for stem in sta_check.REQUESTS
+              if f"{sta_check.REPORTS}/{stem}.json" != cited)
+    code, lines, started = check()
+    assert code == 0, lines
+    assert started == ["flow/sta/sta_check.py --committed manifests/sky130-ble-baseband.json"]
+    assert [line.split(": ")[0] for line in lines] == [cited, other]
+    # A stale uncited report fails the gate after the cited report's summary, not instead of it.
+    (cited_checkout / other).write_text("{}")
+    code, lines, started = check()
+    assert code == 1 and len(started) == 1
+    assert lines[0].startswith(f"{cited}: ") and lines[1].startswith("ERROR: STA report: not a completed klt sta")
+    # The uncited report is optional: absent, it is skipped.
+    (cited_checkout / other).unlink()
+    code, lines, started = check()
+    assert code == 0 and len(started) == 1
+    assert [line.split(": ")[0] for line in lines] == [cited]
+
+
 def _routed_session(directory):
     """A partial engine session with the paths klt records before it fails."""
     logs = Path("flow/sta/.klt/sta")
@@ -824,3 +862,9 @@ def test_cli_exit_codes_and_messages(tmp_path):
     assert done.returncode == 1
     assert done.stderr.startswith("ERROR: STA report:")
     assert "Traceback" not in done.stderr
+    # The two forms do not mix: --committed takes the manifest alone, a report needs its request.
+    for arguments in (command[2:] + ["--committed", "manifest.json"], ["--committed", "manifest.json", "--record", "r"],
+                      [str(report)], ["--request", str(request)], []):
+        done = subprocess.run(command[:2] + arguments, capture_output=True, text=True)
+        assert done.returncode == 2 and done.stderr.startswith("usage: "), arguments
+        assert "--committed MANIFEST" in done.stderr and "Traceback" not in done.stderr
